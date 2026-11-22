@@ -3,6 +3,8 @@ services:
     build:
       context: ./apps/api
       dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: postgres://postgres:dev@db:5432/paylink
     ports:
       - "3000:3000"
     depends_on:
