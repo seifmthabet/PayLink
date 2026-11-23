@@ -1,1 +1,145 @@
 # PayLink
+
+## Project Overview
+
+PayLink is a TypeScript monorepo application containing a backend API service built with NestJS and Drizzle ORM, backed by a PostgreSQL database. The repository is organized as a workspace managed by Turborepo and pnpm, with containerized local orchestration provided by Docker Compose.
+
+
+## Quick Start
+
+```bash
+cp .env.example .env && docker compose up --build
+```
+## Technology Stack
+
+- **Runtime:** Node.js (>= 24)
+- **Package Manager:** pnpm (v11.25.0)
+- **Monorepo Orchestration:** Turborepo
+- **Backend Framework:** NestJS (v12)
+- **Database:** PostgreSQL (v18-alpine)
+- **ORM / Database Tooling:** Drizzle ORM (`drizzle-orm`, `drizzle-kit`) with `node-postgres` (`pg`)
+- **Observability:** NestJS Observe (`@nestjs/observe`)
+- **Testing:** Vitest & Supertest
+- **Linting & Code Formatting:** Oxlint & Prettier
+- **Containerization:** Docker & Docker Compose
+
+## Prerequisites
+
+Ensure the following tools are installed on your system:
+
+- [Docker](https://docs.docker.com/get-docker/) and [Docker Compose](https://docs.docker.com/compose/)
+- [Node.js](https://nodejs.org/) (version 24 or later)
+- [pnpm](https://pnpm.io/) (version 11.25.0 or later)
+
+## Project Structure
+
+```text
+PayLink/
+├── apps/
+│   └── api/                  # NestJS backend application
+│       ├── src/              # Application source code
+│       │   ├── database/     # Database module and connection configuration
+│       │   ├── app.controller.ts
+│       │   ├── app.module.ts
+│       │   ├── app.service.ts
+│       │   └── main.ts
+│       ├── test/             # End-to-end test suite
+│       ├── Dockerfile        # Container build definition for API service
+│       ├── drizzle.config.ts # Drizzle ORM configuration
+│       └── package.json
+├── docs/                     # Project documentation
+├── .env.example              # Template for environment configuration
+├── docker-compose.yaml       # Container definitions for api and db services
+├── package.json              # Root workspace package configuration
+├── pnpm-workspace.yaml       # pnpm workspace definition
+└── turbo.json                # Turborepo task pipeline configuration
+```
+
+## Environment Setup
+
+The application relies on configuration values defined in an environment file.
+
+1. Create a local `.env` file in the project root by copying the provided template:
+   ```bash
+   cp .env.example .env
+   ```
+2. If running or developing the API service directly on the host machine outside Docker, also copy the template into the `apps/api` directory:
+   ```bash
+   cp .env.example apps/api/.env
+   ```
+
+> Please refer to `.env.example` for the full list of required and optional environment variables and their recommended configurations.
+
+## Installation and Startup Instructions
+
+### Running with Docker Compose (Recommended)
+
+To build the images and start all containerized services together:
+
+```bash
+docker compose up --build
+```
+
+### Running Locally with pnpm
+
+If you prefer to run services natively on the host:
+
+1. Install all dependencies across the monorepo:
+   ```bash
+   pnpm install
+   ```
+2. Start the database container via Docker Compose:
+   ```bash
+   docker compose up -d db
+   ```
+3. Run the development server:
+   ```bash
+   pnpm dev
+   ```
+   Or build all packages:
+   ```bash
+   pnpm build
+   ```
+
+## Docker Compose Services and Ports
+
+The `docker-compose.yaml` file configures two services:
+
+| Service | Image / Build Context              | Port (Host:Container) | Description                                                 |
+| ------- | ---------------------------------- | --------------------- | ----------------------------------------------------------- |
+| `api`   | Built from `./apps/api/Dockerfile` | `3000:3000`           | NestJS application service (depends on `db` being healthy)  |
+| `db`    | `postgres:18-alpine`               | `5432:5432`           | PostgreSQL database with persistent volume and health check |
+
+## Available API Endpoints
+
+Once the API service is running, the following HTTP endpoints are exposed on port 3000:
+
+- `GET /` — Root route returning `Hello World!`
+- `GET /health` — Health check route returning `OK`
+
+## Database Configuration
+
+The database configuration in this project consists of:
+
+- **Database Engine:** PostgreSQL 18 (`postgres:18-alpine`)
+- **Database Name:** `paylink`
+- **Default Database User:** `postgres`
+- **Host Port:** `5432`
+- **Persistence:** Stored in a named Docker volume (`db-data`) mounted at `/var/lib/postgresql`
+- **Health Check:** Monitored using `pg_isready`
+- **Application Integration:** Connected via NestJS `DatabaseModule` using a `pg` connection pool with Drizzle ORM
+- **Migrations & Schemas:** Managed using Drizzle Kit (`apps/api/drizzle.config.ts`)
+
+## How to Stop the Application
+
+To stop and remove containers created by Docker Compose:
+
+```bash
+docker compose down
+```
+
+To stop containers and also remove the persistent database volume:
+
+```bash
+docker compose down -v
+```
