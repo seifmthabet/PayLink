@@ -1,0 +1,147 @@
+%% PayLink - UML Use Case Diagram (Mermaid)
+%% Mermaid has no native use-case diagram type, so this uses a flowchart:
+%%   - actors      = circles, OUTSIDE the system boundary
+%%   - use cases   = ovals (stadium shapes), INSIDE the boundary subgraph
+%%   - association = solid line (no arrow)
+%%   - include     = dashed arrow, base -> included, labelled <<include>>
+%%   - extend      = dashed arrow, extending -> base, labelled <<extend>>
+%%   - PROPOSED (not in FR-1..FR-28) = amber, dashed outline, dotted association
+flowchart LR
+
+    %% ---------------- ACTORS (outside the boundary) ----------------
+    CUS(("Customer"))
+    AGT(("Agent"))
+    SUP(("Support<br/>Employee"))
+    ADM(("Admin"))
+    BIL(("Biller<br/>ElectroCo, AquaCo,<br/>TopUpNet, NetCo"))
+    MGT(("Management<br/>PROPOSED"))
+    REG(("Regulator<br/>PROPOSED"))
+
+    %% ---------------- SYSTEM BOUNDARY ----------------
+    subgraph SYS["PayLink System"]
+        direction TB
+
+        %% Accounts and Wallet
+        UC01(["UC01 Register Customer<br/>FR-1"])
+        UC02(["UC02 Upgrade to Verified<br/>FR-2"])
+        UC03(["UC03 View Wallet Balance and History<br/>FR-3, FR-5"])
+        UC04(["UC04 Top Up Wallet<br/>FR-4, FR-5"])
+        UC22(["UC22 Block or Unblock Account<br/>FR-21"])
+
+        %% Biller Catalog
+        UC05(["UC05 Manage Billers and Services<br/>FR-6"])
+        UC06(["UC06 View Billers and Input Fields<br/>FR-7"])
+
+        %% Payment Processing
+        UC07(["UC07 Run Bill Inquiry<br/>FR-8, FR-15"])
+        UC08(["UC08 Pay Bill from Wallet<br/>FR-9, FR-11, FR-15"])
+        UC09(["UC09 Check Idempotency Key<br/>FR-10"])
+        UC14(["UC14 Hold Funds<br/>FR-12, FR-5"])
+        UC16(["UC16 Re-query Unknown Payment<br/>FR-13"])
+        UC18(["UC18 Return Funds to Wallet<br/>FR-12, FR-27"])
+        UC19(["UC19 Pay on Behalf of Customer<br/>FR-17"])
+        UC21(["UC21 Search Payment by Reference<br/>FR-20"])
+
+        %% Biller Integration
+        UC15(["UC15 Call Biller via Adapter<br/>FR-15"])
+        UC17(["UC17 Process Biller Callback<br/>FR-14"])
+
+        %% Fees and Commissions
+        UC10(["UC10 Calculate Fee<br/>FR-16"])
+        UC20(["UC20 Credit Agent Commission<br/>FR-17"])
+        UC25(["UC25 Edit Fee and Limit Values<br/>FR-24"])
+
+        %% Fraud Checks
+        UC11(["UC11 Perform Fraud Checks<br/>FR-18, FR-19"])
+        UC12(["UC12 Reject Payment with Reason<br/>FR-18"])
+        UC13(["UC13 Block Account on Velocity<br/>FR-19"])
+
+        %% Notifications
+        UC23(["UC23 Send Payment Notification<br/>FR-22"])
+        UC24(["UC24 Retry Failed Notification<br/>FR-23"])
+
+        %% Reconciliation, Audit, Reporting
+        UC26(["UC26 Record Audit Log<br/>FR-25"])
+        UC27(["UC27 Generate Reconciliation Report<br/>FR-26"])
+        UC28(["UC28 Request Refund of Completed Payment<br/>FR-27"])
+        UC29(["UC29 Approve Refund<br/>FR-27"])
+        UC30(["UC30 View Daily Totals<br/>FR-28"])
+
+        %% Proposed (not derived from a stated FR)
+        PR1(["PR1 View Business Performance Summary<br/>PROPOSED - no FR, builds on FR-28"])
+        PR2(["PR2 View Compliance Audit and Reconciliation Reports<br/>PROPOSED - no FR, builds on FR-25, FR-26"])
+    end
+
+    %% ---------------- ASSOCIATIONS ----------------
+    CUS --- UC01
+    CUS --- UC03
+    CUS --- UC04
+    CUS --- UC06
+    CUS --- UC07
+    CUS --- UC08
+    CUS --- UC23
+    CUS --- UC28
+
+    AGT --- UC04
+    AGT --- UC19
+
+    SUP --- UC21
+    SUP --- UC22
+    SUP --- UC27
+    SUP --- UC29
+
+    ADM --- UC02
+    ADM --- UC05
+    ADM --- UC25
+    ADM --- UC30
+
+    BIL --- UC07
+    BIL --- UC15
+    BIL --- UC16
+    BIL --- UC17
+    BIL --- UC27
+
+    %% Proposed associations (dotted, no arrow)
+    MGT -.- PR1
+    REG -.- PR2
+
+    %% ---------------- INCLUDE (base -> included) ----------------
+    UC07 -.->|"«include»"| UC10
+    UC08 -.->|"«include»"| UC09
+    UC08 -.->|"«include»"| UC10
+    UC08 -.->|"«include»"| UC11
+    UC08 -.->|"«include»"| UC14
+    UC08 -.->|"«include»"| UC15
+    UC08 -.->|"«include»"| UC23
+    UC19 -.->|"«include»"| UC08
+    UC19 -.->|"«include»"| UC20
+    UC29 -.->|"«include»"| UC18
+
+    UC04 -.->|"«include»"| UC26
+    UC05 -.->|"«include»"| UC26
+    UC14 -.->|"«include»"| UC26
+    UC18 -.->|"«include»"| UC26
+    UC20 -.->|"«include»"| UC26
+    UC22 -.->|"«include»"| UC26
+    UC25 -.->|"«include»"| UC26
+
+    PR1 -.->|"«include»"| UC30
+
+    %% ---------------- EXTEND (extending -> base) ----------------
+    UC12 -.->|"«extend»"| UC11
+    UC13 -.->|"«extend»"| UC11
+    UC16 -.->|"«extend»"| UC08
+    UC17 -.->|"«extend»"| UC08
+    UC18 -.->|"«extend»"| UC08
+    UC24 -.->|"«extend»"| UC23
+
+    %% ---------------- STYLES ----------------
+    classDef actor fill:#E8F0FE,stroke:#1A56DB,stroke-width:2px,color:#111
+    classDef proposedActor fill:#FFF4D6,stroke:#B45309,stroke-width:2px,stroke-dasharray:5 3,color:#111
+    classDef uc fill:#FFFFFF,stroke:#374151,stroke-width:1px,color:#111
+    classDef proposed fill:#FFF4D6,stroke:#B45309,stroke-width:2px,stroke-dasharray:5 3,color:#111
+
+    class CUS,AGT,SUP,ADM,BIL actor
+    class MGT,REG proposedActor
+    class UC01,UC02,UC03,UC04,UC05,UC06,UC07,UC08,UC09,UC10,UC11,UC12,UC13,UC14,UC15,UC16,UC17,UC18,UC19,UC20,UC21,UC22,UC23,UC24,UC25,UC26,UC27,UC28,UC29,UC30 uc
+    class PR1,PR2 proposed

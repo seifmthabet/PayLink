@@ -1,0 +1,334 @@
+erDiagram
+
+    %% ================= schema: accounts =================
+    account {
+        uuid id PK
+        varchar role "CUSTOMER, AGENT, ADMIN, SUPPORT"
+        varchar name
+        varchar phone UK
+        varchar email
+        varchar status "ACTIVE, BLOCKED"
+        varchar verification_level "BASIC, VERIFIED"
+        varchar terminal_id "agents only"
+        timestamp created_at
+    }
+    account_block {
+        uuid id PK
+        uuid account_id FK
+        varchar block_source "VELOCITY, SUPPORT"
+        varchar reason
+        timestamp blocked_at
+        timestamp blocked_until
+        uuid blocked_by FK
+        timestamp unblocked_at
+    }
+    wallet {
+        uuid id PK
+        uuid owner_account_id FK
+        varchar wallet_type "CUSTOMER, AGENT, PLATFORM_FEE, BILLER_CLEARING"
+        char currency "EGP"
+        bigint version "optimistic lock"
+        timestamp created_at
+    }
+    ledger_entry {
+        uuid id PK
+        uuid wallet_id FK
+        uuid hold_id FK
+        uuid payment_id FK "logical"
+        uuid correlation_id
+        varchar bucket "AVAILABLE, HELD"
+        varchar entry_type "TOPUP, HOLD, HOLD_RELEASE, CHARGE, FEE_INCOME, COMMISSION, REFUND"
+        decimal_18_2 signed_amount
+        varchar reason
+        uuid created_by FK
+        timestamp created_at
+    }
+    hold {
+        uuid id PK
+        uuid wallet_id FK
+        uuid payment_id FK "logical"
+        decimal_18_2 amount
+        varchar status "ACTIVE, CAPTURED, RELEASED"
+        timestamp created_at
+        timestamp released_at
+    }
+    top_up {
+        uuid id PK
+        uuid wallet_id FK
+        uuid agent_id FK
+        varchar kind "CARD, AGENT_CASH"
+        decimal_18_2 amount
+        varchar status
+        char card_last4
+        varchar auth_code
+        varchar receipt_no
+        timestamp created_at
+    }
+
+    %% ================= schema: catalog =================
+    biller {
+        uuid id PK
+        varchar code UK
+        varchar name
+        varchar protocol "REST_JSON, SOAP_XML, ASYNC_JSON, BATCH_CSV"
+        boolean is_active
+    }
+    biller_service {
+        uuid id PK
+        uuid biller_id FK
+        uuid fee_policy_id FK "logical"
+        varchar name
+        varchar category "ELECTRICITY, WATER, MOBILE, INTERNET"
+        decimal_18_2 min_amount
+        decimal_18_2 max_amount
+        boolean is_active
+    }
+    input_field {
+        uuid id PK
+        uuid service_id FK
+        varchar name
+        varchar label
+        varchar validation_regex
+        boolean is_required
+    }
+
+    %% ================= schema: payments =================
+    payment {
+        uuid id PK
+        varchar reference UK
+        uuid payer_id FK "logical"
+        uuid agent_id FK "logical"
+        uuid service_id FK "logical"
+        varchar bill_account_ref "meter or phone number"
+        varchar biller_reference
+        decimal_18_2 amount
+        decimal_18_2 fee
+        decimal_18_2 total
+        varchar status "INITIATED ... REFUNDED"
+        varchar failure_reason
+        bigint version "optimistic lock"
+        timestamp created_at
+        timestamp updated_at
+    }
+    payment_history {
+        uuid id PK
+        uuid payment_id FK
+        varchar from_status
+        varchar to_status
+        varchar trigger_event
+        varchar note
+        timestamp occurred_at
+    }
+    idempotency_record {
+        uuid id PK
+        uuid account_id FK "logical"
+        uuid payment_id FK
+        varchar idempotency_key "UK with account_id"
+        varchar request_hash
+        jsonb response_snapshot
+        timestamp created_at
+        timestamp expires_at
+    }
+    refund {
+        uuid id PK
+        uuid payment_id FK
+        uuid wallet_id FK "logical"
+        uuid requested_by FK "logical"
+        uuid approved_by FK "logical"
+        decimal_18_2 amount
+        varchar refund_type "AUTOMATIC, CUSTOMER_REQUEST"
+        varchar status "REQUESTED, APPROVED, REJECTED, DONE"
+        timestamp created_at
+    }
+
+    %% ================= schema: fees =================
+    fee_policy {
+        uuid id PK
+        varchar code UK
+        varchar policy_kind "FIXED, PERCENTAGE, TIERED"
+        decimal_18_2 fixed_fee
+        decimal_7_4 percentage_rate
+        decimal_18_2 minimum_fee
+        timestamp updated_at
+    }
+    fee_tier {
+        uuid id PK
+        uuid fee_policy_id FK
+        decimal_18_2 up_to_amount "null means no upper bound"
+        decimal_18_2 fee_amount
+    }
+    fee_promotion {
+        uuid id PK
+        uuid biller_id FK "logical"
+        date start_date
+        date end_date
+        boolean is_active
+    }
+    commission {
+        uuid id PK
+        uuid payment_id FK "logical"
+        uuid agent_id FK "logical"
+        decimal_18_2 amount
+        varchar status "PENDING, CREDITED, CANCELLED"
+        timestamp credited_at
+    }
+
+    %% ================= schema: billers =================
+    biller_callback {
+        uuid id PK
+        uuid payment_id FK "logical"
+        varchar biller_code
+        varchar payment_reference
+        varchar outcome
+        text raw_payload
+        boolean is_duplicate
+        timestamp received_at
+    }
+
+    %% ================= schema: notifications =================
+    message_template {
+        varchar template_code PK
+        varchar channel "SMS, EMAIL, PUSH"
+        varchar language
+        text body
+    }
+    notification {
+        uuid id PK
+        varchar template_code FK
+        uuid recipient_id FK "logical"
+        uuid payment_id FK "logical"
+        varchar channel
+        varchar status "PENDING, SENT, RETRYING, UNDELIVERED"
+        int attempts
+        jsonb params
+        timestamp last_attempt_at
+        timestamp created_at
+    }
+
+    %% ================= schema: fraud =================
+    daily_spend {
+        uuid account_id PK, FK "logical"
+        date spend_date PK
+        decimal_18_2 total_amount
+    }
+    payment_attempt {
+        uuid id PK
+        uuid account_id FK "logical"
+        uuid payment_id FK "logical"
+        timestamp attempted_at
+    }
+
+    %% ================= schema: reconciliation =================
+    settlement_file {
+        uuid id PK
+        uuid biller_id FK "logical"
+        date business_date
+        varchar file_name
+        timestamp received_at
+    }
+    settlement_record {
+        uuid id PK
+        uuid settlement_file_id FK
+        varchar biller_reference
+        decimal_18_2 amount
+        varchar biller_status
+        timestamp paid_at
+    }
+    reconciliation_run {
+        uuid id PK
+        uuid settlement_file_id FK
+        date business_date
+        timestamp ran_at
+        int matched_count
+        int difference_count
+    }
+    reconciliation_difference {
+        uuid id PK
+        uuid run_id FK
+        uuid settlement_record_id FK
+        uuid payment_id FK "logical"
+        uuid reviewed_by FK "logical"
+        varchar difference_type "SETTLED_BUT_FAILED, MISSING_AT_BILLER, MISSING_IN_PAYLINK, AMOUNT_MISMATCH"
+        text details
+        varchar review_status
+        timestamp reviewed_at
+    }
+
+    %% ================= schema: shared =================
+    configuration_entry {
+        varchar config_key PK
+        varchar config_value
+        varchar value_type
+        uuid updated_by FK "logical"
+        timestamp updated_at
+    }
+    audit_log {
+        uuid id PK
+        uuid actor_id FK "logical"
+        uuid entity_id
+        varchar action
+        varchar entity_type
+        varchar reason
+        decimal_18_2 amount "money involved, if any"
+        jsonb before_value
+        jsonb after_value
+        timestamp created_at
+    }
+
+    %% ---------- accounts ----------
+    account ||--o{ account_block : "has"
+    account ||--o{ wallet : "owns"
+    wallet ||--o{ ledger_entry : "records"
+    wallet ||--o{ hold : "reserves"
+    wallet ||--o{ top_up : "receives"
+    hold |o--o{ ledger_entry : "booked in"
+    account |o--o{ top_up : "collects as agent"
+    account ||--o{ ledger_entry : "created by"
+
+    %% ---------- catalog ----------
+    biller ||--|{ biller_service : "offers"
+    biller_service ||--o{ input_field : "requires"
+
+    %% ---------- payments ----------
+    payment ||--|{ payment_history : "logs"
+    payment ||--|| idempotency_record : "guarded by"
+    payment ||--o{ refund : "refunded by"
+    payment ||--o| hold : "reserves funds"
+    payment ||--o{ ledger_entry : "moves money"
+    account ||--o{ payment : "pays"
+    account |o--o{ payment : "agent for"
+    biller_service ||--o{ payment : "billed for"
+    account ||--o{ idempotency_record : "sends"
+    wallet ||--o{ refund : "credited by"
+
+    %% ---------- fees ----------
+    fee_policy ||--o{ fee_tier : "has tiers"
+    fee_policy ||--o{ biller_service : "prices"
+    biller ||--o{ fee_promotion : "may have"
+    payment ||--o| commission : "earns"
+    account ||--o{ commission : "agent receives"
+
+    %% ---------- integration ----------
+    payment ||--o{ biller_callback : "confirmed by"
+
+    %% ---------- notifications ----------
+    message_template ||--o{ notification : "renders"
+    account ||--o{ notification : "receives"
+    payment |o--o{ notification : "about"
+
+    %% ---------- fraud ----------
+    account ||--o{ daily_spend : "spends"
+    account ||--o{ payment_attempt : "attempts"
+    payment ||--o{ payment_attempt : "counted as"
+
+    %% ---------- reconciliation ----------
+    biller ||--o{ settlement_file : "sends"
+    settlement_file ||--o{ settlement_record : "lists"
+    settlement_file ||--o| reconciliation_run : "checked by"
+    reconciliation_run ||--o{ reconciliation_difference : "finds"
+    settlement_record |o--o{ reconciliation_difference : "involved in"
+    payment |o--o{ reconciliation_difference : "involved in"
+
+    %% ---------- shared ----------
+    account ||--o{ audit_log : "acts"
+    account ||--o{ configuration_entry : "updates"
