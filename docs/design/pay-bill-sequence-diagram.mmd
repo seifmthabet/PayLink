@@ -1,0 +1,125 @@
+sequenceDiagram
+    autonumber
+    participant C as Customer / Agent
+    participant PP as Payment Processing
+    participant BC as Biller Catalog
+    participant FE as Fees and Commissions
+    participant FR as Fraud Checks
+    participant AW as Accounts and Wallet (Ledger)
+    participant BI as Biller Integration (Adapter)
+    participant EB as External Biller
+    participant AL as Audit Logging
+    participant MQ as Outbox / RabbitMQ
+    participant NT as Notifications
+
+    C->>PP: POST /payments (Idempotency-Key, billerId, serviceId, inputs, accountId)
+
+    %% ---------- Idempotency (Hard Case 1) ----------
+    PP->>PP: look up Idempotency-Key (unique constraint)
+    alt Key already exists
+        PP-->>C: Return original stored result (no new charge)
+    else New key
+        PP->>PP: create payment, state = Initiated, store key
+
+        %% ---------- Step 1: Bill inquiry and fee ----------
+        rect rgb(235, 245, 255)
+        Note over PP,EB: Step 1 - Bill inquiry and fee calculation
+        PP->>BC: validate biller and service (active, input fields, min/max amount)
+        BC-->>PP: biller config (type, protocol, fee rule)
+        opt Live biller (ElectroCo, AquaCo)
+            PP->>BI: inquire(billerId, inputs)
+            BI->>EB: bill inquiry (biller protocol)
+            EB-->>BI: bill amount
+            BI-->>PP: normalized bill amount
+        end
+        PP->>FE: calculateFee(biller, amount, date)
+        Note right of FE: fixed 2.50 / 1.5% min 1 / tiered 2-4 / 0 during promotion
+        FE-->>PP: fee
+        PP->>PP: total = amount + fee
+        end
+
+        %% ---------- Step 2: Fraud and limit checks ----------
+        rect rgb(255, 245, 230)
+        Note over PP,AW: Step 2 - Fraud and limit checks (chain of rules)
+        PP->>FR: check(accountId, amount)
+        FR->>AW: read account status, verification level, today's total
+        AW-->>FR: status, level, daily total
+        Note right of FR: 1 not blocked, 2 amount 5-10,000 EGP, 3 daily limit 5,000 / 30,000, 4 velocity max 5 per 60 s
+        FR-->>PP: pass or fail(reason)
+        end
+
+        alt Fraud check fails
+            PP->>PP: Initiated → Rejected (final)
+            PP->>AL: audit(payment rejected, reason)
+            PP-->>C: 422 Rejected with clear reason
+        else Fraud checks pass
+            %% ---------- Step 3: Atomic hold ----------
+            Note over PP,AL: Step 3 - Atomic hold (one local DB transaction, no biller call inside)
+            PP->>AW: holdFunds(accountId, total, paymentId)
+            AW->>AW: BEGIN, lock wallet row (SELECT FOR UPDATE)
+            alt available_balance < total
+                AW->>AW: ROLLBACK
+                AW-->>PP: InsufficientFunds
+                PP->>PP: Initiated → Rejected (final)
+                PP->>AL: audit(payment rejected, insufficient funds)
+                PP-->>C: 422 Rejected, insufficient funds
+            else Enough funds
+                AW->>AW: available_balance - total, held_balance + total
+                AW->>AW: insert immutable HELD ledger entry
+                AW->>AL: audit(hold, who, when, why)
+                AW->>AW: COMMIT
+                AW-->>PP: funds held
+                PP->>PP: Initiated → FundsHeld
+
+                %% ---------- Step 4: Dispatch to biller ----------
+                Note over PP,EB: Step 4 - Biller dispatch (outside any DB transaction)
+                PP->>PP: FundsHeld → SentToBiller (committed before the call)
+                PP->>BI: pay(paymentId as unique reference, amount, inputs)
+                BI->>EB: payment request (unique reference, 10 s timeout)
+
+                alt Biller confirms (Completed)
+                    EB-->>BI: paid
+                    BI-->>PP: Confirmed
+                    PP->>FE: calculateCommission(fee) if initiated by an agent
+                    FE-->>PP: 40% of service fee
+                    Note over PP,MQ: One local DB transaction
+                    PP->>AW: settleHold(paymentId)
+                    AW->>AW: held_balance → final charge (immutable ledger entries)
+                    AW->>AW: credit PayLink fee revenue
+                    opt Agent payment
+                        AW->>AW: credit agent wallet with commission (ledger entry)
+                    end
+                    AW->>AL: audit(charge, fee, commission)
+                    PP->>PP: SentToBiller → Completed (final)
+                    PP->>MQ: store payment.completed in outbox
+                    MQ-)NT: publish payment.completed (async relay)
+                    NT-)C: SMS + push (retry 3 times, then undelivered)
+                    PP-->>C: 200 receipt (Completed)
+
+                else Biller refuses (Failed then Refunded)
+                    EB-->>BI: refused (biller error code)
+                    BI-->>PP: Refused(normalized reason)
+                    PP->>PP: SentToBiller → Failed
+                    Note over PP,MQ: One local DB transaction
+                    PP->>AW: releaseHold(paymentId)
+                    AW->>AW: held_balance → available_balance (immutable ledger entry)
+                    AW->>AL: audit(hold released, reason)
+                    PP->>PP: Failed → Refunded (final)
+                    PP->>MQ: store payment.failed in outbox
+                    MQ-)NT: publish payment.failed (async relay)
+                    NT-)C: SMS + push with clear reason
+                    PP-->>C: 422 Failed with clear reason, money returned
+
+                else No answer in 10 s, or async biller replies accepted
+                    EB--xBI: timeout, or TopUpNet accepted
+                    BI-->>PP: Unknown
+                    PP->>PP: SentToBiller → Unknown
+                    Note over AW: held_balance stays held, never auto-refunded
+                    PP->>AL: audit(payment unknown)
+                    PP->>MQ: schedule re-query at 1, 5, 15 min, then wait for reconciliation
+                    PP-->>C: 202 Processing, you will be notified
+                    Note over PP,EB: Later resolution (retry, callback, settlement) is a separate flow: Unknown → Completed or Failed
+                end
+            end
+        end
+    end
