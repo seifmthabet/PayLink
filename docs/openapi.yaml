@@ -436,29 +436,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaymentError'
 
-  /v1/payments/{reference}:
-    get:
-      tags: [Payments]
-      summary: Get payment status
-      operationId: getPayment
-      x-required-roles: [customer, agent]
-      parameters:
-        - name: reference
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        '200':
-          description: Payment details
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Payment'
-        '404':
-          $ref: '#/components/responses/NotFound'
-
-  /v1/payments:
     get:
       tags: [Payments]
       summary: List my payments
@@ -480,6 +457,28 @@ paths:
                 $ref: '#/components/schemas/PaymentPage'
         '401':
           $ref: '#/components/responses/Unauthorized'
+
+  /v1/payments/{reference}:
+    get:
+      tags: [Payments]
+      summary: Get payment status
+      operationId: getPayment
+      x-required-roles: [customer, agent]
+      parameters:
+        - name: reference
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Payment details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /v1/agent/payments:
     post:
@@ -1478,14 +1477,14 @@ components:
     PaymentStatus:
       type: string
       enum:
-        - Initiated
-        - FundsHeld
-        - SentToBiller
-        - Completed
-        - Rejected
-        - Failed
-        - Unknown
-        - Refunded
+        - INITIATED
+        - FUNDS_HELD
+        - SENT_TO_BILLER
+        - COMPLETED
+        - REJECTED
+        - FAILED
+        - UNKNOWN
+        - REFUNDED
 
     InquiryRequest:
       type: object
