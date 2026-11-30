@@ -39,3 +39,49 @@ export interface PaymentCompleted {
   customerId: string;
   total: string;
 }
+
+export interface EventPublisher {
+  publish<T>(envelope: Envelope<T>): Promise<void>;
+}
+
+export interface ScheduleJobOptions {
+  delayMs?: number;
+  idempotencyKey?: string;
+}
+
+export interface JobScheduler {
+  schedule<T>(
+    queue: string,
+    job: Envelope<T>,
+    options?: ScheduleJobOptions,
+  ): Promise<void>;
+}
+
+export type BillerResult =
+  | { status: "COMPLETED"; billerReference?: string }
+  | { status: "FAILED"; reason?: string }
+  | { status: "UNKNOWN"; reason?: string };
+
+export interface BillerPayRequest {
+  paymentId: string;
+  reference: string;
+  customerId: string;
+  billerId: string;
+  total: string;
+}
+
+export interface BillerAdapter {
+  pay(request: BillerPayRequest): Promise<BillerResult>;
+  queryStatus?(reference: string): Promise<BillerResult>;
+}
+
+export interface PaymentOutcome {
+  paymentId: string;
+  reference: string;
+  status: Extract<PaymentStatus, "COMPLETED" | "FAILED" | "UNKNOWN">;
+  reason?: string;
+}
+
+export interface PaymentOutcomePort {
+  handleOutcome(outcome: PaymentOutcome): Promise<void>;
+}
