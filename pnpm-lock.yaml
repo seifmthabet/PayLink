@@ -63,6 +63,9 @@ importers:
       '@nestjs/testing':
         specifier: ^12.0.1
         version: 12.6.0(@nestjs/common@12.6.0(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.0)(@nestjs/platform-express@12.6.0)
+      '@repo/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@types/express':
         specifier: ^5.0.0
         version: 5.0.6
@@ -105,6 +108,14 @@ importers:
       vitest:
         specifier: ^4.1.2
         version: 4.1.12(@types/node@24.19.2)(@vitest/coverage-v8@4.1.12)(vite@8.3.8(@types/node@24.19.2))
+
+  packages/config: {}
+
+  packages/contracts:
+    devDependencies:
+      '@repo/config':
+        specifier: workspace:*
+        version: link:../config
 
 packages:
 
