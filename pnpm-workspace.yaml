@@ -1,7 +1,7 @@
 packages:
   - "apps/*"
   - "packages/*"
-ignoredBuiltDependencies:
-  - cpu-features
-  - protobufjs
-  - ssh2
+allowBuilds:
+  cpu-features: false
+  protobufjs: false
+  ssh2: false
