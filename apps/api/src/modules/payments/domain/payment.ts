@@ -3,6 +3,7 @@ import type { Clock, Money } from '@repo/shared-kernel';
 
 import type { PaymentHistoryEntry } from './payment-history-entry.js';
 import { isFinalStatus } from './payment-status.js';
+import { PAYMENT_TRANSITIONS } from './payment-transition-table.js';
 import type { PaymentTrigger } from './payment-trigger.js';
 
 export interface PaymentProps {
@@ -38,13 +39,17 @@ export type PaymentTransitionResult =
     };
 
 /**
- * Red-phase aggregate skeleton. The transition behavior is intentionally
- * missing so the lifecycle tests fail until the green commit.
+ * Payment aggregate.
+ *
+ * State changes go exclusively through {@link apply}, which consults the
+ * transition table. Every successful transition writes one history entry;
+ * refused transitions leave state, version, timestamps, and history untouched.
  */
 export class Payment {
-  readonly #status: PaymentStatus;
-  readonly #version: number;
+  #status: PaymentStatus;
+  #version: number;
   readonly #history: PaymentHistoryEntry[];
+  readonly #clock: Clock;
 
   readonly id: string;
   readonly reference: string;
@@ -52,7 +57,7 @@ export class Payment {
   readonly fee: Money;
   readonly total: Money;
   readonly createdAt: Date;
-  readonly updatedAt: Date;
+  updatedAt: Date;
 
   private constructor(
     props: PaymentProps,
@@ -61,6 +66,7 @@ export class Payment {
     createdAt: Date,
     updatedAt: Date,
     history: readonly PaymentHistoryEntry[],
+    clock: Clock,
   ) {
     this.id = props.id;
     this.reference = props.reference;
@@ -72,14 +78,23 @@ export class Payment {
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
     this.#history = [...history];
+    this.#clock = clock;
   }
 
   static create(props: PaymentProps, clock: Clock): Payment {
     const now = clock.now();
-    return new Payment(props, 'INITIATED', 0, new Date(now), new Date(now), []);
+    return new Payment(
+      props,
+      'INITIATED',
+      0,
+      new Date(now),
+      new Date(now),
+      [],
+      clock,
+    );
   }
 
-  static rehydrate(snapshot: PaymentSnapshot, _clock: Clock): Payment {
+  static rehydrate(snapshot: PaymentSnapshot, clock: Clock): Payment {
     return new Payment(
       snapshot,
       snapshot.status,
@@ -87,6 +102,7 @@ export class Payment {
       new Date(snapshot.createdAt),
       new Date(snapshot.updatedAt),
       snapshot.history,
+      clock,
     );
   }
 
@@ -104,18 +120,44 @@ export class Payment {
 
   apply(
     trigger: PaymentTrigger,
-    _options: { note?: string } = {},
+    options: { note?: string } = {},
   ): PaymentTransitionResult {
     const fromStatus = this.#status;
+    const toStatus = PAYMENT_TRANSITIONS[fromStatus][trigger];
+
+    if (!toStatus) {
+      return {
+        applied: false,
+        fromStatus,
+        toStatus: fromStatus,
+        trigger,
+        reason: isFinalStatus(fromStatus)
+          ? 'FINAL_STATE'
+          : 'ILLEGAL_TRANSITION',
+      };
+    }
+
+    const occurredAt = this.#clock.now();
+    const historyEntry: PaymentHistoryEntry = Object.freeze({
+      paymentId: this.id,
+      fromStatus,
+      toStatus,
+      trigger,
+      ...(options.note === undefined ? {} : { note: options.note }),
+      occurredAt: new Date(occurredAt),
+    });
+
+    this.#status = toStatus;
+    this.#version += 1;
+    this.updatedAt = new Date(occurredAt);
+    this.#history.push(historyEntry);
 
     return {
-      applied: false,
+      applied: true,
       fromStatus,
-      toStatus: fromStatus,
+      toStatus,
       trigger,
-      reason: isFinalStatus(fromStatus)
-        ? 'FINAL_STATE'
-        : 'ILLEGAL_TRANSITION',
+      historyEntry,
     };
   }
 }
