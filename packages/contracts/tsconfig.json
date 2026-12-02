@@ -6,6 +6,7 @@
     "allowSyntheticDefaultImports": true,
     "outDir": "./dist",
     "rootDir": "./src",
+    "incremental": false,
     "strictPropertyInitialization": false
   },
   "include": ["src"],
