@@ -1,7 +1,7 @@
 import { SystemClock } from '@repo/shared-kernel';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ConflictDomainError } from '../../../../common/errors/domain.error.js';
+import { ConflictDomainError } from '../../../common/errors/domain.error.js';
 import { IdempotencyService } from './idempotency.service.js';
 import type {
   ClaimInput,
@@ -340,14 +340,16 @@ describe('IdempotencyService', () => {
       requestHash: 'hash-1',
       handler,
     });
-
-    await vi.advanceTimersByTimeAsync(0);
-    await vi.advanceTimersByTimeAsync(5_000);
-
-    await expect(second).rejects.toMatchObject({
+    // Attach the rejection handler before advancing timers so the rejection is
+    // never reported as unhandled.
+    const secondRejects = expect(second).rejects.toMatchObject({
       kind: 'CONFLICT',
       code: 'IDEMPOTENCY_IN_PROGRESS',
     });
+
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await secondRejects;
 
     resolveHandler({ status: 201, body: { id: 'p1' } });
     await vi.advanceTimersByTimeAsync(0);

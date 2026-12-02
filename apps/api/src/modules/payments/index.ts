@@ -14,3 +14,16 @@ export {
 export type { FinalPaymentStatus } from './domain/payment-status.js';
 export { PAYMENT_TRANSITIONS } from './domain/payment-transition-table.js';
 export type { PaymentTransitionTable } from './domain/payment-transition-table.js';
+export { IdempotencyService } from './application/idempotency.service.js';
+export type {
+  IdempotencyServiceOptions,
+  RunIdempotentInput,
+} from './application/idempotency.service.js';
+export type {
+  IdempotencyRecord,
+  IdempotencyState,
+  IdempotencyStore,
+  StoredResponse,
+} from './application/idempotency-store.port.js';
+export { computeRequestHash } from './application/request-hash.js';
+export type { RequestFingerprint } from './application/request-hash.js';
