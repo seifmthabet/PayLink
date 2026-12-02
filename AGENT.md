@@ -6,11 +6,12 @@ PayLink is a pnpm workspace managed with Turborepo. It currently contains:
 
 - `apps/api`: the NestJS HTTP API. It is ESM (`"type": "module"`) and uses `.js` extensions in relative TypeScript imports.
 - `packages/contracts`: shared payment and messaging contracts. Its public entrypoint is `src/index.ts`; package consumers resolve the built files through `package.json` exports.
+- `packages/shared-kernel`: framework-agnostic domain primitives, currently `Money` (exact decimal value object), `Clock`, and domain error types.
 - `packages/config`: shared TypeScript configuration.
 - `docs/requirements.md`: intended product requirements. It is currently empty, so do not infer business rules from it; ask for clarification or record an explicit assumption when a change needs missing domain behavior.
 - `docs/prompt-log.md`: a class/project prompt log, not an authoritative requirements document.
 
-Keep API runtime code in `apps/api`, reusable cross-service types in `packages/contracts`, and shared compiler settings in `packages/config`. Avoid duplicating contract shapes inside the API.
+Keep API runtime code in `apps/api`, reusable cross-service types in `packages/contracts`, shared domain primitives in `packages/shared-kernel`, and shared compiler settings in `packages/config`. Avoid duplicating contract shapes inside the API.
 
 ## Source guidance
 
@@ -38,6 +39,8 @@ pnpm --filter api test:e2e
 ```
 
 For contracts, use `pnpm --filter @repo/contracts build` and `pnpm --filter @repo/contracts check-types`. When a workspace consumer needs contracts, make sure the contracts package is built first or use the configured Turbo dependency graph.
+
+For shared-kernel, use `pnpm --filter @repo/shared-kernel test`, `pnpm --filter @repo/shared-kernel check-types`, and `pnpm --filter @repo/shared-kernel build`.
 
 ## Implementation notes
 
