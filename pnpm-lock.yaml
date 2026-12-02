@@ -50,6 +50,9 @@ importers:
       '@repo/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@repo/shared-kernel':
+        specifier: workspace:*
+        version: link:../../packages/shared-kernel
       class-transformer:
         specifier: ^0.5.1
         version: 0.5.1
