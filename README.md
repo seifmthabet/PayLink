@@ -17,6 +17,7 @@ cp .env.example .env && docker compose up --build
 - **Monorepo Orchestration:** Turborepo
 - **Backend Framework:** NestJS (v12)
 - **Database:** PostgreSQL (v18-alpine)
+- **Messaging Broker:** RabbitMQ (`rabbitmq:4-management-alpine`) with `amqplib`
 - **ORM / Database Tooling:** Drizzle ORM (`drizzle-orm`, `drizzle-kit`) with `node-postgres` (`pg`)
 - **Observability:** NestJS Observe (`@nestjs/observe`)
 - **Testing:** Vitest & Supertest
@@ -103,19 +104,20 @@ If you prefer to run services natively on the host:
 
 ## Docker Compose Services and Ports
 
-The `docker-compose.yaml` file configures two services:
+The `docker-compose.yaml` file configures three services:
 
-| Service | Image / Build Context              | Port (Host:Container) | Description                                                 |
-| ------- | ---------------------------------- | --------------------- | ----------------------------------------------------------- |
-| `api`   | Built from `./apps/api/Dockerfile` | `3000:3000`           | NestJS application service (depends on `db` being healthy)  |
-| `db`    | `postgres:18-alpine`               | `5432:5432`           | PostgreSQL database with persistent volume and health check |
+| Service    | Image / Build Context              | Port (Host:Container)          | Description                                                        |
+| ---------- | ---------------------------------- | ------------------------------ | ------------------------------------------------------------------ |
+| `api`      | Built from `./apps/api/Dockerfile` | `3000:3000`                    | NestJS application service (depends on `db` and `rabbitmq` health) |
+| `db`       | `postgres:18-alpine`               | `5432:5432`                    | PostgreSQL database with persistent volume and health check        |
+| `rabbitmq` | `rabbitmq:4-management-alpine`     | `5672:5672`, `15672:15672`     | RabbitMQ broker + management UI with persistent volume/healthcheck |
 
 ## Available API Endpoints
 
 Once the API service is running, the following HTTP endpoints are exposed on port 3000:
 
-- `GET /` — Root route returning `Hello World!`
-- `GET /health` — Health check route returning `OK`
+- `GET /health` — Health check route returning `{ status, timestamp, checks: { database, rabbitmq } }` (`200` when healthy, `503` when dependencies are down)
+- `GET /docs` and `GET /docs-json` — Swagger UI and OpenAPI JSON specification
 
 ## Database Configuration
 
@@ -129,6 +131,21 @@ The database configuration in this project consists of:
 - **Health Check:** Monitored using `pg_isready`
 - **Application Integration:** Connected via NestJS `DatabaseModule` using a `pg` connection pool with Drizzle ORM
 - **Migrations & Schemas:** Managed using Drizzle Kit (`apps/api/drizzle.config.ts`)
+
+## Messaging Configuration (RabbitMQ)
+
+The RabbitMQ integration in `apps/api/src/messaging` consists of:
+
+- **Broker:** RabbitMQ 4 (`rabbitmq:4-management-alpine`)
+- **Host Ports:** `5672` (AMQP) and `15672` (Management UI)
+- **Persistence:** Stored in a named Docker volume (`rabbitmq-data`) mounted at `/var/lib/rabbitmq`
+- **Health Check:** Monitored using `rabbitmq-diagnostics -q ping` in Compose and checked via AMQP in `GET /health`
+- **Topology (declared automatically at startup):**
+  - Exchanges: `paylink.events` (`topic`), `paylink.jobs` (`direct`), and `paylink.dlx` (`direct`)
+  - Queues: `notification.payment` (bound to `paylink.events`) and `payment.requery` (bound to `paylink.jobs`)
+  - Dead Letter Queues: `notification.payment.dlq` and `payment.requery.dlq` (bound to `paylink.dlx`)
+  - Delayed Jobs: `RabbitMqJobScheduler` routes delayed jobs through per-delay TTL queues (`<queue>.delay.<delayMs>`) that dead-letter into `paylink.jobs` upon TTL expiration
+- **Driver Selection:** Uses `RabbitMqEventPublisher` and `RabbitMqJobScheduler` when `RABBITMQ_URL` is set, and falls back to `InMemoryEventPublisher` and `InMemoryJobScheduler` when `RABBITMQ_URL` is omitted
 
 ## How to Stop the Application
 

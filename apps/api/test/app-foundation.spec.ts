@@ -130,7 +130,12 @@ describe('API Foundation (Auth, Roles, Validation, Error Filter, Swagger)', () =
       controllers: [TestFoundationController],
     })
       .overrideProvider(DATABASE_POOL)
-      .useValue({ end: vi.fn(), ended: true, ending: false })
+      .useValue({
+        query: vi.fn().mockResolvedValue({ rows: [{ '?column?': 1 }] }),
+        end: vi.fn(),
+        ended: true,
+        ending: false,
+      })
       .overrideProvider(DATABASE_CONNECTION)
       .useValue({})
       .compile();
@@ -165,10 +170,18 @@ describe('API Foundation (Auth, Roles, Validation, Error Filter, Swagger)', () =
   }
 
   it('keeps existing public endpoints accessible without authentication', async () => {
-    await request(app.getHttpServer())
+    const response = await request(app.getHttpServer())
       .get('/health')
-      .expect(200)
-      .expect('OK');
+      .expect(200);
+
+    expect(response.body).toEqual({
+      status: 'healthy',
+      timestamp: expect.any(String),
+      checks: {
+        database: 'up',
+        rabbitmq: 'up',
+      },
+    });
   });
 
   it('rejects unauthenticated requests with 401 and consistent error shape', async () => {

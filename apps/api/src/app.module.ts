@@ -12,10 +12,12 @@ import {
   appConfig,
   authConfig,
   databaseConfig,
+  rabbitmqConfig,
   validateEnv,
   type AuthConfig,
 } from './config/index.js';
 import { DatabaseModule } from './database/database.module.js';
+import { MessagingModule } from './messaging/messaging.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -31,7 +33,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     }),
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [appConfig, authConfig, databaseConfig],
+      load: [appConfig, authConfig, databaseConfig, rabbitmqConfig],
       validate: validateEnv,
     }),
     AuthenticationModule.forRootAsync({
@@ -48,6 +50,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     }),
     AuthorizationModule.forRoot(),
     DatabaseModule,
+    MessagingModule,
     AuthModule,
   ],
   controllers: [HealthController],
