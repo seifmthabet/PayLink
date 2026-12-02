@@ -5,7 +5,7 @@ import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
-import { configureApp } from './../src/app.setup.js';
+import { setupSwagger } from './../src/common/swagger/swagger.js';
 import {
   DATABASE_CONNECTION,
   type Database,
@@ -33,7 +33,8 @@ describe('AppController (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
-    configureApp(app);
+    app.enableShutdownHooks();
+    setupSwagger(app);
     await app.init();
   });
 
@@ -55,13 +56,6 @@ describe('AppController (e2e)', () => {
 
       await testDb?.stop();
     }
-  });
-
-  it('/ (GET)', async () => {
-    await request(app!.getHttpServer())
-      .get('/')
-      .expect(200)
-      .expect('Hello World!');
   });
 
   it('/health (GET)', async () => {

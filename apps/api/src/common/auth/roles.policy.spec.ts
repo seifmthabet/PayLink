@@ -1,6 +1,9 @@
 import { Role, isRole } from './roles.enum.js';
 import { Roles } from './roles.decorator.js';
 import { RolesPolicy } from './roles.policy.js';
+import { Logger } from '@nestjs/common';
+
+vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
 
 describe('RolesPolicy and @Roles()', () => {
   const policy = new RolesPolicy();

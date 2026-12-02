@@ -1,14 +1,20 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { AuthenticationModule, type Duration } from '@nestjs/authentication';
 import { AuthorizationModule } from '@nestjs/authorization';
 import { createObserveModule } from '@nestjs/observe';
-import { AppController } from './app.controller.js';
-import { AppService } from './app.service.js';
-import { AuthModule } from './auth/auth.module.js';
+import { AuthModule } from './common/auth/auth.module.js';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter.js';
+import { HealthController } from './common/health/health.controller.js';
 import { createGlobalValidationPipe } from './common/pipes/validation.pipe.js';
+import {
+  appConfig,
+  authConfig,
+  databaseConfig,
+  validateEnv,
+  type AuthConfig,
+} from './config/index.js';
 import { DatabaseModule } from './database/database.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
@@ -25,33 +31,27 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     }),
     ConfigModule.forRoot({
       isGlobal: true,
+      load: [appConfig, authConfig, databaseConfig],
+      validate: validateEnv,
     }),
     AuthenticationModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (configService: ConfigService) => {
-        const key = configService.getOrThrow<string>('JWT_SECRET');
-        const ttl = configService.get<string>('JWT_EXPIRES_IN') ?? '15m';
-        const issuer = configService.get<string>('JWT_ISSUER');
-        const audience = configService.get<string>('JWT_AUDIENCE');
-
-        return {
-          accessToken: {
-            key,
-            ttl: ttl as Duration,
-            ...(issuer ? { issuer } : {}),
-            ...(audience ? { audience } : {}),
-          },
-          refreshToken: false,
-        };
-      },
+      inject: [authConfig.KEY],
+      useFactory: (auth: AuthConfig) => ({
+        accessToken: {
+          key: auth.jwtSecret,
+          ttl: auth.jwtExpiresIn as Duration,
+          ...(auth.jwtIssuer ? { issuer: auth.jwtIssuer } : {}),
+          ...(auth.jwtAudience ? { audience: auth.jwtAudience } : {}),
+        },
+        refreshToken: false,
+      }),
     }),
     AuthorizationModule.forRoot(),
     DatabaseModule,
     AuthModule,
   ],
-  controllers: [AppController],
+  controllers: [HealthController],
   providers: [
-    AppService,
     {
       provide: APP_PIPE,
       useFactory: createGlobalValidationPipe,

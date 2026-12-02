@@ -1,15 +1,7 @@
 import type { JwtClaims } from '@nestjs/authentication';
-import type { Role } from './roles.enum.js';
+import type { AuthenticatedUser } from './authenticated-user.js';
 
-/**
- * Authenticated principal attached to the request and AuthenticationContext.
- */
-export interface AuthenticatedUser {
-  id: string;
-  role: Role;
-  email?: string;
-  name?: string;
-}
+export type { AuthenticatedUser };
 
 /**
  * Optional extension hook for resolving the current user from verified JWT claims

@@ -1,5 +1,5 @@
 import { Policy } from '@nestjs/authorization';
-import type { AuthenticatedUser } from './auth.types.js';
+import type { AuthenticatedUser } from './authenticated-user.js';
 import type { Role } from './roles.enum.js';
 
 /**

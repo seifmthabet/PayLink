@@ -1,9 +1,10 @@
-import type { ValidationError } from '@nestjs/common';
+import { Logger, type ValidationError } from '@nestjs/common';
 import {
   createGlobalValidationPipe,
   flattenValidationErrors,
 } from './validation.pipe.js';
 
+vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
 describe('Global ValidationPipe', () => {
   it('enables whitelist and transform options', () => {
     const pipe = createGlobalValidationPipe() as unknown as {

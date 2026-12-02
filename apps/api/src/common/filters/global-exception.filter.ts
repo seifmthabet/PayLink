@@ -7,10 +7,23 @@ import {
   type ExceptionFilter,
 } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
+import {
+  DomainError,
+  type DomainErrorKind,
+} from '../errors/domain.error.js';
 import type {
   ApiErrorResponse,
   ApiValidationErrorItem,
 } from './api-error-response.js';
+
+const DOMAIN_ERROR_STATUS: Record<DomainErrorKind, number> = {
+  VALIDATION: HttpStatus.UNPROCESSABLE_ENTITY,
+  NOT_FOUND: HttpStatus.NOT_FOUND,
+  CONFLICT: HttpStatus.CONFLICT,
+  FORBIDDEN: HttpStatus.FORBIDDEN,
+  UNAUTHORIZED: HttpStatus.UNAUTHORIZED,
+  BAD_GATEWAY: HttpStatus.BAD_GATEWAY,
+};
 
 const STATUS_ERROR_CODES: Record<number, string> = {
   [HttpStatus.BAD_REQUEST]: 'BAD_REQUEST',
@@ -74,6 +87,20 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
       const body = this.formatHttpException(exception, status, timestamp, path);
+      httpAdapter.reply(response, body, status);
+      return;
+    }
+
+    if (exception instanceof DomainError) {
+      const status = DOMAIN_ERROR_STATUS[exception.kind];
+      const body: ApiErrorResponse = {
+        statusCode: status,
+        code: exception.code,
+        message: exception.message,
+        timestamp,
+        path,
+        ...(exception.details ? { details: exception.details } : {}),
+      };
       httpAdapter.reply(response, body, status);
       return;
     }

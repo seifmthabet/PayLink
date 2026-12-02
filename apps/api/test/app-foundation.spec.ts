@@ -6,7 +6,6 @@ import {
   Post,
   type INestApplication,
 } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import {
   CurrentUser,
@@ -27,13 +26,16 @@ import {
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { vi } from 'vitest';
-import { AppModule } from './app.module.js';
-import { configureApp } from './app.setup.js';
-import { Role, Roles, type AuthenticatedUser } from './auth/index.js';
+import { AppModule } from '../src/app.module.js';
+import type { AuthenticatedUser } from '../src/common/auth/authenticated-user.js';
+import { Roles } from '../src/common/auth/roles.decorator.js';
+import { Role } from '../src/common/auth/roles.enum.js';
+import { setupSwagger } from '../src/common/swagger/swagger.js';
+import { validateEnv } from '../src/config/env.validation.js';
 import {
   DATABASE_CONNECTION,
   DATABASE_POOL,
-} from './database/database-connection.js';
+} from '../src/database/database-connection.js';
 
 class NestedMetaDto {
   @IsString()
@@ -134,7 +136,8 @@ describe('API Foundation (Auth, Roles, Validation, Error Filter, Swagger)', () =
       .compile();
 
     app = moduleRef.createNestApplication();
-    configureApp(app);
+    app.enableShutdownHooks();
+    setupSwagger(app);
     await app.init();
 
     tokens = app.get(TokenService);
@@ -162,11 +165,6 @@ describe('API Foundation (Auth, Roles, Validation, Error Filter, Swagger)', () =
   }
 
   it('keeps existing public endpoints accessible without authentication', async () => {
-    await request(app.getHttpServer())
-      .get('/')
-      .expect(200)
-      .expect('Hello World!');
-
     await request(app.getHttpServer())
       .get('/health')
       .expect(200)
@@ -451,7 +449,6 @@ describe('API Foundation (Auth, Roles, Validation, Error Filter, Swagger)', () =
         },
       },
     });
-    expect(jsonRes.body.paths['/']).toBeDefined();
     expect(jsonRes.body.paths['/health']).toBeDefined();
     expect(jsonRes.body.paths['/docs-json']).toBeDefined();
     expect(jsonRes.body.paths['/test-foundation/me'].get.security).toEqual([
@@ -459,41 +456,15 @@ describe('API Foundation (Auth, Roles, Validation, Error Filter, Swagger)', () =
     ]);
   });
 
-  it('fails startup when JWT_SECRET is missing or shorter than 32 bytes', async () => {
-    const savedSecret = process.env.JWT_SECRET;
-    delete process.env.JWT_SECRET;
+  it('fails startup validation when JWT_SECRET is missing or shorter than 32 bytes', () => {
+    const databaseUrl = 'postgres://postgres:dev@localhost:5432/paylink';
 
-    try {
-      await expect(
-        Test.createTestingModule({
-          imports: [
-            ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
-            AppModule,
-          ],
-        })
-          .overrideProvider(DATABASE_POOL)
-          .useValue({ end: vi.fn(), ended: true, ending: false })
-          .overrideProvider(DATABASE_CONNECTION)
-          .useValue({})
-          .compile(),
-      ).rejects.toThrow('Configuration key "JWT_SECRET" does not exist');
+    expect(() => validateEnv({ DATABASE_URL: databaseUrl })).toThrow(
+      'Missing required environment variable "JWT_SECRET"',
+    );
 
-      process.env.JWT_SECRET = 'short-secret';
-      await expect(
-        Test.createTestingModule({
-          imports: [
-            ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
-            AppModule,
-          ],
-        })
-          .overrideProvider(DATABASE_POOL)
-          .useValue({ end: vi.fn(), ended: true, ending: false })
-          .overrideProvider(DATABASE_CONNECTION)
-          .useValue({})
-          .compile(),
-      ).rejects.toThrow('HS256 needs a secret of at least 32 bytes');
-    } finally {
-      process.env.JWT_SECRET = savedSecret;
-    }
+    expect(() =>
+      validateEnv({ DATABASE_URL: databaseUrl, JWT_SECRET: 'short-secret' }),
+    ).toThrow('HS256 requires a secret of at least 32 bytes');
   });
 });

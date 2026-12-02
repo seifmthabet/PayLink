@@ -7,6 +7,11 @@ import {
 } from '@nestjs/common';
 import type { HttpAdapterHost } from '@nestjs/core';
 import { vi } from 'vitest';
+import {
+  ConflictDomainError,
+  DomainValidationError,
+  EntityNotFoundError,
+} from '../errors/domain.error.js';
 import { GlobalExceptionFilter } from './global-exception.filter.js';
 
 describe('GlobalExceptionFilter', () => {
@@ -96,6 +101,57 @@ describe('GlobalExceptionFilter', () => {
         path: '/validate',
       }),
       400,
+    );
+  });
+
+  it('maps framework-free DomainError instances to HTTP responses', () => {
+    const notFound = createHost('/v1/payments/ref-1');
+    notFound.filter.catch(
+      new EntityNotFoundError('Payment not found', 'PAYMENT_NOT_FOUND'),
+      notFound.host,
+    );
+    expect(notFound.reply).toHaveBeenCalledWith(
+      notFound.response,
+      expect.objectContaining({
+        statusCode: HttpStatus.NOT_FOUND,
+        code: 'PAYMENT_NOT_FOUND',
+        message: 'Payment not found',
+        path: '/v1/payments/ref-1',
+      }),
+      HttpStatus.NOT_FOUND,
+    );
+
+    const conflict = createHost('/v1/payments');
+    conflict.filter.catch(
+      new ConflictDomainError('Duplicate idempotency key', 'IDEMPOTENCY_CONFLICT', {
+        key: 'abc',
+      }),
+      conflict.host,
+    );
+    expect(conflict.reply).toHaveBeenCalledWith(
+      conflict.response,
+      expect.objectContaining({
+        statusCode: HttpStatus.CONFLICT,
+        code: 'IDEMPOTENCY_CONFLICT',
+        message: 'Duplicate idempotency key',
+        details: { key: 'abc' },
+      }),
+      HttpStatus.CONFLICT,
+    );
+
+    const rejected = createHost('/v1/payments');
+    rejected.filter.catch(
+      new DomainValidationError('Daily limit exceeded', 'DAILY_LIMIT'),
+      rejected.host,
+    );
+    expect(rejected.reply).toHaveBeenCalledWith(
+      rejected.response,
+      expect.objectContaining({
+        statusCode: HttpStatus.UNPROCESSABLE_ENTITY,
+        code: 'DAILY_LIMIT',
+        message: 'Daily limit exceeded',
+      }),
+      HttpStatus.UNPROCESSABLE_ENTITY,
     );
   });
 
