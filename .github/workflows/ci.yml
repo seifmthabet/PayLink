@@ -52,6 +52,9 @@ jobs:
       - name: Install project dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build shared contracts
+        run: pnpm --filter @repo/contracts build
+
       - name: Run automated tests
         run: pnpm --filter api test
 
