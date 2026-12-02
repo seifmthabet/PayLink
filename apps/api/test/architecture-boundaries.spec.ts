@@ -57,7 +57,7 @@ function moduleNameOf(filePath: string): string | undefined {
 
 function layerOf(filePath: string, moduleName: string): string | undefined {
   const rel = relative(join(MODULES_DIR, moduleName), filePath);
-  return rel.split(sep)[1];
+  return rel.split(sep)[0];
 }
 
 function describeViolation(filePath: string, message: string): string {
