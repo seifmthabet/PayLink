@@ -79,6 +79,7 @@ export function validateEnv(config: Record<string, unknown>): ValidatedEnv {
     readOptionalNonEmptyString(config, 'OBSERVE_APP_SECRET') ??
     'YOUR_APP_SECRET';
   // Optional: when omitted, MessagingModule falls back to in-memory implementations.
+  // Reserved for the messaging module; optional until RabbitMQ is wired in.
   const rabbitmqUrl = readOptionalNonEmptyString(config, 'RABBITMQ_URL');
 
   return {

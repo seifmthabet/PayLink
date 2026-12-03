@@ -78,6 +78,12 @@ describe('AppController (e2e)', () => {
     expect(res.body.info.title).toBe('PayLink API');
   });
 
+  it('/docs and /docs-json (GET)', async () => {
+    await request(app!.getHttpServer()).get('/docs').expect(200);
+    const res = await request(app!.getHttpServer()).get('/docs-json').expect(200);
+    expect(res.body.info.title).toBe('PayLink API');
+  });
+
   it('executes queries through the NestJS DATABASE_CONNECTION provider', async () => {
     const db = app!.get<Database>(DATABASE_CONNECTION);
     const result = await db.execute<{ ok: number }>(sql`SELECT 1 AS ok`);

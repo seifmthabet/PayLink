@@ -18,6 +18,7 @@ import {
 } from './config/index.js';
 import { DatabaseModule } from './database/database.module.js';
 import { MessagingModule } from './messaging/messaging.module.js';
+import { PaymentsModule } from './modules/payments/payments.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -52,6 +53,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     DatabaseModule,
     MessagingModule,
     AuthModule,
+    PaymentsModule,
   ],
   controllers: [HealthController],
   providers: [
