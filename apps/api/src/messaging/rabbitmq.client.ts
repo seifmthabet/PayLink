@@ -1,0 +1,179 @@
+import {
+  Injectable,
+  Logger,
+  type OnApplicationShutdown,
+  type OnModuleInit,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { EXCHANGES } from '@repo/contracts';
+import {
+  connect,
+  type ChannelModel,
+  type ConfirmChannel,
+  type Options,
+} from 'amqplib';
+import type { RabbitMqConfig } from '../config/rabbitmq.config.js';
+import {
+  assertDelayQueue,
+  setupRabbitMqTopology,
+} from './rabbitmq.topology.js';
+
+export type HealthCheckStatus = 'up' | 'down';
+
+/**
+ * Manages the AMQP connection, publisher confirm channel, topology setup,
+ * and health probing when `RABBITMQ_URL` is configured.
+ */
+@Injectable()
+export class RabbitMqClient implements OnModuleInit, OnApplicationShutdown {
+  private readonly logger = new Logger(RabbitMqClient.name);
+  private readonly url: string | undefined;
+  private readonly assertedDelayQueues = new Set<string>();
+  private connection: ChannelModel | undefined;
+  private channel: ConfirmChannel | undefined;
+
+  constructor(private readonly configService: ConfigService) {
+    const rmqConfig = this.configService.get<RabbitMqConfig>('rabbitmq');
+    const rawUrl =
+      rmqConfig?.url ?? this.configService.get<string>('RABBITMQ_URL');
+    const trimmed = rawUrl?.trim();
+    this.url = trimmed && trimmed.length > 0 ? trimmed : undefined;
+  }
+
+  isEnabled(): boolean {
+    return this.url !== undefined;
+  }
+
+  async onModuleInit(): Promise<void> {
+    if (!this.url) {
+      this.logger.log(
+        'RABBITMQ_URL is not configured; using in-memory messaging implementations',
+      );
+      return;
+    }
+
+    const connection = await connect(this.url);
+    connection.on('error', (error: Error) => {
+      this.logger.error('Unexpected RabbitMQ connection error', error.stack);
+    });
+    connection.on('close', () => {
+      this.connection = undefined;
+      this.channel = undefined;
+      this.assertedDelayQueues.clear();
+    });
+
+    const channel = await connection.createConfirmChannel();
+    channel.on('error', (error: Error) => {
+      this.logger.error('Unexpected RabbitMQ channel error', error.stack);
+    });
+    channel.on('close', () => {
+      this.channel = undefined;
+      this.assertedDelayQueues.clear();
+    });
+
+    await setupRabbitMqTopology(channel);
+
+    this.connection = connection;
+    this.channel = channel;
+    this.logger.log('Connected to RabbitMQ and verified messaging topology');
+  }
+
+  async ensureDelayQueue(queue: string, delayMs: number): Promise<string> {
+    const channel = this.requireChannel();
+    const cacheKey = `${queue}:${delayMs}`;
+    const queueName = `${queue}.delay.${delayMs}`;
+
+    if (this.assertedDelayQueues.has(cacheKey)) {
+      return queueName;
+    }
+
+    const asserted = await assertDelayQueue(channel, queue, delayMs);
+    this.assertedDelayQueues.add(cacheKey);
+    return asserted;
+  }
+
+  publishWithConfirm(
+    exchange: string,
+    routingKey: string,
+    content: Buffer,
+    options: Options.Publish,
+  ): Promise<void> {
+    const channel = this.requireChannel();
+
+    return new Promise<void>((resolve, reject) => {
+      channel.publish(exchange, routingKey, content, options, (err) => {
+        if (err) {
+          reject(err instanceof Error ? err : new Error(String(err)));
+          return;
+        }
+        resolve();
+      });
+    });
+  }
+
+  sendToQueueWithConfirm(
+    queue: string,
+    content: Buffer,
+    options: Options.Publish,
+  ): Promise<void> {
+    return this.publishWithConfirm('', queue, content, options);
+  }
+
+  async checkHealth(): Promise<HealthCheckStatus> {
+    if (!this.isEnabled()) {
+      return 'up';
+    }
+
+    if (!this.connection || !this.channel) {
+      return 'down';
+    }
+
+    try {
+      await this.channel.checkExchange(EXCHANGES.events);
+      return 'up';
+    } catch {
+      return 'down';
+    }
+  }
+
+  async onApplicationShutdown(signal?: string): Promise<void> {
+    if (!this.channel && !this.connection) {
+      return;
+    }
+
+    this.logger.log(
+      `Closing RabbitMQ connection${signal ? ` (signal: ${signal})` : ''}`,
+    );
+
+    const channel = this.channel;
+    const connection = this.connection;
+    this.channel = undefined;
+    this.connection = undefined;
+    this.assertedDelayQueues.clear();
+
+    try {
+      await channel?.close();
+    } catch (error) {
+      this.logger.warn(
+        `Failed to close RabbitMQ channel cleanly: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+
+    try {
+      await connection?.close();
+    } catch (error) {
+      this.logger.error(
+        'Failed to close RabbitMQ connection cleanly',
+        error instanceof Error ? error.stack : String(error),
+      );
+      throw error;
+    }
+  }
+
+  private requireChannel(): ConfirmChannel {
+    if (!this.channel) {
+      throw new Error('RabbitMQ channel is not connected');
+    }
+    return this.channel;
+  }
+}

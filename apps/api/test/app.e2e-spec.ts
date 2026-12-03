@@ -59,7 +59,23 @@ describe('AppController (e2e)', () => {
   });
 
   it('/health (GET)', async () => {
-    await request(app!.getHttpServer()).get('/health').expect(200).expect('OK');
+    const res = await request(app!.getHttpServer()).get('/health').expect(200);
+    expect(res.body).toEqual({
+      status: 'healthy',
+      timestamp: expect.any(String),
+      checks: {
+        database: 'up',
+        rabbitmq: 'up',
+      },
+    });
+  });
+
+  it('/docs and /docs-json (GET)', async () => {
+    await request(app!.getHttpServer()).get('/docs').expect(200);
+    const res = await request(app!.getHttpServer())
+      .get('/docs-json')
+      .expect(200);
+    expect(res.body.info.title).toBe('PayLink API');
   });
 
   it('/docs and /docs-json (GET)', async () => {
