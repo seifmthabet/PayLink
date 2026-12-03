@@ -1,10 +1,23 @@
 import { Module } from '@nestjs/common';
-import { createObserveModule } from '@nestjs/observe';
-import { AppController } from './app.controller.js';
-import { AppService } from './app.service.js';
 import { ConfigModule } from '@nestjs/config';
+import { APP_FILTER, APP_PIPE } from '@nestjs/core';
+import { AuthenticationModule, type Duration } from '@nestjs/authentication';
+import { AuthorizationModule } from '@nestjs/authorization';
+import { createObserveModule } from '@nestjs/observe';
+import { AuthModule } from './common/auth/auth.module.js';
+import { GlobalExceptionFilter } from './common/filters/global-exception.filter.js';
+import { HealthController } from './common/health/health.controller.js';
+import { createGlobalValidationPipe } from './common/pipes/validation.pipe.js';
+import {
+  appConfig,
+  authConfig,
+  databaseConfig,
+  validateEnv,
+  type AuthConfig,
+} from './config/index.js';
 import { DatabaseModule } from './database/database.module.js';
 import { BillerCatalogModule } from './biller-catalog/biller-catalog.module.js';
+import { PaymentsModule } from './modules/payments/payments.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -20,11 +33,37 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     }),
     ConfigModule.forRoot({
       isGlobal: true,
+      load: [appConfig, authConfig, databaseConfig],
+      validate: validateEnv,
     }),
+    AuthenticationModule.forRootAsync({
+      inject: [authConfig.KEY],
+      useFactory: (auth: AuthConfig) => ({
+        accessToken: {
+          key: auth.jwtSecret,
+          ttl: auth.jwtExpiresIn as Duration,
+          ...(auth.jwtIssuer ? { issuer: auth.jwtIssuer } : {}),
+          ...(auth.jwtAudience ? { audience: auth.jwtAudience } : {}),
+        },
+        refreshToken: false,
+      }),
+    }),
+    AuthorizationModule.forRoot(),
     DatabaseModule,
     BillerCatalogModule,
+    AuthModule,
+    PaymentsModule,
   ],
-  controllers: [AppController],
-  providers: [AppService],
+  controllers: [HealthController],
+  providers: [
+    {
+      provide: APP_PIPE,
+      useFactory: createGlobalValidationPipe,
+    },
+    {
+      provide: APP_FILTER,
+      useClass: GlobalExceptionFilter,
+    },
+  ],
 })
 export class AppModule {}

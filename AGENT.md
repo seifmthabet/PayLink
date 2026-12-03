@@ -6,11 +6,12 @@ PayLink is a pnpm workspace managed with Turborepo. It currently contains:
 
 - `apps/api`: the NestJS HTTP API. It is ESM (`"type": "module"`) and uses `.js` extensions in relative TypeScript imports.
 - `packages/contracts`: shared payment and messaging contracts. Its public entrypoint is `src/index.ts`; package consumers resolve the built files through `package.json` exports.
+- `packages/shared-kernel`: framework-agnostic domain primitives, currently `Money` (exact decimal value object), `Clock`, and domain error types.
 - `packages/config`: shared TypeScript configuration.
 - `docs/requirements.md`: intended product requirements. It is currently empty, so do not infer business rules from it; ask for clarification or record an explicit assumption when a change needs missing domain behavior.
 - `docs/prompt-log.md`: a class/project prompt log, not an authoritative requirements document.
 
-Keep API runtime code in `apps/api`, reusable cross-service types in `packages/contracts`, and shared compiler settings in `packages/config`. Avoid duplicating contract shapes inside the API.
+Keep API runtime code in `apps/api`, reusable cross-service types in `packages/contracts`, shared domain primitives in `packages/shared-kernel`, and shared compiler settings in `packages/config`. Avoid duplicating contract shapes inside the API.
 
 ## Source guidance
 
@@ -39,11 +40,14 @@ pnpm --filter api test:e2e
 
 For contracts, use `pnpm --filter @repo/contracts build` and `pnpm --filter @repo/contracts check-types`. When a workspace consumer needs contracts, make sure the contracts package is built first or use the configured Turbo dependency graph.
 
+For shared-kernel, use `pnpm --filter @repo/shared-kernel test`, `pnpm --filter @repo/shared-kernel check-types`, and `pnpm --filter @repo/shared-kernel build`.
+
 ## Implementation notes
 
 - The API is ESM; preserve `.js` suffixes on relative imports and avoid CommonJS-only globals such as `__dirname`.
 - `apps/api/src/main.ts` starts the Nest app; `apps/api/src/app.module.ts` composes modules. Keep feature behavior in focused Nest modules/services rather than growing the starter controller.
 - API unit tests live beside source as `*.spec.ts`; end-to-end tests live under `apps/api/test/` and use Vitest.
+- The payment aggregate lives in `apps/api/src/modules/payments/domain`. All status changes go through `Payment.apply` and the transition table in `payment-transition-table.ts`; do not mutate status directly.
 - `packages/contracts` is a separately built package. Keep its runtime/build format and declaration output consistent with its package exports; its build currently emits CommonJS and `.d.ts` files.
 - Treat payment status, event envelope, ports, and adapter interfaces as cross-service contracts. Make changes additive when possible, and update consumers together when a breaking change is required.
 - Do not add new infrastructure dependencies until checking whether the installed NestJS packages already provide the needed capability; the API guidance lists relevant first-party modules.

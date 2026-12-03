@@ -8,6 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
+import type { DatabaseConfig } from '../config/database.config.js';
 import {
   DATABASE_CONNECTION,
   DATABASE_POOL,
@@ -21,14 +22,15 @@ import {
       provide: DATABASE_POOL,
       useFactory: (configService: ConfigService): Pool => {
         const logger = new Logger(DatabaseModule.name);
+        const dbConfig = configService.get<DatabaseConfig>('database');
         const connectionString =
-          configService.getOrThrow<string>('DATABASE_URL');
+          dbConfig?.url || configService.getOrThrow<string>('DATABASE_URL');
 
         const pool = new Pool({
           connectionString,
-          max: 10,
-          idleTimeoutMillis: 30_000,
-          connectionTimeoutMillis: 10_000,
+          max: dbConfig?.maxPoolSize ?? 10,
+          idleTimeoutMillis: dbConfig?.idleTimeoutMs ?? 30_000,
+          connectionTimeoutMillis: dbConfig?.connectionTimeoutMs ?? 10_000,
         });
 
         // Prevent unhandled 'error' events from crashing Node when an idle client disconnects.

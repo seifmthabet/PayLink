@@ -51,7 +51,7 @@ describe('drizzle.config.ts', () => {
     expect(loadEnvSpy).toHaveBeenCalledWith(rootEnvPath);
     expect(config).toMatchObject({
       dialect: 'postgresql',
-      schema: './src/**/*.schema.ts',
+      schema: './src/modules/*/infrastructure/**/*.schema.ts',
       out: './drizzle',
       dbCredentials: {
         url: 'postgres://postgres:dev@localhost:5432/paylink',

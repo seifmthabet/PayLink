@@ -1,0 +1,171 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, relative, resolve, sep } from 'node:path';
+
+const SRC_DIR = resolve(import.meta.dirname, '../src');
+const MODULES_DIR = join(SRC_DIR, 'modules');
+
+const FORBIDDEN_DOMAIN_PACKAGES = [
+  '@nestjs/',
+  'drizzle-orm',
+  'pg',
+  'amqplib',
+  'axios',
+];
+
+const OUTWARD_LAYERS = ['application', 'infrastructure', 'interface'];
+
+/**
+ * Matches static imports, side-effect imports, re-exports and dynamic imports.
+ */
+const IMPORT_SPECIFIER = /(?:from\s+|import\s*\(\s*|import\s+)(['"])([^'"]+)\1/g;
+
+function listTypeScriptFiles(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const entryPath = join(directory, entry.name);
+
+    if (entry.isDirectory()) {
+      return listTypeScriptFiles(entryPath);
+    }
+
+    return entry.name.endsWith('.ts') ? [entryPath] : [];
+  });
+}
+
+function importSpecifiers(filePath: string): string[] {
+  const source = readFileSync(filePath, 'utf8');
+  return [...source.matchAll(IMPORT_SPECIFIER)].map((match) => match[2]);
+}
+
+function isRelativeSpecifier(specifier: string): boolean {
+  return specifier.startsWith('.');
+}
+
+function isInsideModules(targetPath: string): boolean {
+  const rel = relative(MODULES_DIR, targetPath);
+  return rel.length > 0 && !rel.startsWith('..') && !rel.startsWith(sep);
+}
+
+function moduleNameOf(filePath: string): string | undefined {
+  const rel = relative(MODULES_DIR, filePath);
+  if (!rel || rel.startsWith('..') || rel.startsWith(sep)) {
+    return undefined;
+  }
+
+  const [moduleName] = rel.split(sep);
+  return moduleName;
+}
+
+function layerOf(filePath: string, moduleName: string): string | undefined {
+  const rel = relative(join(MODULES_DIR, moduleName), filePath);
+  return rel.split(sep)[0];
+}
+
+function describeViolation(filePath: string, message: string): string {
+  return `${relative(SRC_DIR, filePath)}: ${message}`;
+}
+
+/**
+ * Guards the hexagonal module contract:
+ *
+ * - `domain/` never depends on frameworks, database/HTTP drivers, or outward layers.
+ * - A module never reaches into another module's internals; cross-module imports
+ *   go through `<module>/index.js`.
+ */
+describe('hexagonal module boundaries', () => {
+  it('keeps domain layers framework-free and cross-module imports on public index files', () => {
+    if (!existsSync(MODULES_DIR)) {
+      return;
+    }
+
+    const moduleNames = readdirSync(MODULES_DIR, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+
+    const violations: string[] = [];
+
+    for (const moduleName of moduleNames) {
+      const moduleDir = join(MODULES_DIR, moduleName);
+      const files = listTypeScriptFiles(moduleDir);
+
+      for (const filePath of files) {
+        const layer = layerOf(filePath, moduleName);
+
+        for (const specifier of importSpecifiers(filePath)) {
+          if (
+            layer !== undefined &&
+            layer !== 'infrastructure' &&
+            specifier.includes('database-connection')
+          ) {
+            violations.push(
+              describeViolation(
+                filePath,
+                `${layer} layer must not inject DATABASE_CONNECTION; keep database access in infrastructure repositories`,
+              ),
+            );
+          }
+
+          if (layer === 'domain') {
+            const forbiddenPackage = FORBIDDEN_DOMAIN_PACKAGES.find((name) =>
+              specifier.startsWith(name),
+            );
+
+            if (forbiddenPackage) {
+              violations.push(
+                describeViolation(
+                  filePath,
+                  `domain layer must not import "${forbiddenPackage}" (found "${specifier}")`,
+                ),
+              );
+            }
+          }
+
+          if (!isRelativeSpecifier(specifier)) {
+            continue;
+          }
+
+          const targetPath = resolve(dirname(filePath), specifier);
+          if (!isInsideModules(targetPath)) {
+            continue;
+          }
+
+          const targetModule = moduleNameOf(targetPath);
+          if (!targetModule) {
+            continue;
+          }
+
+          if (targetModule !== moduleName) {
+            const publicEntrypoint = join(
+              MODULES_DIR,
+              targetModule,
+              'index.js',
+            );
+
+            if (targetPath !== publicEntrypoint) {
+              violations.push(
+                describeViolation(
+                  filePath,
+                  `cross-module import "${specifier}" must target "${targetModule}/index.js"`,
+                ),
+              );
+            }
+            continue;
+          }
+
+          if (layer === 'domain') {
+            const targetLayer = layerOf(targetPath, moduleName);
+            if (targetLayer && OUTWARD_LAYERS.includes(targetLayer)) {
+              violations.push(
+                describeViolation(
+                  filePath,
+                  `domain layer must not import ${targetLayer} layer module "${specifier}"`,
+                ),
+              );
+            }
+          }
+        }
+      }
+    }
+
+    expect(violations, violations.join('\n')).toEqual([]);
+  });
+});

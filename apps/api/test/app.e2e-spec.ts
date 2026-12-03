@@ -1,9 +1,11 @@
+import { randomBytes } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
+import { setupSwagger } from './../src/common/swagger/swagger.js';
 import {
   DATABASE_CONNECTION,
   type Database,
@@ -17,11 +19,14 @@ describe('AppController (e2e)', () => {
   let app: INestApplication<App> | undefined;
   let testDb: StartedPostgresTestDatabase | undefined;
   let previousDatabaseUrl: string | undefined;
+  let previousJwtSecret: string | undefined;
 
   beforeAll(async () => {
     previousDatabaseUrl = process.env.DATABASE_URL;
+    previousJwtSecret = process.env.JWT_SECRET;
     testDb = await startPostgresTestDatabase();
     process.env.DATABASE_URL = testDb.connectionUri;
+    process.env.JWT_SECRET ??= randomBytes(32).toString('hex');
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -29,6 +34,7 @@ describe('AppController (e2e)', () => {
 
     app = moduleFixture.createNestApplication();
     app.enableShutdownHooks();
+    setupSwagger(app);
     await app.init();
   });
 
@@ -41,19 +47,25 @@ describe('AppController (e2e)', () => {
       } else {
         process.env.DATABASE_URL = previousDatabaseUrl;
       }
+
+      if (previousJwtSecret === undefined) {
+        delete process.env.JWT_SECRET;
+      } else {
+        process.env.JWT_SECRET = previousJwtSecret;
+      }
+
       await testDb?.stop();
     }
   });
 
-  it('/ (GET)', async () => {
-    await request(app!.getHttpServer())
-      .get('/')
-      .expect(200)
-      .expect('Hello World!');
-  });
-
   it('/health (GET)', async () => {
     await request(app!.getHttpServer()).get('/health').expect(200).expect('OK');
+  });
+
+  it('/docs and /docs-json (GET)', async () => {
+    await request(app!.getHttpServer()).get('/docs').expect(200);
+    const res = await request(app!.getHttpServer()).get('/docs-json').expect(200);
+    expect(res.body.info.title).toBe('PayLink API');
   });
 
   it('executes queries through the NestJS DATABASE_CONNECTION provider', async () => {
