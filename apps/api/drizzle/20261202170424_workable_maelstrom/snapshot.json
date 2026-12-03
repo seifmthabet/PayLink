@@ -1,0 +1,603 @@
+{
+  "type": "base",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "8bb118a5-76f8-46cf-83a0-73af372fd8e6",
+  "prevIds": [
+    "00000000-0000-0000-0000-000000000000"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_schema",
+      "statementTarget": [
+        "schema",
+        "catalog"
+      ],
+      "writes": [
+        "s|sch|catalog",
+        "n|sch|catalog",
+        "e|sch|catalog"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "catalog",
+        "biller_protocol"
+      ],
+      "writes": [
+        "s|enum|catalog.biller_protocol",
+        "n|enum|catalog.biller_protocol",
+        "e|enum|catalog.biller_protocol",
+        "n|type|catalog.biller_protocol"
+      ],
+      "reads": [
+        "n|sch|catalog"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "catalog",
+        "service_category"
+      ],
+      "writes": [
+        "s|enum|catalog.service_category",
+        "n|enum|catalog.service_category",
+        "e|enum|catalog.service_category",
+        "n|type|catalog.service_category"
+      ],
+      "reads": [
+        "n|sch|catalog"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "catalog",
+        "biller_services"
+      ],
+      "writes": [
+        "s|tbl|catalog.biller_services",
+        "n|tbl|catalog.biller_services",
+        "e|tbl|catalog.biller_services",
+        "n|rel|catalog.biller_services",
+        "n|type|catalog.biller_services",
+        "n|rel|catalog.biller_services_pkey",
+        "n|rel|catalog.biller_services_biller_id_name_key"
+      ],
+      "reads": [
+        "n|sch|catalog",
+        "n|enum|catalog.service_category"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "catalog",
+        "billers"
+      ],
+      "writes": [
+        "s|tbl|catalog.billers",
+        "n|tbl|catalog.billers",
+        "e|tbl|catalog.billers",
+        "n|rel|catalog.billers",
+        "n|type|catalog.billers",
+        "n|rel|catalog.billers_pkey",
+        "n|rel|catalog.billers_code_key"
+      ],
+      "reads": [
+        "n|sch|catalog",
+        "n|enum|catalog.biller_protocol"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "catalog",
+        "input_fields"
+      ],
+      "writes": [
+        "s|tbl|catalog.input_fields",
+        "n|tbl|catalog.input_fields",
+        "e|tbl|catalog.input_fields",
+        "n|rel|catalog.input_fields",
+        "n|type|catalog.input_fields",
+        "n|rel|catalog.input_fields_pkey",
+        "n|rel|catalog.input_fields_service_id_name_key"
+      ],
+      "reads": [
+        "n|sch|catalog"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "catalog",
+        "biller_services"
+      ],
+      "writes": [
+        "s|fk|catalog.biller_services.biller_services_biller_id_billers_id_fkey",
+        "n|fk|catalog.biller_services.biller_services_biller_id_billers_id_fkey",
+        "e|fk|catalog.biller_services.biller_services_biller_id_billers_id_fkey",
+        "n|con|catalog.biller_services.biller_services_biller_id_billers_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|catalog.biller_services",
+        "n|sch|catalog",
+        "n|tbl|catalog.billers",
+        "n|sch|catalog",
+        "n|col|catalog.biller_services.biller_id",
+        "n|col|catalog.billers.id",
+        "e|uniqueness|catalog.billers.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "catalog",
+        "input_fields"
+      ],
+      "writes": [
+        "s|fk|catalog.input_fields.input_fields_service_id_biller_services_id_fkey",
+        "n|fk|catalog.input_fields.input_fields_service_id_biller_services_id_fkey",
+        "e|fk|catalog.input_fields.input_fields_service_id_biller_services_id_fkey",
+        "n|con|catalog.input_fields.input_fields_service_id_biller_services_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|catalog.input_fields",
+        "n|sch|catalog",
+        "n|tbl|catalog.biller_services",
+        "n|sch|catalog",
+        "n|col|catalog.input_fields.service_id",
+        "n|col|catalog.biller_services.id",
+        "e|uniqueness|catalog.biller_services.id"
+      ]
+    }
+  ],
+  "ddl": [
+    {
+      "name": "catalog",
+      "entityType": "schemas"
+    },
+    {
+      "schema": "catalog",
+      "name": "biller_services",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "catalog",
+      "name": "billers",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "catalog",
+      "name": "input_fields",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "catalog",
+      "name": "biller_protocol",
+      "values": [
+        "REST_JSON",
+        "SOAP_XML",
+        "ASYNC_JSON",
+        "BATCH_CSV"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "catalog",
+      "name": "service_category",
+      "values": [
+        "ELECTRICITY",
+        "WATER",
+        "MOBILE",
+        "INTERNET"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "catalog",
+      "table": "biller_services",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "gen_random_uuid()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "catalog",
+      "table": "biller_services",
+      "name": "biller_id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "catalog",
+      "table": "biller_services",
+      "name": "name",
+      "type": "varchar(200)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "catalog",
+      "table": "biller_services",
+      "name": "category",
+      "type": "service_category",
+      "typeSchema": "catalog",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "catalog",
+      "table": "biller_services",
+      "name": "min_amount",
+      "type": "numeric(19,2)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "catalog",
+      "table": "biller_services",
+      "name": "max_amount",
+      "type": "numeric(19,2)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "catalog",
+      "table": "biller_services",
+      "name": "is_active",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "true",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "catalog",
+      "table": "biller_services",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "catalog",
+      "table": "biller_services",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "catalog",
+      "table": "billers",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "gen_random_uuid()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "catalog",
+      "table": "billers",
+      "name": "code",
+      "type": "varchar(50)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "catalog",
+      "table": "billers",
+      "name": "name",
+      "type": "varchar(200)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "catalog",
+      "table": "billers",
+      "name": "protocol",
+      "type": "biller_protocol",
+      "typeSchema": "catalog",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "catalog",
+      "table": "billers",
+      "name": "is_active",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "true",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "catalog",
+      "table": "billers",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "catalog",
+      "table": "billers",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "catalog",
+      "table": "input_fields",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "gen_random_uuid()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "catalog",
+      "table": "input_fields",
+      "name": "service_id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "catalog",
+      "table": "input_fields",
+      "name": "name",
+      "type": "varchar(50)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "catalog",
+      "table": "input_fields",
+      "name": "label",
+      "type": "varchar(200)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "catalog",
+      "table": "input_fields",
+      "name": "validation_regex",
+      "type": "varchar(500)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "catalog",
+      "table": "input_fields",
+      "name": "is_required",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "true",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "catalog",
+      "table": "biller_services",
+      "name": "biller_services_biller_id_billers_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "biller_id"
+      ],
+      "schemaTo": "catalog",
+      "tableTo": "billers",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "catalog",
+      "table": "input_fields",
+      "name": "input_fields_service_id_biller_services_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "service_id"
+      ],
+      "schemaTo": "catalog",
+      "tableTo": "biller_services",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "catalog",
+      "table": "biller_services",
+      "name": "biller_services_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "catalog",
+      "table": "billers",
+      "name": "billers_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "catalog",
+      "table": "input_fields",
+      "name": "input_fields_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "catalog",
+      "table": "biller_services",
+      "name": "biller_services_biller_id_name_key",
+      "nameExplicit": true,
+      "columns": [
+        "biller_id",
+        "name"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "catalog",
+      "table": "input_fields",
+      "name": "input_fields_service_id_name_key",
+      "nameExplicit": true,
+      "columns": [
+        "service_id",
+        "name"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "catalog",
+      "table": "billers",
+      "name": "billers_code_key",
+      "nameExplicit": false,
+      "columns": [
+        "code"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "catalog",
+      "table": "biller_services",
+      "name": "biller_services_amount_range",
+      "value": "\"min_amount\" > 0 AND \"min_amount\" <= \"max_amount\"",
+      "entityType": "checks"
+    }
+  ]
+}

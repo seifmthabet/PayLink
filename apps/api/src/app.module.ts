@@ -16,6 +16,7 @@ import {
   type AuthConfig,
 } from './config/index.js';
 import { DatabaseModule } from './database/database.module.js';
+import { BillerCatalogModule } from './biller-catalog/biller-catalog.module.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
@@ -49,6 +50,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     }),
     AuthorizationModule.forRoot(),
     DatabaseModule,
+    BillerCatalogModule,
     AuthModule,
     PaymentsModule,
   ],
