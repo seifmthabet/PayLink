@@ -9,6 +9,11 @@ import {
   StandardSchemaValidationPipe,
   UsePipes,
 } from '@nestjs/common';
+import { CurrentUser } from '@nestjs/authentication';
+import { ApiBearerAuth } from '@nestjs/swagger';
+import type { AuthenticatedUser } from '../../../common/auth/authenticated-user.js';
+import { Roles } from '../../../common/auth/roles.decorator.js';
+import { Role } from '../../../common/auth/roles.enum.js';
 import { BillerCatalogService } from '../application/biller-catalog.service.js';
 import type {
   Biller,
@@ -32,17 +37,14 @@ import {
   type UpdateServiceBody,
 } from './catalog.schemas.js';
 
-// TODO(P2-05): replace with the authenticated admin's id.
-const ACTOR_ID: string | null = null;
-
 /**
  * Admin endpoints for the biller catalog (FR-6). HTTP only: validate, call the
  * service, choose the status code.
  *
- * TODO(P2-05): protect this whole controller with the "admin" role guard.
- * Until then these routes are OPEN, so do not expose this build outside your laptop.
  * TODO(global prefix): the "v1/" is written in the path; remove it if the app later sets a global "v1" prefix.
  */
+@ApiBearerAuth()
+@Roles(Role.Admin)
 @Controller('v1/admin')
 @UsePipes(new StandardSchemaValidationPipe())
 export class BillerCatalogAdminController {
@@ -55,8 +57,9 @@ export class BillerCatalogAdminController {
   @Post('billers')
   createBiller(
     @Body({ schema: createBillerSchema }) body: CreateBillerBody,
+    @CurrentUser() user: AuthenticatedUser,
   ): Promise<Biller> {
-    return this.catalog.createBiller(body, ACTOR_ID);
+    return this.catalog.createBiller(body, user.id);
   }
 
   /** E-10 */
@@ -64,8 +67,9 @@ export class BillerCatalogAdminController {
   updateBiller(
     @Param('id', { schema: idSchema }) id: string,
     @Body({ schema: updateBillerSchema }) body: UpdateBillerBody,
+    @CurrentUser() user: AuthenticatedUser,
   ): Promise<Biller> {
-    return this.catalog.updateBiller(id, body, ACTOR_ID);
+    return this.catalog.updateBiller(id, body, user.id);
   }
 
   /** E-11: a POST that creates nothing answers 200, not the default 201. */
@@ -73,8 +77,9 @@ export class BillerCatalogAdminController {
   @HttpCode(200)
   disableBiller(
     @Param('id', { schema: idSchema }) id: string,
+    @CurrentUser() user: AuthenticatedUser,
   ): Promise<Biller> {
-    return this.catalog.disableBiller(id, ACTOR_ID);
+    return this.catalog.disableBiller(id, user.id);
   }
 
   /** E-12: a service with its input fields and min/max amounts. */
@@ -82,8 +87,9 @@ export class BillerCatalogAdminController {
   addService(
     @Param('id', { schema: idSchema }) billerId: string,
     @Body({ schema: createServiceSchema }) body: CreateServiceBody,
+    @CurrentUser() user: AuthenticatedUser,
   ): Promise<BillerServiceWithFields> {
-    return this.catalog.addService(billerId, body, ACTOR_ID);
+    return this.catalog.addService(billerId, body, user.id);
   }
 
   /** E-13: edit a service, or disable it with { "isActive": false }. */
@@ -91,8 +97,9 @@ export class BillerCatalogAdminController {
   updateService(
     @Param('id', { schema: idSchema }) id: string,
     @Body({ schema: updateServiceSchema }) body: UpdateServiceBody,
+    @CurrentUser() user: AuthenticatedUser,
   ): Promise<BillerServiceItem> {
-    return this.catalog.updateService(id, body, ACTOR_ID);
+    return this.catalog.updateService(id, body, user.id);
   }
 
   /** New endpoint (add it to the API sheet): add an input field to an existing service. */
@@ -100,8 +107,9 @@ export class BillerCatalogAdminController {
   addInputField(
     @Param('id', { schema: idSchema }) serviceId: string,
     @Body({ schema: createInputFieldSchema }) body: CreateInputFieldBody,
+    @CurrentUser() user: AuthenticatedUser,
   ): Promise<InputField> {
-    return this.catalog.addInputField(serviceId, body, ACTOR_ID);
+    return this.catalog.addInputField(serviceId, body, user.id);
   }
 
   /** New endpoint (add it to the API sheet): edit or disable an input field. */
@@ -109,7 +117,8 @@ export class BillerCatalogAdminController {
   updateInputField(
     @Param('id', { schema: idSchema }) id: string,
     @Body({ schema: updateInputFieldSchema }) body: UpdateInputFieldBody,
+    @CurrentUser() user: AuthenticatedUser,
   ): Promise<InputField> {
-    return this.catalog.updateInputField(id, body, ACTOR_ID);
+    return this.catalog.updateInputField(id, body, user.id);
   }
 }

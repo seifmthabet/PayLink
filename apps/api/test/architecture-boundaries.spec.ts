@@ -4,6 +4,14 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 const SRC_DIR = resolve(import.meta.dirname, '../src');
 const MODULES_DIR = join(SRC_DIR, 'modules');
 
+/** Top-level folders that may own infrastructure modules without being feature modules. */
+const NON_FEATURE_TOP_LEVEL_DIRS = new Set([
+  'common',
+  'config',
+  'database',
+  'messaging',
+]);
+
 const FORBIDDEN_DOMAIN_PACKAGES = [
   '@nestjs/',
   'drizzle-orm',
@@ -12,7 +20,7 @@ const FORBIDDEN_DOMAIN_PACKAGES = [
   'axios',
 ];
 
-const OUTWARD_LAYERS = ['application', 'infrastructure', 'interface'];
+const OUTWARD_LAYERS = ['api', 'application', 'infrastructure', 'interface'];
 
 /**
  * Matches static imports, side-effect imports, re-exports and dynamic imports.
@@ -94,6 +102,21 @@ describe('hexagonal module boundaries', () => {
 
       for (const filePath of files) {
         const layer = layerOf(filePath, moduleName);
+        const source = readFileSync(filePath, 'utf8');
+
+        if (
+          layer === 'infrastructure' &&
+          /import\s*\{[^}]*\b\w*Exception\b[^}]*\}\s*from\s*'@nestjs\/common'/.test(
+            source,
+          )
+        ) {
+          violations.push(
+            describeViolation(
+              filePath,
+              'infrastructure adapters must throw domain errors, not Nest HTTP exceptions',
+            ),
+          );
+        }
 
         for (const specifier of importSpecifiers(filePath)) {
           if (
@@ -119,6 +142,33 @@ describe('hexagonal module boundaries', () => {
                 describeViolation(
                   filePath,
                   `domain layer must not import "${forbiddenPackage}" (found "${specifier}")`,
+                ),
+              );
+            }
+          }
+
+          if (layer === 'application') {
+            const forbiddenPackage = FORBIDDEN_DOMAIN_PACKAGES.find((name) =>
+              specifier.startsWith(name),
+            );
+
+            if (forbiddenPackage) {
+              violations.push(
+                describeViolation(
+                  filePath,
+                  `application layer must not import "${forbiddenPackage}" (found "${specifier}")`,
+                ),
+              );
+            }
+
+            if (
+              specifier.startsWith('infrastructure/') ||
+              specifier.includes('/infrastructure/')
+            ) {
+              violations.push(
+                describeViolation(
+                  filePath,
+                  `application layer must not import infrastructure "${specifier}"`,
                 ),
               );
             }
@@ -172,5 +222,23 @@ describe('hexagonal module boundaries', () => {
     }
 
     expect(violations, violations.join('\n')).toEqual([]);
+  });
+
+  it('keeps every feature module under src/modules', () => {
+    const misplaced = readdirSync(SRC_DIR, { withFileTypes: true })
+      .filter(
+        (entry) =>
+          entry.isDirectory() &&
+          !NON_FEATURE_TOP_LEVEL_DIRS.has(entry.name) &&
+          entry.name !== 'modules',
+      )
+      .filter((entry) =>
+        listTypeScriptFiles(join(SRC_DIR, entry.name)).some((filePath) =>
+          filePath.endsWith('.module.ts'),
+        ),
+      )
+      .map((entry) => entry.name);
+
+    expect(misplaced, `move these feature modules into src/modules: ${misplaced.join(', ')}`).toEqual([]);
   });
 });

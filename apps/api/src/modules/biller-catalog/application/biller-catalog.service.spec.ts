@@ -1,4 +1,7 @@
-import { NotFoundException } from '@nestjs/common';
+import {
+  DomainValidationError,
+  EntityNotFoundError,
+} from '../../../common/errors/domain.error.js';
 import { vi } from 'vitest';
 import { BillerCatalogService } from './biller-catalog.service.js';
 import type {
@@ -8,6 +11,7 @@ import type {
 } from './catalog.types.js';
 import type { BillerCatalogRepositoryPort } from './ports/biller-catalog.repository.port.js';
 import type { CatalogAuditPort } from './ports/catalog-audit.port.js';
+import type { CatalogTransactionPort } from './ports/catalog-transaction.port.js';
 
 const biller: Biller = {
   id: 'biller-1',
@@ -46,6 +50,7 @@ describe('BillerCatalogService', () => {
   const repository = {
     insertBiller: vi.fn(),
     updateBiller: vi.fn(),
+    findServiceById: vi.fn(),
     insertService: vi.fn(),
     updateService: vi.fn(),
     insertInputField: vi.fn(),
@@ -57,10 +62,14 @@ describe('BillerCatalogService', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     audit.record.mockResolvedValue(undefined);
-    catalog = new BillerCatalogService(
-      repository as unknown as BillerCatalogRepositoryPort,
-      audit as unknown as CatalogAuditPort,
-    );
+    const transaction: CatalogTransactionPort = {
+      run: (work) =>
+        work({
+          repository: repository as unknown as BillerCatalogRepositoryPort,
+          audit: audit as unknown as CatalogAuditPort,
+        }),
+    };
+    catalog = new BillerCatalogService(transaction);
   });
 
   describe('createBiller', () => {
@@ -102,7 +111,7 @@ describe('BillerCatalogService', () => {
 
       await expect(
         catalog.updateBiller('missing', { name: 'New' }, null),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(EntityNotFoundError);
       expect(audit.record).not.toHaveBeenCalled();
     });
 
@@ -140,7 +149,7 @@ describe('BillerCatalogService', () => {
 
       await expect(
         catalog.disableBiller('missing', null),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(EntityNotFoundError);
     });
   });
 
@@ -158,7 +167,7 @@ describe('BillerCatalogService', () => {
 
       await expect(
         catalog.addService('missing', input, null),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(EntityNotFoundError);
       expect(audit.record).not.toHaveBeenCalled();
     });
 
@@ -180,14 +189,16 @@ describe('BillerCatalogService', () => {
 
   describe('updateService', () => {
     it('throws NotFound for an unknown service', async () => {
-      repository.updateService.mockResolvedValue(null);
+      repository.findServiceById.mockResolvedValue(null);
 
       await expect(
         catalog.updateService('missing', { isActive: false }, null),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(EntityNotFoundError);
+      expect(audit.record).not.toHaveBeenCalled();
     });
 
     it('audits a disable', async () => {
+      repository.findServiceById.mockResolvedValue(service);
       repository.updateService.mockResolvedValue({ ...service, isActive: false });
 
       await catalog.updateService('service-1', { isActive: false }, null);
@@ -198,6 +209,15 @@ describe('BillerCatalogService', () => {
           details: { isActive: false },
         }),
       );
+    });
+
+    it('rejects a partial amount change that breaks the stored range', async () => {
+      repository.findServiceById.mockResolvedValue(service);
+
+      await expect(
+        catalog.updateService('service-1', { minAmount: '20000' }, null),
+      ).rejects.toBeInstanceOf(DomainValidationError);
+      expect(repository.updateService).not.toHaveBeenCalled();
     });
   });
 
@@ -216,7 +236,7 @@ describe('BillerCatalogService', () => {
           },
           null,
         ),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(EntityNotFoundError);
     });
 
     it('audits an edit', async () => {
@@ -237,7 +257,7 @@ describe('BillerCatalogService', () => {
 
       await expect(
         catalog.updateInputField('missing', { label: 'x' }, null),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      ).rejects.toBeInstanceOf(EntityNotFoundError);
     });
   });
 });

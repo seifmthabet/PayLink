@@ -5,7 +5,7 @@ export interface CatalogAuditEvent {
   action: string;
   entityType: 'biller' | 'biller_service' | 'input_field';
   entityId: string;
-  /** Who did it. `null` until authentication (P2-05) exists. */
+  /** Who did it: the authenticated admin's id. */
   actorId: string | null;
   /** What was sent or changed. */
   details: Record<string, unknown>;
@@ -13,8 +13,8 @@ export interface CatalogAuditEvent {
 
 /**
  * Outbound port for the audit trail (FR-25).
- * TODO(P2-11): replace the logger adapter with one that writes through the real
- * AuditPort, inside the same database transaction as the change.
+ * Implementations run inside the catalog unit of work, so the audit row and the
+ * catalog change commit or roll back together.
  */
 export interface CatalogAuditPort {
   record(event: CatalogAuditEvent): Promise<void>;

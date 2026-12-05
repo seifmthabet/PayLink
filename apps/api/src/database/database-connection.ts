@@ -14,3 +14,13 @@ export const DATABASE_CONNECTION = Symbol('DATABASE_CONNECTION');
  * Shared TypeScript type for services and repositories injecting `DATABASE_CONNECTION`.
  */
 export type Database = NodePgDatabase;
+
+/**
+ * A query executor: either the pooled Drizzle database or a transaction handle.
+ * Adapters accept this narrower type so they can run both standalone and inside
+ * a unit of work.
+ */
+export type DatabaseExecutor = Pick<
+  Database,
+  'select' | 'insert' | 'update' | 'delete'
+>;
