@@ -1,13 +1,9 @@
-import { Inject, Injectable } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import {
   ConflictDomainError,
   DomainValidationError,
 } from '../../../common/errors/domain.error.js';
-import {
-  DATABASE_CONNECTION,
-  type Database,
-} from '../../../database/database-connection.js';
+import type { DatabaseExecutor } from '../../../database/database-connection.js';
 import type {
   Biller,
   BillerChanges,
@@ -68,11 +64,10 @@ function toDomainError(error: unknown, duplicateMessage: string): unknown {
   }
 }
 
-@Injectable()
 export class DrizzleBillerCatalogRepository
   implements BillerCatalogRepositoryPort
 {
-  constructor(@Inject(DATABASE_CONNECTION) private readonly db: Database) {}
+  constructor(private readonly db: DatabaseExecutor) {}
 
   async insertBiller(input: NewBiller): Promise<Biller> {
     try {
@@ -109,21 +104,22 @@ export class DrizzleBillerCatalogRepository
   ): Promise<BillerServiceWithFields | null> {
     const { inputFields: fields, ...service } = input;
     try {
-      // One transaction: either the service and all its fields exist, or none do.
-      return await this.db.transaction(async (tx) => {
-        const [created] = await tx
-          .insert(billerServices)
-          .values({ ...service, billerId })
-          .returning();
-        const createdFields =
-          fields.length > 0
-            ? await tx
-                .insert(inputFields)
-                .values(fields.map((field) => ({ ...field, serviceId: created.id })))
-                .returning()
-            : [];
-        return { ...created, inputFields: createdFields };
-      });
+      // The use case runs inside the catalog transaction, so the service and
+      // all its fields are still committed atomically.
+      const [created] = await this.db
+        .insert(billerServices)
+        .values({ ...service, billerId })
+        .returning();
+      const createdFields =
+        fields.length > 0
+          ? await this.db
+              .insert(inputFields)
+              .values(
+                fields.map((field) => ({ ...field, serviceId: created.id })),
+              )
+              .returning()
+          : [];
+      return { ...created, inputFields: createdFields };
     } catch (error) {
       // Insert first, then react to the failure: no "check then insert" race.
       if (violationOf(error) === 'foreign_key') return null; // the biller does not exist

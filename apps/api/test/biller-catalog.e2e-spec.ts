@@ -5,10 +5,8 @@ import { TokenService } from '@nestjs/authentication';
 import { Test, type TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
-import { vi } from 'vitest';
 import { AppModule } from './../src/app.module.js';
 import { Role } from './../src/common/auth/roles.enum.js';
-import { CATALOG_AUDIT_PORT } from './../src/modules/biller-catalog/application/ports/catalog-audit.port.js';
 import {
   startPostgresTestDatabase,
   type StartedPostgresTestDatabase,
@@ -23,7 +21,12 @@ describe('Biller catalog admin API (e2e)', () => {
   let testDb: StartedPostgresTestDatabase;
   let previousDatabaseUrl: string | undefined;
 
-  const auditSpy = { record: vi.fn().mockResolvedValue(undefined) };
+  const auditActions = async (): Promise<string[]> => {
+    const { rows } = await testDb.pool.query(
+      'SELECT action FROM catalog.audit_events ORDER BY created_at',
+    );
+    return rows.map((row: { action: string }) => row.action);
+  };
 
   let billerId: string;
   let serviceId: string;
@@ -49,10 +52,7 @@ describe('Biller catalog admin API (e2e)', () => {
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    })
-      .overrideProvider(CATALOG_AUDIT_PORT)
-      .useValue(auditSpy)
-      .compile();
+    }).compile();
 
     app = moduleFixture.createNestApplication();
     app.enableShutdownHooks();
@@ -114,12 +114,18 @@ describe('Biller catalog admin API (e2e)', () => {
         isActive: true,
       });
       billerId = res.body.id;
-      expect(auditSpy.record).toHaveBeenCalledWith(
-        expect.objectContaining({
-          action: 'catalog.biller.created',
-          entityId: billerId,
-        }),
+
+      const { rows } = await testDb.pool.query(
+        'SELECT action, entity_id, actor_id FROM catalog.audit_events WHERE action = $1',
+        ['catalog.biller.created'],
       );
+      expect(rows).toEqual([
+        {
+          action: 'catalog.biller.created',
+          entity_id: billerId,
+          actor_id: 'admin-e2e',
+        },
+      ]);
     });
 
     it('answers 409 for a duplicate code', async () => {
@@ -422,11 +428,8 @@ describe('Biller catalog admin API (e2e)', () => {
   });
 
   describe('audit', () => {
-    it('recorded an event for each kind of successful change', () => {
-      const actions = auditSpy.record.mock.calls.map(
-        ([event]) => (event as { action: string }).action,
-      );
-      expect(actions).toEqual(
+    it('recorded an event for each kind of successful change', async () => {
+      expect(await auditActions()).toEqual(
         expect.arrayContaining([
           'catalog.biller.created',
           'catalog.biller.updated',
@@ -439,13 +442,39 @@ describe('Biller catalog admin API (e2e)', () => {
       );
     });
 
-    it('never audits a failed request', () => {
+    it('never audits a failed request', async () => {
       // The duplicate-code request (409) and the invalid bodies (400) must not have written an event.
-      const created = auditSpy.record.mock.calls.filter(
-        ([event]) =>
-          (event as { action: string }).action === 'catalog.biller.created',
+      const { rows } = await testDb.pool.query(
+        "SELECT count(*)::int AS n FROM catalog.audit_events WHERE action = 'catalog.biller.created'",
       );
-      expect(created).toHaveLength(1); // the 409 duplicate and the 400s did not add one
+      expect(rows[0].n).toBe(1); // the 409 duplicate and the 400s did not add one
+    });
+
+    it('rolls the mutation back when the audit write fails', async () => {
+      await testDb.pool.query(
+        'CREATE OR REPLACE FUNCTION catalog.fail_audit() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION \'audit down\'; END; $$ LANGUAGE plpgsql',
+      );
+      await testDb.pool.query(
+        'CREATE TRIGGER fail_audit_insert BEFORE INSERT ON catalog.audit_events FOR EACH ROW EXECUTE FUNCTION catalog.fail_audit()',
+      );
+
+      try {
+        await http()
+          .patch(`/v1/admin/billers/${billerId}`)
+          .send({ name: 'Should not commit' })
+          .expect(500);
+
+        const { rows } = await testDb.pool.query(
+          'SELECT name FROM catalog.billers WHERE id = $1',
+          [billerId],
+        );
+        expect(rows).toEqual([{ name: 'ElectroCo Egypt' }]);
+      } finally {
+        await testDb.pool.query(
+          'DROP TRIGGER IF EXISTS fail_audit_insert ON catalog.audit_events',
+        );
+        await testDb.pool.query('DROP FUNCTION IF EXISTS catalog.fail_audit()');
+      }
     });
   });
 });

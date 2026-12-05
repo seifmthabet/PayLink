@@ -11,6 +11,7 @@ import type {
 } from './catalog.types.js';
 import type { BillerCatalogRepositoryPort } from './ports/biller-catalog.repository.port.js';
 import type { CatalogAuditPort } from './ports/catalog-audit.port.js';
+import type { CatalogTransactionPort } from './ports/catalog-transaction.port.js';
 
 const biller: Biller = {
   id: 'biller-1',
@@ -61,10 +62,14 @@ describe('BillerCatalogService', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     audit.record.mockResolvedValue(undefined);
-    catalog = new BillerCatalogService(
-      repository as unknown as BillerCatalogRepositoryPort,
-      audit as unknown as CatalogAuditPort,
-    );
+    const transaction: CatalogTransactionPort = {
+      run: (work) =>
+        work({
+          repository: repository as unknown as BillerCatalogRepositoryPort,
+          audit: audit as unknown as CatalogAuditPort,
+        }),
+    };
+    catalog = new BillerCatalogService(transaction);
   });
 
   describe('createBiller', () => {

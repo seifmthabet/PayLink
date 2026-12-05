@@ -14,10 +14,7 @@ import type {
   NewService,
   ServiceChanges,
 } from './catalog.types.js';
-import {
-  type BillerCatalogRepositoryPort,
-} from './ports/biller-catalog.repository.port.js';
-import { type CatalogAuditPort } from './ports/catalog-audit.port.js';
+import type { CatalogTransactionPort } from './ports/catalog-transaction.port.js';
 
 /**
  * Admin use cases for the catalog (FR-6).
@@ -25,7 +22,7 @@ import { type CatalogAuditPort } from './ports/catalog-audit.port.js';
  * Rules kept here:
  * - nothing is ever deleted: "disable" flips `isActive` (decision D1-046);
  * - a missing target is a not-found domain error;
- * - every successful change writes an audit event.
+ * - every successful change writes an audit event in the same transaction.
  *
  * Disabling a biller does not touch its services. The public catalog (P2-19) hides
  * services whose biller is disabled, so re-enabling the biller brings them back.
@@ -35,135 +32,151 @@ import { type CatalogAuditPort } from './ports/catalog-audit.port.js';
  * exception types.
  */
 export class BillerCatalogService {
-  constructor(
-    private readonly repository: BillerCatalogRepositoryPort,
-    private readonly audit: CatalogAuditPort,
-  ) {}
+  constructor(private readonly transaction: CatalogTransactionPort) {}
 
-  async createBiller(input: NewBiller, actorId: string | null): Promise<Biller> {
+  createBiller(input: NewBiller, actorId: string | null): Promise<Biller> {
     const validated = BillerEntity.validateNew(input);
-    const biller = await this.repository.insertBiller(validated);
-    await this.audit.record({
-      action: 'catalog.biller.created',
-      entityType: 'biller',
-      entityId: biller.id,
-      actorId,
-      details: { ...validated },
+
+    return this.transaction.run(async ({ repository, audit }) => {
+      const biller = await repository.insertBiller(validated);
+      await audit.record({
+        action: 'catalog.biller.created',
+        entityType: 'biller',
+        entityId: biller.id,
+        actorId,
+        details: { ...validated },
+      });
+      return biller;
     });
-    return biller;
   }
 
-  async updateBiller(
+  updateBiller(
     id: string,
     changes: BillerChanges,
     actorId: string | null,
   ): Promise<Biller> {
     const validated = BillerEntity.validateChanges(changes);
-    const biller = await this.repository.updateBiller(id, validated);
-    if (!biller) throw notFoundBiller(id);
-    await this.audit.record({
-      action: 'catalog.biller.updated',
-      entityType: 'biller',
-      entityId: biller.id,
-      actorId,
-      details: { ...validated },
+
+    return this.transaction.run(async ({ repository, audit }) => {
+      const biller = await repository.updateBiller(id, validated);
+      if (!biller) throw notFoundBiller(id);
+      await audit.record({
+        action: 'catalog.biller.updated',
+        entityType: 'biller',
+        entityId: biller.id,
+        actorId,
+        details: { ...validated },
+      });
+      return biller;
     });
-    return biller;
   }
 
   /** Safe to call twice: disabling a disabled biller changes nothing. */
-  async disableBiller(id: string, actorId: string | null): Promise<Biller> {
-    const biller = await this.repository.updateBiller(id, { isActive: false });
-    if (!biller) throw notFoundBiller(id);
-    await this.audit.record({
-      action: 'catalog.biller.disabled',
-      entityType: 'biller',
-      entityId: biller.id,
-      actorId,
-      details: {},
+  disableBiller(id: string, actorId: string | null): Promise<Biller> {
+    return this.transaction.run(async ({ repository, audit }) => {
+      const biller = await repository.updateBiller(id, { isActive: false });
+      if (!biller) throw notFoundBiller(id);
+      await audit.record({
+        action: 'catalog.biller.disabled',
+        entityType: 'biller',
+        entityId: biller.id,
+        actorId,
+        details: {},
+      });
+      return biller;
     });
-    return biller;
   }
 
-  async addService(
+  addService(
     billerId: string,
     input: NewService,
     actorId: string | null,
   ): Promise<BillerServiceWithFields> {
     const validated = BillerServiceEntity.validateNew(input);
-    const service = await this.repository.insertService(billerId, validated);
-    if (!service) throw notFoundBiller(billerId);
-    await this.audit.record({
-      action: 'catalog.service.created',
-      entityType: 'biller_service',
-      entityId: service.id,
-      actorId,
-      details: { billerId, ...validated },
+
+    return this.transaction.run(async ({ repository, audit }) => {
+      const service = await repository.insertService(billerId, validated);
+      if (!service) throw notFoundBiller(billerId);
+      await audit.record({
+        action: 'catalog.service.created',
+        entityType: 'biller_service',
+        entityId: service.id,
+        actorId,
+        details: { billerId, ...validated },
+      });
+      return service;
     });
-    return service;
   }
 
-  async updateService(
+  updateService(
     id: string,
     changes: ServiceChanges,
     actorId: string | null,
   ): Promise<BillerServiceItem> {
-    const current = await this.repository.findServiceById(id);
-    if (!current) throw notFoundService(id);
+    return this.transaction.run(async ({ repository, audit }) => {
+      const current = await repository.findServiceById(id);
+      if (!current) throw notFoundService(id);
 
-    const validated = BillerServiceEntity.validateChanges(changes, current);
-    const service = await this.repository.updateService(id, validated);
-    if (!service) throw notFoundService(id);
-    await this.audit.record({
-      action: 'catalog.service.updated',
-      entityType: 'biller_service',
-      entityId: service.id,
-      actorId,
-      details: { ...validated },
+      const validated = BillerServiceEntity.validateChanges(changes, current);
+      const service = await repository.updateService(id, validated);
+      if (!service) throw notFoundService(id);
+      await audit.record({
+        action: 'catalog.service.updated',
+        entityType: 'biller_service',
+        entityId: service.id,
+        actorId,
+        details: { ...validated },
+      });
+      return service;
     });
-    return service;
   }
 
-  async addInputField(
+  addInputField(
     serviceId: string,
     input: NewInputField,
     actorId: string | null,
   ): Promise<InputField> {
     const validated = InputFieldEntity.validateNew(input);
-    const field = await this.repository.insertInputField(serviceId, validated);
-    if (!field) throw notFoundService(serviceId);
-    await this.audit.record({
-      action: 'catalog.input_field.created',
-      entityType: 'input_field',
-      entityId: field.id,
-      actorId,
-      details: { serviceId, ...validated },
+
+    return this.transaction.run(async ({ repository, audit }) => {
+      const field = await repository.insertInputField(serviceId, validated);
+      if (!field) throw notFoundService(serviceId);
+      await audit.record({
+        action: 'catalog.input_field.created',
+        entityType: 'input_field',
+        entityId: field.id,
+        actorId,
+        details: { serviceId, ...validated },
+      });
+      return field;
     });
-    return field;
   }
 
-  async updateInputField(
+  updateInputField(
     id: string,
     changes: InputFieldChanges,
     actorId: string | null,
   ): Promise<InputField> {
     const validated = InputFieldEntity.validateChanges(changes);
-    const field = await this.repository.updateInputField(id, validated);
-    if (!field) {
-      throw new EntityNotFoundError(
-        'Input field not found',
-        'CATALOG_INPUT_FIELD_NOT_FOUND',
-        { id },
-      );
-    }
-    await this.audit.record({
-      action: 'catalog.input_field.updated',
-      entityType: 'input_field',
-      entityId: field.id,
-      actorId,
-      details: { ...validated },
+
+    return this.transaction.run(async ({ repository, audit }) => {
+      const field = await repository.updateInputField(id, validated);
+      if (!field) {
+        throw new EntityNotFoundError(
+          'Input field not found',
+          'CATALOG_INPUT_FIELD_NOT_FOUND',
+          { id },
+        );
+      }
+      await audit.record({
+        action: 'catalog.input_field.updated',
+        entityType: 'input_field',
+        entityId: field.id,
+        actorId,
+        details: { ...validated },
+      });
+      return field;
     });
-    return field;
   }
 }
 

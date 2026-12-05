@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  jsonb,
   numeric,
   pgSchema,
   timestamp,
@@ -82,3 +83,22 @@ export const inputFields = catalog.table(
   },
   (t) => [unique('input_fields_service_id_name_key').on(t.serviceId, t.name)],
 );
+
+/**
+ * Durable audit trail for admin catalog actions (FR-25).
+ * Events are written in the same transaction as the change they describe.
+ */
+export const auditEvents = catalog.table('audit_events', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  action: varchar('action', { length: 100 }).notNull(),
+  entityType: varchar('entity_type', { length: 50 }).notNull(),
+  entityId: uuid('entity_id').notNull(),
+  actorId: varchar('actor_id', { length: 200 }),
+  details: jsonb('details')
+    .$type<Record<string, unknown>>()
+    .notNull()
+    .default(sql`'{}'::jsonb`),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
