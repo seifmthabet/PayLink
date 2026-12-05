@@ -1,4 +1,4 @@
-import { resolve } from 'node:path';
+import { relative, resolve } from 'node:path';
 import { vi } from 'vitest';
 
 const fsMocks = vi.hoisted(() => ({
@@ -57,5 +57,50 @@ describe('drizzle.config.ts', () => {
         url: 'postgres://postgres:dev@localhost:5432/paylink',
       },
     });
+  });
+
+  it('matches every module schema file with the configured glob', async () => {
+    const { readdirSync } =
+      await vi.importActual<typeof import('node:fs')>('node:fs');
+
+    const apiDir = resolve(import.meta.dirname, '..');
+    const modulesDir = resolve(apiDir, 'src/modules');
+    const schemaFiles: string[] = [];
+
+    const walk = (directory: string): void => {
+      for (const entry of readdirSync(directory, { withFileTypes: true })) {
+        const entryPath = resolve(directory, entry.name);
+        if (entry.isDirectory()) {
+          walk(entryPath);
+        } else if (entry.name.endsWith('.schema.ts')) {
+          schemaFiles.push(relative(apiDir, entryPath).replaceAll('\\', '/'));
+        }
+      }
+    };
+    walk(modulesDir);
+
+    expect(schemaFiles.length).toBeGreaterThan(0);
+
+    // Keep this in sync with drizzle.config.ts: schema files live in
+    // src/modules/<module>/infrastructure/(**/) *.schema.ts.
+    const covered =
+      /^src\/modules\/[^/]+\/infrastructure\/(?:.+\/)?[^/]+\.schema\.ts$/;
+    expect(schemaFiles.filter((file) => !covered.test(file))).toEqual([]);
+  });
+
+  it('keeps exactly one base snapshot in the migrations folder', async () => {
+    const { readdirSync, readFileSync } =
+      await vi.importActual<typeof import('node:fs')>('node:fs');
+
+    const drizzleDir = resolve(import.meta.dirname, '../drizzle');
+    const baseSnapshots = readdirSync(drizzleDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => resolve(drizzleDir, entry.name, 'snapshot.json'))
+      .filter(
+        (snapshotPath) =>
+          JSON.parse(readFileSync(snapshotPath, 'utf8')).type === 'base',
+      );
+
+    expect(baseSnapshots).toHaveLength(1);
   });
 });

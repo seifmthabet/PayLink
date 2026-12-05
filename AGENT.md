@@ -16,7 +16,7 @@ Keep API runtime code in `apps/api`, reusable cross-service types in `packages/c
 ## Source guidance
 
 - Follow the root `AGENTS.md`, including its Turborepo guidance. Before changing Turbo configuration or relying on CLI behavior, resolve the installed Turbo package and read its bundled `docs/README.md` and relevant pages.
-- For API work, follow `apps/api/AGENTS.md` and `apps/api/CLAUDE.md` where applicable. The API uses NestJS 12, Vitest (`vi` mocks), and Drizzle ORM; verify version-specific framework and ORM behavior against the installed package documentation or official docs.
+- For API work, follow `apps/api/AGENTS.md`. The API uses NestJS 12, Vitest (`vi` mocks), and Drizzle ORM; verify version-specific framework and ORM behavior against the installed package documentation or official docs.
 - Keep package-specific instructions near the package they govern. This file is a project overview, not a replacement for those instructions.
 
 ## Commands

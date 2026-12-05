@@ -1,0 +1,93 @@
+# PayLink API agent guide
+
+This file is the contract for work in `apps/api`. Read the root `AGENT.md` first.
+
+## Module layout
+
+Every feature module lives in `src/modules/<feature>` and has this shape:
+
+```text
+src/modules/<feature>/
+  <feature>.module.ts     # Nest wiring only
+  index.ts                # the public surface for other modules
+  api/                    # controllers, request schemas, response mapping
+  application/            # use cases and outbound ports
+  domain/                 # entities, value objects, rules
+  infrastructure/         # Drizzle schemas and adapters
+```
+
+- `src/common`, `src/config`, `src/database` and `src/messaging` are shared
+  infrastructure, not feature modules.
+- Cross-module imports must target `<module>/index.js`. Never import another
+  module's `api/`, `application/`, `domain/`, `infrastructure/` or Drizzle
+  schema directly.
+- A module exposes only the ports and read models other modules may use from
+  its `index.ts`.
+
+## Dependency direction
+
+```text
+api -> application -> domain
+infrastructure -> application ports + domain
+module wires ports to adapters
+```
+
+- `domain/` imports no NestJS, Drizzle, `pg`, HTTP or database modules. Use plain
+  TypeScript and `@repo/shared-kernel` primitives such as `Money`.
+- `application/` imports no `@nestjs/*`, `drizzle-orm`, `pg`, or
+  `infrastructure/`. Use-case services are plain classes wired by the module.
+- `infrastructure/` may use NestJS DI, but it maps database and transport errors
+  to the framework-free errors in `src/common/errors/domain.error.ts`. It must
+  not throw `HttpException` subclasses.
+- `api/` owns HTTP concerns: Zod request schemas, status codes and response
+  mapping. Do not return ORM rows directly.
+
+## Errors
+
+Throw `EntityNotFoundError`, `ConflictDomainError`, `DomainValidationError` and
+the other `src/common/errors/domain.error.ts` classes. The global exception
+filter maps them to 404/409/422. Zod handles malformed request bodies (400);
+domain errors handle invariant violations (422).
+
+## Authentication
+
+- Admin routes use `@Roles(Role.Admin)` and `@CurrentUser()`.
+- Customer/agent routes use `@Roles(...)` explicitly. Do not leave a route
+  without `@Public()`, `@Roles()`, `@Can()` or `@Can.Anyone()`.
+- Never hardcode an actor id. Audit events use the authenticated user id.
+
+## Database and migrations
+
+- One PostgreSQL schema per module, declared in
+  `src/modules/<feature>/infrastructure/*.schema.ts`.
+- `drizzle.config.ts` discovers `./src/modules/*/infrastructure/**/*.schema.ts`.
+  New schema files must keep that path.
+- The `drizzle/` folder has exactly one base snapshot. Add migrations with
+  `pnpm --filter api db:generate`; never edit an applied migration.
+- Before `db:generate`, confirm the module lives under `src/modules` and its
+  schema is matched by the glob, or Drizzle can generate table drops.
+
+## Transactions and audit
+
+- Use the module's transaction port for any use case that writes and audits.
+  The audit row must commit or roll back with the change.
+- Catalog audit events are stored in `catalog.audit_events` (FR-25).
+
+## Testing
+
+- Unit tests sit beside source as `*.spec.ts`.
+- End-to-end tests live in `test/*.e2e-spec.ts` and run against a real
+  PostgreSQL container with the real migrations.
+- `test/architecture-boundaries.spec.ts` enforces module location, layer
+  purity, cross-module imports and domain-only rules. Extend it when adding a
+  new architectural rule.
+- Run focused checks from the repository root:
+
+```sh
+pnpm --filter api test
+pnpm --filter api lint
+pnpm --filter api build
+pnpm exec vitest run --config ./vitest.config.e2e.ts test/<name>.e2e-spec.ts
+```
+
+Run e2e tests from `apps/api` so the workspace resolves Vitest.

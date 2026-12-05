@@ -20,7 +20,7 @@ const FORBIDDEN_DOMAIN_PACKAGES = [
   'axios',
 ];
 
-const OUTWARD_LAYERS = ['application', 'infrastructure', 'interface'];
+const OUTWARD_LAYERS = ['api', 'application', 'infrastructure', 'interface'];
 
 /**
  * Matches static imports, side-effect imports, re-exports and dynamic imports.
@@ -102,6 +102,21 @@ describe('hexagonal module boundaries', () => {
 
       for (const filePath of files) {
         const layer = layerOf(filePath, moduleName);
+        const source = readFileSync(filePath, 'utf8');
+
+        if (
+          layer === 'infrastructure' &&
+          /import\s*\{[^}]*\b\w*Exception\b[^}]*\}\s*from\s*'@nestjs\/common'/.test(
+            source,
+          )
+        ) {
+          violations.push(
+            describeViolation(
+              filePath,
+              'infrastructure adapters must throw domain errors, not Nest HTTP exceptions',
+            ),
+          );
+        }
 
         for (const specifier of importSpecifiers(filePath)) {
           if (
@@ -127,6 +142,33 @@ describe('hexagonal module boundaries', () => {
                 describeViolation(
                   filePath,
                   `domain layer must not import "${forbiddenPackage}" (found "${specifier}")`,
+                ),
+              );
+            }
+          }
+
+          if (layer === 'application') {
+            const forbiddenPackage = FORBIDDEN_DOMAIN_PACKAGES.find((name) =>
+              specifier.startsWith(name),
+            );
+
+            if (forbiddenPackage) {
+              violations.push(
+                describeViolation(
+                  filePath,
+                  `application layer must not import "${forbiddenPackage}" (found "${specifier}")`,
+                ),
+              );
+            }
+
+            if (
+              specifier.startsWith('infrastructure/') ||
+              specifier.includes('/infrastructure/')
+            ) {
+              violations.push(
+                describeViolation(
+                  filePath,
+                  `application layer must not import infrastructure "${specifier}"`,
                 ),
               );
             }
