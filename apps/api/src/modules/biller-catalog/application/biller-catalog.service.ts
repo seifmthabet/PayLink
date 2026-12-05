@@ -1,4 +1,7 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { EntityNotFoundError } from '../../../common/errors/domain.error.js';
+import { Biller as BillerEntity } from '../domain/biller.js';
+import { BillerService as BillerServiceEntity } from '../domain/biller-service.js';
+import { InputField as InputFieldEntity } from '../domain/input-field.js';
 import type {
   Biller,
   BillerChanges,
@@ -12,42 +15,40 @@ import type {
   ServiceChanges,
 } from './catalog.types.js';
 import {
-  BILLER_CATALOG_REPOSITORY,
   type BillerCatalogRepositoryPort,
 } from './ports/biller-catalog.repository.port.js';
-import {
-  CATALOG_AUDIT_PORT,
-  type CatalogAuditPort,
-} from './ports/catalog-audit.port.js';
+import { type CatalogAuditPort } from './ports/catalog-audit.port.js';
 
 /**
  * Admin use cases for the catalog (FR-6).
  *
  * Rules kept here:
  * - nothing is ever deleted: "disable" flips `isActive` (decision D1-046);
- * - a missing target is a 404;
+ * - a missing target is a not-found domain error;
  * - every successful change writes an audit event.
  *
  * Disabling a biller does not touch its services. The public catalog (P2-19) hides
  * services whose biller is disabled, so re-enabling the biller brings them back.
+ *
+ * This class is a plain TypeScript class: the Nest module wires its dependencies,
+ * so the use cases can also run from a queue worker or a CLI without Nest's HTTP
+ * exception types.
  */
-@Injectable()
 export class BillerCatalogService {
   constructor(
-    @Inject(BILLER_CATALOG_REPOSITORY)
     private readonly repository: BillerCatalogRepositoryPort,
-    @Inject(CATALOG_AUDIT_PORT)
     private readonly audit: CatalogAuditPort,
   ) {}
 
   async createBiller(input: NewBiller, actorId: string | null): Promise<Biller> {
-    const biller = await this.repository.insertBiller(input);
+    const validated = BillerEntity.validateNew(input);
+    const biller = await this.repository.insertBiller(validated);
     await this.audit.record({
       action: 'catalog.biller.created',
       entityType: 'biller',
       entityId: biller.id,
       actorId,
-      details: { ...input },
+      details: { ...validated },
     });
     return biller;
   }
@@ -57,14 +58,15 @@ export class BillerCatalogService {
     changes: BillerChanges,
     actorId: string | null,
   ): Promise<Biller> {
-    const biller = await this.repository.updateBiller(id, changes);
-    if (!biller) throw new NotFoundException('Biller not found');
+    const validated = BillerEntity.validateChanges(changes);
+    const biller = await this.repository.updateBiller(id, validated);
+    if (!biller) throw notFoundBiller(id);
     await this.audit.record({
       action: 'catalog.biller.updated',
       entityType: 'biller',
       entityId: biller.id,
       actorId,
-      details: { ...changes },
+      details: { ...validated },
     });
     return biller;
   }
@@ -72,7 +74,7 @@ export class BillerCatalogService {
   /** Safe to call twice: disabling a disabled biller changes nothing. */
   async disableBiller(id: string, actorId: string | null): Promise<Biller> {
     const biller = await this.repository.updateBiller(id, { isActive: false });
-    if (!biller) throw new NotFoundException('Biller not found');
+    if (!biller) throw notFoundBiller(id);
     await this.audit.record({
       action: 'catalog.biller.disabled',
       entityType: 'biller',
@@ -88,14 +90,15 @@ export class BillerCatalogService {
     input: NewService,
     actorId: string | null,
   ): Promise<BillerServiceWithFields> {
-    const service = await this.repository.insertService(billerId, input);
-    if (!service) throw new NotFoundException('Biller not found');
+    const validated = BillerServiceEntity.validateNew(input);
+    const service = await this.repository.insertService(billerId, validated);
+    if (!service) throw notFoundBiller(billerId);
     await this.audit.record({
       action: 'catalog.service.created',
       entityType: 'biller_service',
       entityId: service.id,
       actorId,
-      details: { billerId, ...input },
+      details: { billerId, ...validated },
     });
     return service;
   }
@@ -105,14 +108,18 @@ export class BillerCatalogService {
     changes: ServiceChanges,
     actorId: string | null,
   ): Promise<BillerServiceItem> {
-    const service = await this.repository.updateService(id, changes);
-    if (!service) throw new NotFoundException('Service not found');
+    const current = await this.repository.findServiceById(id);
+    if (!current) throw notFoundService(id);
+
+    const validated = BillerServiceEntity.validateChanges(changes, current);
+    const service = await this.repository.updateService(id, validated);
+    if (!service) throw notFoundService(id);
     await this.audit.record({
       action: 'catalog.service.updated',
       entityType: 'biller_service',
       entityId: service.id,
       actorId,
-      details: { ...changes },
+      details: { ...validated },
     });
     return service;
   }
@@ -122,14 +129,15 @@ export class BillerCatalogService {
     input: NewInputField,
     actorId: string | null,
   ): Promise<InputField> {
-    const field = await this.repository.insertInputField(serviceId, input);
-    if (!field) throw new NotFoundException('Service not found');
+    const validated = InputFieldEntity.validateNew(input);
+    const field = await this.repository.insertInputField(serviceId, validated);
+    if (!field) throw notFoundService(serviceId);
     await this.audit.record({
       action: 'catalog.input_field.created',
       entityType: 'input_field',
       entityId: field.id,
       actorId,
-      details: { serviceId, ...input },
+      details: { serviceId, ...validated },
     });
     return field;
   }
@@ -139,15 +147,36 @@ export class BillerCatalogService {
     changes: InputFieldChanges,
     actorId: string | null,
   ): Promise<InputField> {
-    const field = await this.repository.updateInputField(id, changes);
-    if (!field) throw new NotFoundException('Input field not found');
+    const validated = InputFieldEntity.validateChanges(changes);
+    const field = await this.repository.updateInputField(id, validated);
+    if (!field) {
+      throw new EntityNotFoundError(
+        'Input field not found',
+        'CATALOG_INPUT_FIELD_NOT_FOUND',
+        { id },
+      );
+    }
     await this.audit.record({
       action: 'catalog.input_field.updated',
       entityType: 'input_field',
       entityId: field.id,
       actorId,
-      details: { ...changes },
+      details: { ...validated },
     });
     return field;
   }
+}
+
+function notFoundBiller(id: string): EntityNotFoundError {
+  return new EntityNotFoundError('Biller not found', 'CATALOG_BILLER_NOT_FOUND', {
+    id,
+  });
+}
+
+function notFoundService(id: string): EntityNotFoundError {
+  return new EntityNotFoundError(
+    'Service not found',
+    'CATALOG_SERVICE_NOT_FOUND',
+    { id },
+  );
 }

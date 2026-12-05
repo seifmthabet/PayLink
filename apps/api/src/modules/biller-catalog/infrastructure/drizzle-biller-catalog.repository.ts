@@ -1,10 +1,9 @@
-import {
-  ConflictException,
-  Inject,
-  Injectable,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
+import {
+  ConflictDomainError,
+  DomainValidationError,
+} from '../../../common/errors/domain.error.js';
 import {
   DATABASE_CONNECTION,
   type Database,
@@ -50,14 +49,19 @@ function violationOf(error: unknown): Violation | undefined {
   return undefined;
 }
 
-/** Turns a database constraint failure into the matching HTTP error; anything else is returned unchanged. */
-function toHttpError(error: unknown, duplicateMessage: string): unknown {
+/** Turns a database constraint failure into the matching domain error; anything else is returned unchanged. */
+function toDomainError(error: unknown, duplicateMessage: string): unknown {
   switch (violationOf(error)) {
     case 'unique':
-      return new ConflictException(duplicateMessage);
+      return new ConflictDomainError(
+        duplicateMessage,
+        'CATALOG_DUPLICATE_VALUE',
+      );
     case 'check':
-      return new UnprocessableEntityException(
+      return new DomainValidationError(
         'The minimum amount must be above zero and must not exceed the maximum amount',
+        'CATALOG_INVALID_AMOUNT_RANGE',
+        { field: 'minAmount' },
       );
     default:
       return error;
@@ -75,7 +79,7 @@ export class DrizzleBillerCatalogRepository
       const [row] = await this.db.insert(billers).values(input).returning();
       return row;
     } catch (error) {
-      throw toHttpError(error, 'A biller with this code already exists');
+      throw toDomainError(error, 'A biller with this code already exists');
     }
   }
 
@@ -88,6 +92,14 @@ export class DrizzleBillerCatalogRepository
       .set(changes)
       .where(eq(billers.id, id))
       .returning();
+    return row ?? null;
+  }
+
+  async findServiceById(id: string): Promise<BillerServiceItem | null> {
+    const [row] = await this.db
+      .select()
+      .from(billerServices)
+      .where(eq(billerServices.id, id));
     return row ?? null;
   }
 
@@ -115,7 +127,7 @@ export class DrizzleBillerCatalogRepository
     } catch (error) {
       // Insert first, then react to the failure: no "check then insert" race.
       if (violationOf(error) === 'foreign_key') return null; // the biller does not exist
-      throw toHttpError(
+      throw toDomainError(
         error,
         'This biller already has a service with this name',
       );
@@ -134,7 +146,7 @@ export class DrizzleBillerCatalogRepository
         .returning();
       return row ?? null;
     } catch (error) {
-      throw toHttpError(
+      throw toDomainError(
         error,
         'This biller already has a service with this name',
       );
@@ -153,7 +165,7 @@ export class DrizzleBillerCatalogRepository
       return row;
     } catch (error) {
       if (violationOf(error) === 'foreign_key') return null; // the service does not exist
-      throw toHttpError(
+      throw toDomainError(
         error,
         'This service already has an input field with this name',
       );

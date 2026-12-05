@@ -22,6 +22,9 @@ export interface BillerCatalogRepositoryPort {
   insertBiller(input: NewBiller): Promise<Biller>;
   updateBiller(id: string, changes: BillerChanges): Promise<Biller | null>;
 
+  /** Used to validate a partial amount change against the stored interval. */
+  findServiceById(id: string): Promise<BillerServiceItem | null>;
+
   /** Creates the service and its input fields in one transaction. */
   insertService(
     billerId: string,

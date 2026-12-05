@@ -1,0 +1,80 @@
+import { AmountRange } from './value-objects/amount-range.js';
+import { DisplayName } from './value-objects/display-name.js';
+import { InputField } from './input-field.js';
+import type { InputFieldSnapshot, NewInputField } from './input-field.js';
+import type { ServiceCategory } from './service-category.js';
+
+export interface BillerServiceSnapshot {
+  id: string;
+  billerId: string;
+  name: string;
+  category: ServiceCategory;
+  minAmount: string;
+  maxAmount: string;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface BillerServiceWithFieldsSnapshot extends BillerServiceSnapshot {
+  inputFields: InputFieldSnapshot[];
+}
+
+export interface NewService {
+  name: string;
+  category: ServiceCategory;
+  minAmount: string;
+  maxAmount: string;
+  inputFields: NewInputField[];
+}
+
+export interface ServiceChanges {
+  name?: string;
+  category?: ServiceCategory;
+  minAmount?: string;
+  maxAmount?: string;
+  isActive?: boolean;
+}
+
+/**
+ * A service offered under a biller, with the exact amount interval it accepts.
+ */
+export class BillerService {
+  static validateNew(input: NewService): NewService {
+    const range = AmountRange.create(input.minAmount, input.maxAmount);
+    const fields = input.inputFields.map((field) =>
+      InputField.validateNew(field),
+    );
+    InputField.assertUniqueNames(fields);
+
+    return {
+      name: DisplayName.create(input.name).value,
+      category: input.category,
+      ...range.toAmounts(),
+      inputFields: fields,
+    };
+  }
+
+  /**
+   * Validates a partial update against the stored interval. A caller may send
+   * only one limit; the other one still participates in the range rule.
+   */
+  static validateChanges(
+    changes: ServiceChanges,
+    current: { minAmount: string; maxAmount: string },
+  ): ServiceChanges {
+    const touchesAmounts =
+      changes.minAmount !== undefined || changes.maxAmount !== undefined;
+    const range = touchesAmounts
+      ? AmountRange.apply(current, changes)
+      : undefined;
+
+    return {
+      ...changes,
+      ...(changes.name === undefined
+        ? {}
+        : { name: DisplayName.create(changes.name).value }),
+      ...(range === undefined ? {} : range.toAmounts()),
+    };
+  }
+}
