@@ -331,6 +331,62 @@ describe('Biller catalog admin API (e2e)', () => {
     });
   });
 
+  describe('public catalog', () => {
+    const publicGet = (url: string) =>
+      request(app.getHttpServer())
+        .get(url)
+        .set('Authorization', `Bearer ${customerToken}`);
+
+    it('lists active billers for customers', async () => {
+      const res = await publicGet('/v1/billers').expect(200);
+
+      expect(res.body.data).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ code: 'ELECTROCO', name: 'ElectroCo Egypt' }),
+        ]),
+      );
+    });
+
+    it('returns services and only active input fields for a biller code', async () => {
+      const res = await publicGet('/v1/billers/ELECTROCO').expect(200);
+
+      expect(res.body).toMatchObject({
+        code: 'ELECTROCO',
+        name: 'ElectroCo Egypt',
+        isActive: true,
+      });
+      expect(res.body.services).toHaveLength(1);
+      expect(res.body.services[0]).toMatchObject({
+        name: 'Electricity bill',
+        minAmount: '10.50',
+        maxAmount: '9000.00',
+        isActive: true,
+      });
+      expect(res.body.services[0].inputFields).toEqual([
+        expect.objectContaining({
+          name: 'phone',
+          required: false,
+          validation: { pattern: '^\\+20\\d{10}$' },
+        }),
+      ]);
+    });
+
+    it('answers 404 for an unknown or disabled biller', async () => {
+      await publicGet('/v1/billers/UNKNOWN').expect(404);
+    });
+
+    it('rejects anonymous readers with 401', async () => {
+      await request(app.getHttpServer()).get('/v1/billers').expect(401);
+    });
+
+    it('rejects admins because the public read policy is customer/agent', async () => {
+      await request(app.getHttpServer())
+        .get('/v1/billers')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(403);
+    });
+  });
+
   describe('disabling a biller', () => {
     it('answers 200, keeps the row, and is safe to repeat', async () => {
       const first = await http()

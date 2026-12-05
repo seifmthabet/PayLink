@@ -43,15 +43,18 @@ const name = z.string().trim().min(1).max(200);
 
 export const idSchema = z.uuid();
 
+/** Public biller codes share the admin create rule. */
+export const billerCodeSchema = z
+  .string()
+  .regex(
+    /^[A-Z][A-Z0-9_]{1,49}$/,
+    'Uppercase letters, digits and _ only, for example ELECTROCO',
+  );
+
 // ---- Billers ----
 
 export const createBillerSchema = z.strictObject({
-  code: z
-    .string()
-    .regex(
-      /^[A-Z][A-Z0-9_]{1,49}$/,
-      'Uppercase letters, digits and _ only, for example ELECTROCO',
-    ),
+  code: billerCodeSchema,
   name,
   protocol: z.enum(BILLER_PROTOCOLS),
 });

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { BillerCatalogAdminController } from './api/biller-catalog-admin.controller.js';
+import { BillerCatalogController } from './api/biller-catalog.controller.js';
 import { BillerCatalogService } from './application/biller-catalog.service.js';
 import {
   BILLER_CATALOG_REPOSITORY,
@@ -9,23 +10,26 @@ import {
   CATALOG_AUDIT_PORT,
   type CatalogAuditPort,
 } from './application/ports/catalog-audit.port.js';
+import { CATALOG_QUERY_PORT } from './application/ports/catalog-query.port.js';
 import { DrizzleBillerCatalogRepository } from './infrastructure/drizzle-biller-catalog.repository.js';
+import { DrizzleCatalogQuery } from './infrastructure/drizzle-catalog-query.js';
 import { LoggerCatalogAudit } from './infrastructure/logger-catalog-audit.adapter.js';
 
 /**
  * Biller Catalog module.
  * Not @Global: only infrastructure like the database should be. DatabaseModule is global,
- * which is why DATABASE_CONNECTION is available to the repository without an import here.
+ * which is why DATABASE_CONNECTION is available to the repositories without an import here.
  *
  * The use-case service is a plain class, so it is wired with a factory instead of
- * relying on emitted decorator metadata. `exports` will expose the public
- * CatalogQueryPort once the read side lands.
+ * relying on emitted decorator metadata.
  */
 @Module({
-  controllers: [BillerCatalogAdminController],
+  controllers: [BillerCatalogAdminController, BillerCatalogController],
   providers: [
     DrizzleBillerCatalogRepository,
     { provide: BILLER_CATALOG_REPOSITORY, useExisting: DrizzleBillerCatalogRepository },
+    DrizzleCatalogQuery,
+    { provide: CATALOG_QUERY_PORT, useExisting: DrizzleCatalogQuery },
     LoggerCatalogAudit,
     { provide: CATALOG_AUDIT_PORT, useExisting: LoggerCatalogAudit },
     {
@@ -37,5 +41,6 @@ import { LoggerCatalogAudit } from './infrastructure/logger-catalog-audit.adapte
       inject: [BILLER_CATALOG_REPOSITORY, CATALOG_AUDIT_PORT],
     },
   ],
+  exports: [CATALOG_QUERY_PORT],
 })
 export class BillerCatalogModule {}
