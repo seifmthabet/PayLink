@@ -8,7 +8,7 @@ import { eq } from 'drizzle-orm';
 import {
   DATABASE_CONNECTION,
   type Database,
-} from '../../database/database-connection.js';
+} from '../../../database/database-connection.js';
 import type {
   Biller,
   BillerChanges,

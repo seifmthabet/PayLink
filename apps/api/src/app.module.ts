@@ -18,7 +18,7 @@ import {
 } from './config/index.js';
 import { DatabaseModule } from './database/database.module.js';
 import { MessagingModule } from './messaging/messaging.module.js';
-import { BillerCatalogModule } from './biller-catalog/biller-catalog.module.js';
+import { BillerCatalogModule } from './modules/biller-catalog/index.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();

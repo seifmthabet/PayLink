@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
+import { TokenService } from '@nestjs/authentication';
 import { Test, type TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { vi } from 'vitest';
 import { AppModule } from './../src/app.module.js';
-import { CATALOG_AUDIT_PORT } from './../src/biller-catalog/application/ports/catalog-audit.port.js';
+import { Role } from './../src/common/auth/roles.enum.js';
+import { CATALOG_AUDIT_PORT } from './../src/modules/biller-catalog/application/ports/catalog-audit.port.js';
 import {
   startPostgresTestDatabase,
   type StartedPostgresTestDatabase,
@@ -26,8 +28,17 @@ describe('Biller catalog admin API (e2e)', () => {
   let billerId: string;
   let serviceId: string;
   let fieldId: string;
+  let adminToken: string;
+  let customerToken: string;
 
-  const http = () => request(app.getHttpServer());
+  const http = () => {
+    const server = request(app.getHttpServer());
+    const auth = { Authorization: `Bearer ${adminToken}` };
+    return {
+      post: (url: string) => server.post(url).set(auth),
+      patch: (url: string) => server.patch(url).set(auth),
+    };
+  };
 
   beforeAll(async () => {
     previousDatabaseUrl = process.env.DATABASE_URL;
@@ -46,6 +57,17 @@ describe('Biller catalog admin API (e2e)', () => {
     app = moduleFixture.createNestApplication();
     app.enableShutdownHooks();
     await app.init();
+
+    const tokens = app.get(TokenService);
+    const issued = await tokens.issue('admin-e2e', {
+      claims: { role: Role.Admin },
+    });
+    adminToken = issued.accessToken;
+
+    const customerIssued = await tokens.issue('customer-e2e', {
+      claims: { role: Role.Customer },
+    });
+    customerToken = customerIssued.accessToken;
   });
 
   afterAll(async () => {
@@ -59,6 +81,23 @@ describe('Biller catalog admin API (e2e)', () => {
       }
       await testDb?.stop();
     }
+  });
+
+  describe('authorization', () => {
+    it('rejects anonymous callers with 401', async () => {
+      await request(app.getHttpServer())
+        .post('/v1/admin/billers')
+        .send({ code: 'ANON', name: 'Anon', protocol: 'REST_JSON' })
+        .expect(401);
+    });
+
+    it('rejects non-admin callers with 403', async () => {
+      await request(app.getHttpServer())
+        .post('/v1/admin/billers')
+        .set('Authorization', `Bearer ${customerToken}`)
+        .send({ code: 'CUST', name: 'Customer', protocol: 'REST_JSON' })
+        .expect(403);
+    });
   });
 
   describe('billers', () => {

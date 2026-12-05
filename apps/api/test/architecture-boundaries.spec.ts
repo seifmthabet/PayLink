@@ -4,6 +4,14 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 const SRC_DIR = resolve(import.meta.dirname, '../src');
 const MODULES_DIR = join(SRC_DIR, 'modules');
 
+/** Top-level folders that may own infrastructure modules without being feature modules. */
+const NON_FEATURE_TOP_LEVEL_DIRS = new Set([
+  'common',
+  'config',
+  'database',
+  'messaging',
+]);
+
 const FORBIDDEN_DOMAIN_PACKAGES = [
   '@nestjs/',
   'drizzle-orm',
@@ -172,5 +180,23 @@ describe('hexagonal module boundaries', () => {
     }
 
     expect(violations, violations.join('\n')).toEqual([]);
+  });
+
+  it('keeps every feature module under src/modules', () => {
+    const misplaced = readdirSync(SRC_DIR, { withFileTypes: true })
+      .filter(
+        (entry) =>
+          entry.isDirectory() &&
+          !NON_FEATURE_TOP_LEVEL_DIRS.has(entry.name) &&
+          entry.name !== 'modules',
+      )
+      .filter((entry) =>
+        listTypeScriptFiles(join(SRC_DIR, entry.name)).some((filePath) =>
+          filePath.endsWith('.module.ts'),
+        ),
+      )
+      .map((entry) => entry.name);
+
+    expect(misplaced, `move these feature modules into src/modules: ${misplaced.join(', ')}`).toEqual([]);
   });
 });

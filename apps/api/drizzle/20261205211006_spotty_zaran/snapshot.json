@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f2ba4b36-cf1a-480b-9b8d-674633cd68da",
+  "prevIds": [
+    "aa49d8ae-33bd-41fb-9e3d-e0d89147f49d"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "catalog",
+        "input_fields",
+        "is_active"
+      ],
+      "writes": [
+        "s|col|catalog.input_fields.is_active",
+        "n|col|catalog.input_fields.is_active",
+        "e|col|catalog.input_fields.is_active"
+      ],
+      "reads": [
+        "n|tbl|catalog.input_fields",
+        "n|sch|catalog"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "catalog",
+        "table": "input_fields",
+        "name": "is_active",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}
