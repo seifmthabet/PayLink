@@ -14,57 +14,15 @@ import type {
   LedgerEntryView,
   LedgerTransactionView,
   WalletLedgerPort,
-  WalletOwner,
-  WalletView,
 } from '../application/wallet-ledger.port.js';
 import {
   ledgerEntries,
   ledgerTransactions,
-  users,
-  wallets,
 } from '../../infrastructure/wallet-ledger.schema.js';
 
 @Injectable()
 export class DrizzleWalletLedgerRepository implements WalletLedgerPort {
   constructor(@Inject(DATABASE_CONNECTION) private readonly db: Database) {}
-
-  async createWalletForUser(owner: WalletOwner): Promise<WalletView> {
-    return this.db.transaction(async (tx) => {
-      await tx
-        .insert(users)
-        .values({
-          id: owner.id,
-          role: owner.role,
-          email: owner.email ?? null,
-          name: owner.name ?? null,
-        })
-        .onConflictDoNothing({ target: users.id });
-
-      const [created] = await tx
-        .insert(wallets)
-        .values({ userId: owner.id })
-        .onConflictDoNothing({ target: wallets.userId })
-        .returning();
-
-      const [wallet] =
-        created === undefined
-          ? await tx.select().from(wallets).where(eq(wallets.userId, owner.id))
-          : [created];
-
-      if (!wallet) {
-        throw new EntityNotFoundError(
-          `Wallet for user "${owner.id}" could not be loaded.`,
-          'WALLET_NOT_FOUND',
-        );
-      }
-
-      return {
-        id: wallet.id,
-        userId: wallet.userId,
-        createdAt: wallet.createdAt,
-      };
-    });
-  }
 
   async createLedgerTransaction(
     input: CreateLedgerTransactionInput,

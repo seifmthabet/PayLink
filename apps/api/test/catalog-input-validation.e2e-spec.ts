@@ -7,6 +7,10 @@ import type { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 import { Role } from './../src/common/auth/roles.enum.js';
 import {
+  users,
+  wallets,
+} from '../src/modules/accounts-wallet/infrastructure/wallet-ledger.schema.js';
+import {
   DomainValidationError,
   EntityNotFoundError,
 } from './../src/common/errors/domain.error.js';
@@ -28,6 +32,7 @@ describe('Catalog visibility and input validation (e2e)', () => {
   let app: INestApplication<App>;
   let testDb: StartedPostgresTestDatabase;
   let previousDatabaseUrl: string | undefined;
+  let previousRabbitMqUrl: string | undefined;
   let adminToken: string;
   let customerToken: string;
   let validator: CatalogInputValidationPort;
@@ -73,6 +78,8 @@ describe('Catalog visibility and input validation (e2e)', () => {
 
   beforeAll(async () => {
     previousDatabaseUrl = process.env.DATABASE_URL;
+    previousRabbitMqUrl = process.env.RABBITMQ_URL;
+    process.env.RABBITMQ_URL = '';
     testDb = await startPostgresTestDatabase({
       migrationsFolder: resolve(import.meta.dirname, '../drizzle'),
     });
@@ -85,6 +92,16 @@ describe('Catalog visibility and input validation (e2e)', () => {
     app = moduleFixture.createNestApplication();
     app.enableShutdownHooks();
     await app.init();
+
+    await testDb.db.transaction(async (tx) => {
+      await tx.insert(users).values([
+        { id: 'admin-p2-19', role: Role.Admin },
+        { id: 'customer-p2-19', role: Role.Customer },
+      ]);
+      await tx
+        .insert(wallets)
+        .values([{ userId: 'admin-p2-19' }, { userId: 'customer-p2-19' }]);
+    });
 
     const tokens = app.get(TokenService);
     adminToken = (
@@ -177,6 +194,11 @@ describe('Catalog visibility and input validation (e2e)', () => {
         delete process.env.DATABASE_URL;
       } else {
         process.env.DATABASE_URL = previousDatabaseUrl;
+      }
+      if (previousRabbitMqUrl === undefined) {
+        delete process.env.RABBITMQ_URL;
+      } else {
+        process.env.RABBITMQ_URL = previousRabbitMqUrl;
       }
       await testDb?.stop();
     }

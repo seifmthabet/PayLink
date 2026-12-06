@@ -41,7 +41,7 @@ Related Requirement: FR-1
 #### Acceptance Criteria
 
 - Given that I am not registered in PayLink, When I submit valid registration information, (Unique Identifier and Email and phone number verifications) Then the system should create my customer account successfully.
-- Given that my account has been created, When the registration process is completed, Then the system should assign me the Basic verification level. (5000 EGP Limit)
+- Given that my account has been created, When the registration process is completed, Then the system should assign me the Basic verification level. Transaction limits are configured by an administrator; transactions fail closed until all Basic and Verified limits are configured.
 
 ### US-02 – Prevent Duplicate Customer Registration
 
@@ -84,6 +84,8 @@ Related Requirement: FR-2
 
 - Given that a customer has the Basic verification level, When the system checks their transaction limits, Then it should apply the Basic limits.
 - Given that a customer's upgrade has not been completed, When they attempt a transaction that exceeds their Basic limit, Then the system should reject the transaction according to the applicable limit rules.
+- Daily quotas use the Africa/Cairo calendar day and count INITIATED, FUNDS_HELD, SENT_TO_BILLER, UNKNOWN and COMPLETED payments; REJECTED, FAILED and REFUNDED payments are excluded.
+- No Basic or Verified limits are seeded by default. An administrator must configure all six limits before any payment can be reserved.
 
 ### US-05 – View Available Wallet Balance
 

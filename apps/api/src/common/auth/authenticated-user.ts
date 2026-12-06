@@ -8,4 +8,5 @@ export interface AuthenticatedUser {
   role: Role;
   email?: string;
   name?: string;
+  verificationStatus?: 'BASIC' | 'VERIFIED';
 }

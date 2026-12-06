@@ -3,11 +3,12 @@ import { resolve } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { Role } from '../src/common/auth/roles.enum.js';
 import { DrizzleWalletLedgerRepository } from '../src/modules/accounts-wallet/wallet-ledger/infrastructure/drizzle-wallet-ledger.repository.js';
 import {
   ledgerEntries,
   ledgerTransactions,
+  users,
+  wallets,
 } from '../src/modules/accounts-wallet/infrastructure/wallet-ledger.schema.js';
 import { WalletLedgerService } from '../src/modules/accounts-wallet/wallet-ledger/application/wallet-ledger.service.js';
 import {
@@ -60,13 +61,16 @@ describe('wallet ledger (PostgreSQL)', () => {
   });
 
   async function createWallet(): Promise<string> {
-    const wallet = await ledger.createWalletForUser({
-      id: randomUUID(),
-      role: Role.Customer,
-      email: 'customer@example.test',
-      name: 'Customer',
+    return testDb.db.transaction(async (tx) => {
+      const userId = randomUUID();
+      await tx.insert(users).values({ id: userId, role: 'customer' });
+      const [wallet] = await tx
+        .insert(wallets)
+        .values({ userId })
+        .returning({ id: wallets.id });
+      if (!wallet) throw new Error('Wallet was not created.');
+      return wallet.id;
     });
-    return wallet.id;
   }
 
   it('creates a zero-sum transaction whose entries may be inserted separately', async () => {
@@ -146,9 +150,7 @@ describe('wallet ledger (PostgreSQL)', () => {
       '55000',
     );
     await expectPostgresError(
-      testDb.db
-        .delete(ledgerEntries)
-        .where(eq(ledgerEntries.id, entryId)),
+      testDb.db.delete(ledgerEntries).where(eq(ledgerEntries.id, entryId)),
       '55000',
     );
   });

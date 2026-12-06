@@ -1,0 +1,51 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "3501f3b1-0edd-45e3-a78a-8f89d2a46389",
+  "prevIds": [
+    "93942557-9ca8-43cf-86e7-2eaa49950f58"
+  ],
+  "footprints": [
+    {
+      "statementType": "recreate_index",
+      "statementTarget": [
+        "index",
+        "wallet",
+        "users",
+        "users_email_uq"
+      ],
+      "writes": [
+        "s|idx|wallet.users_email_uq",
+        "n|idx|wallet.users_email_uq",
+        "e|idx|wallet.users_email_uq",
+        "n|rel|wallet.users_email_uq"
+      ],
+      "reads": [
+        "n|tbl|wallet.users",
+        "n|sch|wallet"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|wallet.users.email"
+      ],
+      "sqlHash": "dbaeb4b2a3a88da2"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "indexes\u0000[\"wallet\",\"users_email_uq\"]",
+      "set": {
+        "columns": [
+          {
+            "value": "lower(\"email\")",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ]
+      }
+    }
+  ]
+}

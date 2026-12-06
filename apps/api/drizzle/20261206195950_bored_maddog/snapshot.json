@@ -1,0 +1,1206 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "a31ab1d7-5a6c-4dc4-951f-a139747bb1a9",
+  "prevIds": [
+    "7abf8d02-a154-450f-bbb1-f74069618036"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "wallet",
+        "account_audit_events"
+      ],
+      "writes": [
+        "s|tbl|wallet.account_audit_events",
+        "n|tbl|wallet.account_audit_events",
+        "e|tbl|wallet.account_audit_events",
+        "n|rel|wallet.account_audit_events",
+        "n|type|wallet.account_audit_events",
+        "n|rel|wallet.account_audit_events_pkey"
+      ],
+      "reads": [
+        "n|sch|wallet"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "wallet",
+        "payment_limit_transactions"
+      ],
+      "writes": [
+        "s|tbl|wallet.payment_limit_transactions",
+        "n|tbl|wallet.payment_limit_transactions",
+        "e|tbl|wallet.payment_limit_transactions",
+        "n|rel|wallet.payment_limit_transactions",
+        "n|type|wallet.payment_limit_transactions",
+        "n|rel|wallet.payment_limit_transactions_pkey"
+      ],
+      "reads": [
+        "n|sch|wallet"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "wallet",
+        "transaction_limit_settings"
+      ],
+      "writes": [
+        "s|tbl|wallet.transaction_limit_settings",
+        "n|tbl|wallet.transaction_limit_settings",
+        "e|tbl|wallet.transaction_limit_settings",
+        "n|rel|wallet.transaction_limit_settings",
+        "n|type|wallet.transaction_limit_settings",
+        "n|rel|wallet.transaction_limit_settings_pkey"
+      ],
+      "reads": [
+        "n|sch|wallet"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "wallet",
+        "users",
+        "verification_status"
+      ],
+      "writes": [
+        "s|col|wallet.users.verification_status",
+        "n|col|wallet.users.verification_status",
+        "e|col|wallet.users.verification_status"
+      ],
+      "reads": [
+        "n|tbl|wallet.users",
+        "n|sch|wallet"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "wallet",
+        "users",
+        "phone"
+      ],
+      "writes": [
+        "s|col|wallet.users.phone",
+        "n|col|wallet.users.phone",
+        "e|col|wallet.users.phone"
+      ],
+      "reads": [
+        "n|tbl|wallet.users",
+        "n|sch|wallet"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "wallet",
+        "users",
+        "unique_identifier"
+      ],
+      "writes": [
+        "s|col|wallet.users.unique_identifier",
+        "n|col|wallet.users.unique_identifier",
+        "e|col|wallet.users.unique_identifier"
+      ],
+      "reads": [
+        "n|tbl|wallet.users",
+        "n|sch|wallet"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "wallet",
+        "users",
+        "password_hash"
+      ],
+      "writes": [
+        "s|col|wallet.users.password_hash",
+        "n|col|wallet.users.password_hash",
+        "e|col|wallet.users.password_hash"
+      ],
+      "reads": [
+        "n|tbl|wallet.users",
+        "n|sch|wallet"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "wallet",
+        "account_audit_events",
+        "account_audit_events_target_user_id_idx"
+      ],
+      "writes": [
+        "s|idx|wallet.account_audit_events_target_user_id_idx",
+        "n|idx|wallet.account_audit_events_target_user_id_idx",
+        "e|idx|wallet.account_audit_events_target_user_id_idx",
+        "n|rel|wallet.account_audit_events_target_user_id_idx"
+      ],
+      "reads": [
+        "n|tbl|wallet.account_audit_events",
+        "n|sch|wallet",
+        "n|col|wallet.account_audit_events.target_user_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "wallet",
+        "account_audit_events",
+        "account_audit_events_actor_user_id_idx"
+      ],
+      "writes": [
+        "s|idx|wallet.account_audit_events_actor_user_id_idx",
+        "n|idx|wallet.account_audit_events_actor_user_id_idx",
+        "e|idx|wallet.account_audit_events_actor_user_id_idx",
+        "n|rel|wallet.account_audit_events_actor_user_id_idx"
+      ],
+      "reads": [
+        "n|tbl|wallet.account_audit_events",
+        "n|sch|wallet",
+        "n|col|wallet.account_audit_events.actor_user_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "wallet",
+        "payment_limit_transactions",
+        "payment_limit_transactions_reference_uq"
+      ],
+      "writes": [
+        "s|idx|wallet.payment_limit_transactions_reference_uq",
+        "n|idx|wallet.payment_limit_transactions_reference_uq",
+        "e|idx|wallet.payment_limit_transactions_reference_uq",
+        "n|rel|wallet.payment_limit_transactions_reference_uq"
+      ],
+      "reads": [
+        "n|tbl|wallet.payment_limit_transactions",
+        "n|sch|wallet",
+        "n|col|wallet.payment_limit_transactions.reference"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "wallet",
+        "payment_limit_transactions",
+        "payment_limit_transactions_user_day_idx"
+      ],
+      "writes": [
+        "s|idx|wallet.payment_limit_transactions_user_day_idx",
+        "n|idx|wallet.payment_limit_transactions_user_day_idx",
+        "e|idx|wallet.payment_limit_transactions_user_day_idx",
+        "n|rel|wallet.payment_limit_transactions_user_day_idx"
+      ],
+      "reads": [
+        "n|tbl|wallet.payment_limit_transactions",
+        "n|sch|wallet",
+        "n|col|wallet.payment_limit_transactions.user_id",
+        "n|col|wallet.payment_limit_transactions.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "wallet",
+        "users",
+        "users_email_uq"
+      ],
+      "writes": [
+        "s|idx|wallet.users_email_uq",
+        "n|idx|wallet.users_email_uq",
+        "e|idx|wallet.users_email_uq",
+        "n|rel|wallet.users_email_uq"
+      ],
+      "reads": [
+        "n|tbl|wallet.users",
+        "n|sch|wallet",
+        "n|col|wallet.users.email"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "wallet",
+        "users",
+        "users_phone_uq"
+      ],
+      "writes": [
+        "s|idx|wallet.users_phone_uq",
+        "n|idx|wallet.users_phone_uq",
+        "e|idx|wallet.users_phone_uq",
+        "n|rel|wallet.users_phone_uq"
+      ],
+      "reads": [
+        "n|tbl|wallet.users",
+        "n|sch|wallet",
+        "n|col|wallet.users.phone"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "wallet",
+        "users",
+        "users_unique_identifier_uq"
+      ],
+      "writes": [
+        "s|idx|wallet.users_unique_identifier_uq",
+        "n|idx|wallet.users_unique_identifier_uq",
+        "e|idx|wallet.users_unique_identifier_uq",
+        "n|rel|wallet.users_unique_identifier_uq"
+      ],
+      "reads": [
+        "n|tbl|wallet.users",
+        "n|sch|wallet",
+        "n|col|wallet.users.unique_identifier"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "wallet",
+        "account_audit_events"
+      ],
+      "writes": [
+        "s|fk|wallet.account_audit_events.account_audit_events_actor_user_id_users_id_fkey",
+        "n|fk|wallet.account_audit_events.account_audit_events_actor_user_id_users_id_fkey",
+        "e|fk|wallet.account_audit_events.account_audit_events_actor_user_id_users_id_fkey",
+        "n|con|wallet.account_audit_events.account_audit_events_actor_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|wallet.account_audit_events",
+        "n|sch|wallet",
+        "n|tbl|wallet.users",
+        "n|sch|wallet",
+        "n|col|wallet.account_audit_events.actor_user_id",
+        "n|col|wallet.users.id",
+        "e|uniqueness|wallet.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "wallet",
+        "account_audit_events"
+      ],
+      "writes": [
+        "s|fk|wallet.account_audit_events.account_audit_events_target_user_id_users_id_fkey",
+        "n|fk|wallet.account_audit_events.account_audit_events_target_user_id_users_id_fkey",
+        "e|fk|wallet.account_audit_events.account_audit_events_target_user_id_users_id_fkey",
+        "n|con|wallet.account_audit_events.account_audit_events_target_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|wallet.account_audit_events",
+        "n|sch|wallet",
+        "n|tbl|wallet.users",
+        "n|sch|wallet",
+        "n|col|wallet.account_audit_events.target_user_id",
+        "n|col|wallet.users.id",
+        "e|uniqueness|wallet.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "wallet",
+        "payment_limit_transactions"
+      ],
+      "writes": [
+        "s|fk|wallet.payment_limit_transactions.payment_limit_transactions_user_id_users_id_fkey",
+        "n|fk|wallet.payment_limit_transactions.payment_limit_transactions_user_id_users_id_fkey",
+        "e|fk|wallet.payment_limit_transactions.payment_limit_transactions_user_id_users_id_fkey",
+        "n|con|wallet.payment_limit_transactions.payment_limit_transactions_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|wallet.payment_limit_transactions",
+        "n|sch|wallet",
+        "n|tbl|wallet.users",
+        "n|sch|wallet",
+        "n|col|wallet.payment_limit_transactions.user_id",
+        "n|col|wallet.users.id",
+        "e|uniqueness|wallet.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "wallet",
+        "transaction_limit_settings"
+      ],
+      "writes": [
+        "s|fk|wallet.transaction_limit_settings.transaction_limit_settings_updated_by_users_id_fkey",
+        "n|fk|wallet.transaction_limit_settings.transaction_limit_settings_updated_by_users_id_fkey",
+        "e|fk|wallet.transaction_limit_settings.transaction_limit_settings_updated_by_users_id_fkey",
+        "n|con|wallet.transaction_limit_settings.transaction_limit_settings_updated_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|wallet.transaction_limit_settings",
+        "n|sch|wallet",
+        "n|tbl|wallet.users",
+        "n|sch|wallet",
+        "n|col|wallet.transaction_limit_settings.updated_by",
+        "n|col|wallet.users.id",
+        "e|uniqueness|wallet.users.id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "wallet",
+        "users"
+      ],
+      "writes": [
+        "s|ck|wallet.users.users_verification_status_check",
+        "n|ck|wallet.users.users_verification_status_check",
+        "e|ck|wallet.users.users_verification_status_check",
+        "n|con|wallet.users.users_verification_status_check"
+      ],
+      "reads": [
+        "n|tbl|wallet.users",
+        "n|sch|wallet",
+        "n|col|wallet.users.verification_status"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "name": "account_audit_events",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "name": "payment_limit_transactions",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "name": "transaction_limit_settings",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "account_audit_events",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "account_audit_events",
+        "name": "action",
+        "type": "varchar(100)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "account_audit_events",
+        "name": "actor_user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "account_audit_events",
+        "name": "target_user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "account_audit_events",
+        "name": "previous_state",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "account_audit_events",
+        "name": "new_state",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "account_audit_events",
+        "name": "metadata",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "account_audit_events",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "payment_limit_transactions",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "payment_limit_transactions",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "payment_limit_transactions",
+        "name": "reference",
+        "type": "varchar(200)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "payment_limit_transactions",
+        "name": "amount",
+        "type": "numeric(19,2)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "payment_limit_transactions",
+        "name": "status",
+        "type": "varchar(20)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "payment_limit_transactions",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "payment_limit_transactions",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "transaction_limit_settings",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "transaction_limit_settings",
+        "name": "basic_max_transaction_amount",
+        "type": "numeric(19,2)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "transaction_limit_settings",
+        "name": "basic_max_daily_amount",
+        "type": "numeric(19,2)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "transaction_limit_settings",
+        "name": "basic_max_daily_count",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "transaction_limit_settings",
+        "name": "verified_max_transaction_amount",
+        "type": "numeric(19,2)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "transaction_limit_settings",
+        "name": "verified_max_daily_amount",
+        "type": "numeric(19,2)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "transaction_limit_settings",
+        "name": "verified_max_daily_count",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "transaction_limit_settings",
+        "name": "updated_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "transaction_limit_settings",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "users",
+        "name": "verification_status",
+        "type": "varchar(16)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'BASIC'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "users",
+        "name": "phone",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "users",
+        "name": "unique_identifier",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "users",
+        "name": "password_hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "account_audit_events",
+        "name": "account_audit_events_target_user_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "target_user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "account_audit_events",
+        "name": "account_audit_events_actor_user_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "actor_user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "payment_limit_transactions",
+        "name": "payment_limit_transactions_reference_uq",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "reference",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "payment_limit_transactions",
+        "name": "payment_limit_transactions_user_day_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "users",
+        "name": "users_email_uq",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "email",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "users",
+        "name": "users_phone_uq",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "phone",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "users",
+        "name": "users_unique_identifier_uq",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "unique_identifier",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "account_audit_events",
+        "name": "account_audit_events_actor_user_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "actor_user_id"
+        ],
+        "schemaTo": "wallet",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "account_audit_events",
+        "name": "account_audit_events_target_user_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "target_user_id"
+        ],
+        "schemaTo": "wallet",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "payment_limit_transactions",
+        "name": "payment_limit_transactions_user_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "wallet",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "transaction_limit_settings",
+        "name": "transaction_limit_settings_updated_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "updated_by"
+        ],
+        "schemaTo": "wallet",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "account_audit_events",
+        "name": "account_audit_events_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "payment_limit_transactions",
+        "name": "payment_limit_transactions_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "transaction_limit_settings",
+        "name": "transaction_limit_settings_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "payment_limit_transactions",
+        "name": "payment_limit_transactions_positive_amount_ck",
+        "value": "\"amount\" > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "payment_limit_transactions",
+        "name": "payment_limit_transactions_status_ck",
+        "value": "\"status\" IN ('INITIATED', 'FUNDS_HELD', 'SENT_TO_BILLER', 'UNKNOWN', 'COMPLETED', 'REJECTED', 'FAILED', 'REFUNDED')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "transaction_limit_settings",
+        "name": "transaction_limit_settings_singleton_ck",
+        "value": "\"id\" = 1",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "transaction_limit_settings",
+        "name": "transaction_limit_settings_positive_ck",
+        "value": "\"basic_max_transaction_amount\" > 0\n        AND \"basic_max_daily_amount\" > 0\n        AND \"basic_max_daily_count\" > 0\n        AND \"verified_max_transaction_amount\" > 0\n        AND \"verified_max_daily_amount\" > 0\n        AND \"verified_max_daily_count\" > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "users",
+        "name": "users_verification_status_check",
+        "value": "\"verification_status\" IN ('BASIC', 'VERIFIED')",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

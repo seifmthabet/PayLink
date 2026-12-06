@@ -8,6 +8,10 @@ import type { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 import { Role } from './../src/common/auth/roles.enum.js';
 import {
+  users,
+  wallets,
+} from '../src/modules/accounts-wallet/infrastructure/wallet-ledger.schema.js';
+import {
   startPostgresTestDatabase,
   type StartedPostgresTestDatabase,
 } from './helpers/postgres-testcontainer.js';
@@ -33,6 +37,7 @@ describe('Biller catalog admin API (e2e)', () => {
   let fieldId: string;
   let adminToken: string;
   let customerToken: string;
+  let previousRabbitMqUrl: string | undefined;
 
   const http = () => {
     const server = request(app.getHttpServer());
@@ -45,6 +50,8 @@ describe('Biller catalog admin API (e2e)', () => {
 
   beforeAll(async () => {
     previousDatabaseUrl = process.env.DATABASE_URL;
+    previousRabbitMqUrl = process.env.RABBITMQ_URL;
+    process.env.RABBITMQ_URL = '';
     testDb = await startPostgresTestDatabase({
       migrationsFolder: resolve(import.meta.dirname, '../drizzle'),
     });
@@ -57,6 +64,16 @@ describe('Biller catalog admin API (e2e)', () => {
     app = moduleFixture.createNestApplication();
     app.enableShutdownHooks();
     await app.init();
+
+    await testDb.db.transaction(async (tx) => {
+      await tx.insert(users).values([
+        { id: 'admin-e2e', role: Role.Admin },
+        { id: 'customer-e2e', role: Role.Customer },
+      ]);
+      await tx
+        .insert(wallets)
+        .values([{ userId: 'admin-e2e' }, { userId: 'customer-e2e' }]);
+    });
 
     const tokens = app.get(TokenService);
     const issued = await tokens.issue('admin-e2e', {
@@ -78,6 +95,11 @@ describe('Biller catalog admin API (e2e)', () => {
         delete process.env.DATABASE_URL;
       } else {
         process.env.DATABASE_URL = previousDatabaseUrl;
+      }
+      if (previousRabbitMqUrl === undefined) {
+        delete process.env.RABBITMQ_URL;
+      } else {
+        process.env.RABBITMQ_URL = previousRabbitMqUrl;
       }
       await testDb?.stop();
     }
@@ -348,7 +370,10 @@ describe('Biller catalog admin API (e2e)', () => {
 
       expect(res.body.data).toEqual(
         expect.arrayContaining([
-          expect.objectContaining({ code: 'ELECTROCO', name: 'ElectroCo Egypt' }),
+          expect.objectContaining({
+            code: 'ELECTROCO',
+            name: 'ElectroCo Egypt',
+          }),
         ]),
       );
     });
@@ -452,7 +477,7 @@ describe('Biller catalog admin API (e2e)', () => {
 
     it('rolls the mutation back when the audit write fails', async () => {
       await testDb.pool.query(
-        'CREATE OR REPLACE FUNCTION catalog.fail_audit() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION \'audit down\'; END; $$ LANGUAGE plpgsql',
+        "CREATE OR REPLACE FUNCTION catalog.fail_audit() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'audit down'; END; $$ LANGUAGE plpgsql",
       );
       await testDb.pool.query(
         'CREATE TRIGGER fail_audit_insert BEFORE INSERT ON catalog.audit_events FOR EACH ROW EXECUTE FUNCTION catalog.fail_audit()',

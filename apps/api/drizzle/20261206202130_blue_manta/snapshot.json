@@ -1,0 +1,46 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e82a9d09-484e-4ae9-888b-748f92b6fa7b",
+  "prevIds": [
+    "3501f3b1-0edd-45e3-a78a-8f89d2a46389"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "wallet",
+        "users"
+      ],
+      "writes": [
+        "s|ck|wallet.users.users_registered_profile_check",
+        "n|ck|wallet.users.users_registered_profile_check",
+        "e|ck|wallet.users.users_registered_profile_check",
+        "n|con|wallet.users.users_registered_profile_check"
+      ],
+      "reads": [
+        "n|tbl|wallet.users",
+        "n|sch|wallet",
+        "n|col|wallet.users.password_hash",
+        "n|col|wallet.users.email",
+        "n|col|wallet.users.phone",
+        "n|col|wallet.users.unique_identifier",
+        "n|col|wallet.users.name"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "users",
+        "name": "users_registered_profile_check",
+        "value": "\"password_hash\" IS NULL OR (\n        \"email\" IS NOT NULL AND btrim(\"email\") <> ''\n        AND \"phone\" ~ '^\\+[1-9][0-9]{7,14}$'\n        AND \"unique_identifier\" IS NOT NULL\n        AND btrim(\"unique_identifier\") <> ''\n        AND \"name\" IS NOT NULL\n        AND btrim(\"name\") <> ''\n      )",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

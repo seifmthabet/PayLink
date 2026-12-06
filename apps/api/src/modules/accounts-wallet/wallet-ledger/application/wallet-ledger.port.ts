@@ -1,21 +1,11 @@
-import type {
-  CreateLedgerTransactionInput,
-  WalletOwner,
-} from '../domain/index.js';
+import type { CreateLedgerTransactionInput } from '../domain/index.js';
 
 export type {
   CreateLedgerTransactionInput,
   LedgerEntryInput,
-  WalletOwner,
 } from '../domain/index.js';
 
 export const WALLET_LEDGER_PORT = Symbol('WALLET_LEDGER_PORT');
-
-export interface WalletView {
-  readonly id: string;
-  readonly userId: string;
-  readonly createdAt: Date;
-}
 
 export interface LedgerEntryView {
   readonly id: string;
@@ -33,7 +23,6 @@ export interface LedgerTransactionView {
 }
 
 export interface WalletLedgerPort {
-  createWalletForUser(owner: WalletOwner): Promise<WalletView>;
   createLedgerTransaction(
     input: CreateLedgerTransactionInput,
   ): Promise<LedgerTransactionView>;

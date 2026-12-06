@@ -5,6 +5,4 @@ export type {
   LedgerEntryInput,
   LedgerEntryView,
   LedgerTransactionView,
-  WalletOwner,
-  WalletView,
 } from './application/wallet-ledger.port.js';

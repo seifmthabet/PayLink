@@ -47,7 +47,7 @@ paths:
   /v1/auth/register:
     post:
       tags: [Authentication]
-      summary: Register a customer
+      summary: Register a customer and provision one wallet
       operationId: registerCustomer
       security: []
       x-required-roles: [public]
@@ -63,7 +63,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AuthResponse'
+                $ref: '#/components/schemas/RegisteredAccount'
+        '400':
+          $ref: '#/components/responses/ValidationError'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -164,35 +166,68 @@ paths:
   # =====================================================
 
   /v1/admin/users/{id}/verification:
-    post:
+    patch:
       tags: [Admin]
-      summary: Change customer verification level
+      summary: Upgrade a BASIC customer to VERIFIED
       operationId: updateUserVerification
       x-required-roles: [admin]
       parameters:
-        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Verification status upgraded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerificationUpgrade'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /v1/admin/transaction-limits:
+    get:
+      tags: [Admin, Settings]
+      summary: Read configured Basic and Verified transaction limits
+      description: Limits are unconfigured by default; payment reservations fail closed until all six values are set.
+      operationId: getTransactionLimits
+      x-required-roles: [admin]
+      responses:
+        '200':
+          description: Current limit settings, or unconfigured when no limits are set
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionLimitsStatus'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    put:
+      tags: [Admin, Settings]
+      summary: Configure Basic and Verified transaction limits
+      description: Daily quotas use Africa/Cairo calendar days. Count INITIATED, FUNDS_HELD, SENT_TO_BILLER, UNKNOWN and COMPLETED; exclude REJECTED, FAILED and REFUNDED.
+      operationId: setTransactionLimits
+      x-required-roles: [admin]
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required: [level]
-              properties:
-                level:
-                  type: string
-                  enum: [basic, verified]
+              $ref: '#/components/schemas/TransactionLimits'
       responses:
         '200':
-          description: Verification level updated
+          description: Configured limits
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/User'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: '#/components/schemas/TransactionLimits'
+        '400':
+          $ref: '#/components/responses/ValidationError'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
 
   # =====================================================
   # BILLER CATALOG
@@ -1038,6 +1073,15 @@ components:
         type: string
         format: uuid
 
+    UserId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 200
+
     Page:
       name: page
       in: query
@@ -1174,24 +1218,104 @@ components:
 
     RegisterRequest:
       type: object
-      required: [name, email, phone, password, identifier]
+      additionalProperties: false
+      required: [fullName, email, phone, uniqueIdentifier, password]
       properties:
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        email:
+          type: string
+          format: email
+          maxLength: 320
+        phone:
+          type: string
+          pattern: '^\+[1-9]\d{7,14}$'
+          example: "+201012345678"
+        uniqueIdentifier:
+          type: string
+          minLength: 3
+          maxLength: 128
+          description: Unique customer identity field
+        password:
+          type: string
+          format: password
+          minLength: 12
+          maxLength: 128
+
+    RegisteredAccount:
+      type: object
+      required: [id, name, email, phone, role, verificationStatus, walletId, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
         name:
           type: string
-          minLength: 2
         email:
           type: string
           format: email
         phone:
           type: string
-          example: "+201012345678"
-        identifier:
+        role:
           type: string
-          description: Unique customer identifier
-        password:
+          const: customer
+        verificationStatus:
           type: string
-          format: password
-          minLength: 8
+          const: BASIC
+        walletId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+
+    VerificationUpgrade:
+      type: object
+      required: [userId, verificationStatus]
+      properties:
+        userId:
+          type: string
+        verificationStatus:
+          type: string
+          const: VERIFIED
+
+    TransactionLimitTier:
+      type: object
+      additionalProperties: false
+      required: [maxTransactionAmount, maxDailyAmount, maxDailyCount]
+      properties:
+        maxTransactionAmount:
+          $ref: '#/components/schemas/Money'
+        maxDailyAmount:
+          $ref: '#/components/schemas/Money'
+          description: Amount summed over the Africa/Cairo day for counted payment statuses.
+        maxDailyCount:
+          type: integer
+          minimum: 1
+          description: Count over the Africa/Cairo day for counted payment statuses.
+
+    TransactionLimits:
+      type: object
+      additionalProperties: false
+      required: [basic, verified]
+      properties:
+        basic:
+          $ref: '#/components/schemas/TransactionLimitTier'
+        verified:
+          $ref: '#/components/schemas/TransactionLimitTier'
+
+    TransactionLimitsStatus:
+      type: object
+      required: [configured, limits]
+      properties:
+        configured:
+          type: boolean
+        limits:
+          oneOf:
+            - $ref: '#/components/schemas/TransactionLimits'
+            - type: 'null'
 
     LoginRequest:
       type: object

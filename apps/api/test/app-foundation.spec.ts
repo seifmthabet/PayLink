@@ -29,10 +29,12 @@ import { vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import type { AuthenticatedUser } from '../src/common/auth/authenticated-user.js';
 import { Roles } from '../src/common/auth/roles.decorator.js';
-import { Role } from '../src/common/auth/roles.enum.js';
+import { isRole, Role } from '../src/common/auth/roles.enum.js';
+import { AUTHENTICATED_USER_RESOLVER } from '../src/common/auth/auth.types.js';
 import { setupSwagger } from '../src/common/swagger/swagger.js';
 import { validateEnv } from '../src/config/env.validation.js';
 import { DATABASE_CONNECTION, DATABASE_POOL } from '../src/database/index.js';
+import { RabbitMqClient } from '../src/messaging/rabbitmq.client.js';
 
 class NestedMetaDto {
   @IsString()
@@ -116,11 +118,13 @@ describe('API Foundation (Auth, Roles, Validation, Error Filter, Swagger)', () =
   const previousEnv = {
     DATABASE_URL: process.env.DATABASE_URL,
     JWT_SECRET: process.env.JWT_SECRET,
+    RABBITMQ_URL: process.env.RABBITMQ_URL,
   };
 
   beforeAll(async () => {
     process.env.DATABASE_URL = 'postgres://postgres:dev@localhost:5432/paylink';
     process.env.JWT_SECRET = randomBytes(32).toString('hex');
+    process.env.RABBITMQ_URL = '';
 
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
@@ -135,6 +139,20 @@ describe('API Foundation (Auth, Roles, Validation, Error Filter, Swagger)', () =
       })
       .overrideProvider(DATABASE_CONNECTION)
       .useValue({})
+      .overrideProvider(AUTHENTICATED_USER_RESOLVER)
+      .useValue({
+        resolve: (claims: { sub?: unknown; role?: unknown }) => {
+          if (typeof claims.sub !== 'string' || !isRole(claims.role)) {
+            return null;
+          }
+          return { id: claims.sub, role: claims.role };
+        },
+      })
+      .overrideProvider(RabbitMqClient)
+      .useValue({
+        isEnabled: () => false,
+        checkHealth: async () => 'up',
+      })
       .compile();
 
     app = moduleRef.createNestApplication();
@@ -158,6 +176,12 @@ describe('API Foundation (Auth, Roles, Validation, Error Filter, Swagger)', () =
       delete process.env.JWT_SECRET;
     } else {
       process.env.JWT_SECRET = previousEnv.JWT_SECRET;
+    }
+
+    if (previousEnv.RABBITMQ_URL === undefined) {
+      delete process.env.RABBITMQ_URL;
+    } else {
+      process.env.RABBITMQ_URL = previousEnv.RABBITMQ_URL;
     }
   });
 

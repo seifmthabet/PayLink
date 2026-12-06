@@ -1,0 +1,73 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "93942557-9ca8-43cf-86e7-2eaa49950f58",
+  "prevIds": [
+    "a31ab1d7-5a6c-4dc4-951f-a139747bb1a9"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "wallet",
+        "account_audit_events"
+      ],
+      "writes": [
+        "s|ck|wallet.account_audit_events.account_audit_events_target_required_ck",
+        "n|ck|wallet.account_audit_events.account_audit_events_target_required_ck",
+        "e|ck|wallet.account_audit_events.account_audit_events_target_required_ck",
+        "n|con|wallet.account_audit_events.account_audit_events_target_required_ck"
+      ],
+      "reads": [
+        "n|tbl|wallet.account_audit_events",
+        "n|sch|wallet",
+        "n|col|wallet.account_audit_events.action",
+        "n|col|wallet.account_audit_events.target_user_id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "wallet",
+        "account_audit_events"
+      ],
+      "writes": [
+        "s|ck|wallet.account_audit_events.account_audit_events_actor_required_ck",
+        "n|ck|wallet.account_audit_events.account_audit_events_actor_required_ck",
+        "e|ck|wallet.account_audit_events.account_audit_events_actor_required_ck",
+        "n|con|wallet.account_audit_events.account_audit_events_actor_required_ck"
+      ],
+      "reads": [
+        "n|tbl|wallet.account_audit_events",
+        "n|sch|wallet",
+        "n|col|wallet.account_audit_events.action",
+        "n|col|wallet.account_audit_events.actor_user_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "account_audit_events",
+        "name": "account_audit_events_target_required_ck",
+        "value": "\"action\" NOT IN ('account.registered', 'wallet.created', 'account.verification.upgraded')\n        OR \"target_user_id\" IS NOT NULL",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "account_audit_events",
+        "name": "account_audit_events_actor_required_ck",
+        "value": "\"action\" NOT IN ('account.verification.upgraded', 'transaction_limits.updated')\n        OR \"actor_user_id\" IS NOT NULL",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

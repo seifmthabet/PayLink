@@ -1,9 +1,7 @@
 import {
   LedgerTransaction,
   assertWalletId,
-  assertWalletOwnerId,
   type CreateLedgerTransactionInput,
-  type WalletOwner,
 } from '../domain/index.js';
 import type { WalletLedgerPort } from './wallet-ledger.port.js';
 
@@ -13,12 +11,6 @@ import type { WalletLedgerPort } from './wallet-ledger.port.js';
  */
 export class WalletLedgerService {
   constructor(private readonly ledger: WalletLedgerPort) {}
-
-  createWalletForUser(owner: WalletOwner) {
-    assertWalletOwnerId(owner);
-
-    return this.ledger.createWalletForUser(owner);
-  }
 
   createLedgerTransaction(input: CreateLedgerTransactionInput) {
     const transaction = LedgerTransaction.create(input);
