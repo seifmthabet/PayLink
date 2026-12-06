@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  char,
   check,
   index,
   numeric,
@@ -13,35 +14,32 @@ import {
 
 export const walletSchema = pgSchema('wallet');
 
-export const users = walletSchema.table(
-  'users',
-  {
-    id: text('id').primaryKey(),
-    role: varchar('role', { length: 32 }).notNull(),
-    email: text('email'),
-    name: text('name'),
-    createdAt: timestamp('created_at', {
-      withTimezone: true,
-      mode: 'date',
-    })
-      .notNull()
-      .defaultNow(),
-  },
-  (table) => [
-    check(
-      'users_role_check',
-      sql`${table.role} IN ('customer', 'agent', 'support', 'admin')`,
-    ),
-  ],
-);
+/**
+ * Wallet kinds. System wallets (biller clearing, platform fee) are added in
+ * #35; #33 only creates CUSTOMER and AGENT wallets.
+ */
+export const WALLET_TYPES = [
+  'CUSTOMER',
+  'AGENT',
+  'PLATFORM_FEE',
+  'BILLER_CLEARING',
+] as const;
 
+/**
+ * An account owns at most one wallet. `account_id` is a plain text column on
+ * purpose: the cross-schema foreign key to `accounts.account(id)` is added in
+ * the reviewed migration SQL, so the wallets module never imports the
+ * accounts Drizzle schema.
+ */
 export const wallets = walletSchema.table(
   'wallets',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    userId: text('user_id')
+    accountId: text('account_id').notNull(),
+    walletType: varchar('wallet_type', { length: 20 })
       .notNull()
-      .references(() => users.id),
+      .default('CUSTOMER'),
+    currency: char('currency', { length: 3 }).notNull().default('EGP'),
     createdAt: timestamp('created_at', {
       withTimezone: true,
       mode: 'date',
@@ -50,7 +48,15 @@ export const wallets = walletSchema.table(
       .defaultNow(),
   },
   (table) => [
-    uniqueIndex('wallets_user_id_uq').on(table.userId),
+    uniqueIndex('wallets_account_id_uq').on(table.accountId),
+    check(
+      'wallets_wallet_type_check',
+      sql`${table.walletType} IN ('CUSTOMER', 'AGENT', 'PLATFORM_FEE', 'BILLER_CLEARING')`,
+    ),
+    check(
+      'wallets_currency_check',
+      sql`${table.currency} ~ '^[A-Z]{3}$'`,
+    ),
   ],
 );
 

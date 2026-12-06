@@ -8,62 +8,68 @@ import {
 import {
   DATABASE_CONNECTION,
   type Database,
+  type DatabaseExecutor,
 } from '../../../../database/index.js';
 import type {
   CreateLedgerTransactionInput,
   LedgerEntryView,
   LedgerTransactionView,
   WalletLedgerPort,
-  WalletOwner,
   WalletView,
 } from '../application/wallet-ledger.port.js';
+import type {
+  WalletProvisioningPort,
+  WalletProvisioningTransaction,
+} from '../application/wallet-provisioning.port.js';
 import {
   ledgerEntries,
   ledgerTransactions,
-  users,
   wallets,
 } from '../../infrastructure/wallet-ledger.schema.js';
 
 @Injectable()
-export class DrizzleWalletLedgerRepository implements WalletLedgerPort {
+export class DrizzleWalletLedgerRepository
+  implements WalletLedgerPort, WalletProvisioningPort
+{
   constructor(@Inject(DATABASE_CONNECTION) private readonly db: Database) {}
 
-  async createWalletForUser(owner: WalletOwner): Promise<WalletView> {
-    return this.db.transaction(async (tx) => {
-      await tx
-        .insert(users)
-        .values({
-          id: owner.id,
-          role: owner.role,
-          email: owner.email ?? null,
-          name: owner.name ?? null,
-        })
-        .onConflictDoNothing({ target: users.id });
+  /**
+   * Creates the account's wallet. The caller must already have inserted the
+   * `accounts.account` row: the cross-schema foreign key enforces it, and the
+   * accounts module owns the surrounding transaction.
+   */
+  async createWalletForAccount(
+    accountId: string,
+    transaction?: WalletProvisioningTransaction,
+  ): Promise<WalletView> {
+    const executor = this.executor(transaction);
 
-      const [created] = await tx
+    try {
+      const [created] = await executor
         .insert(wallets)
-        .values({ userId: owner.id })
-        .onConflictDoNothing({ target: wallets.userId })
+        .values({ accountId })
+        .onConflictDoNothing({ target: wallets.accountId })
         .returning();
 
       const [wallet] =
         created === undefined
-          ? await tx.select().from(wallets).where(eq(wallets.userId, owner.id))
+          ? await executor
+              .select()
+              .from(wallets)
+              .where(eq(wallets.accountId, accountId))
           : [created];
 
       if (!wallet) {
         throw new EntityNotFoundError(
-          `Wallet for user "${owner.id}" could not be loaded.`,
+          `Wallet for account "${accountId}" could not be loaded.`,
           'WALLET_NOT_FOUND',
         );
       }
 
-      return {
-        id: wallet.id,
-        userId: wallet.userId,
-        createdAt: wallet.createdAt,
-      };
-    });
+      return toWalletView(wallet);
+    } catch (error) {
+      throw mapWalletWriteError(error);
+    }
   }
 
   async createLedgerTransaction(
@@ -120,6 +126,22 @@ export class DrizzleWalletLedgerRepository implements WalletLedgerPort {
 
     return result?.balance ?? '0.00';
   }
+
+  private executor(
+    transaction?: WalletProvisioningTransaction,
+  ): DatabaseExecutor {
+    return (transaction as DatabaseExecutor | undefined) ?? this.db;
+  }
+}
+
+function toWalletView(wallet: typeof wallets.$inferSelect): WalletView {
+  return {
+    id: wallet.id,
+    accountId: wallet.accountId,
+    walletType: wallet.walletType as WalletView['walletType'],
+    currency: wallet.currency,
+    createdAt: wallet.createdAt,
+  };
 }
 
 function toEntryView(
@@ -131,6 +153,35 @@ function toEntryView(
     amount: entry.amount,
     createdAt: entry.createdAt,
   };
+}
+
+function mapWalletWriteError(error: unknown): unknown {
+  const postgresError = findPostgresError(error);
+  if (!postgresError) {
+    return error;
+  }
+
+  if (
+    postgresError.code === '23505' &&
+    postgresError.constraint === 'wallets_account_id_uq'
+  ) {
+    return new ConflictDomainError(
+      'This account already has a wallet.',
+      'WALLET_ALREADY_EXISTS',
+    );
+  }
+
+  if (
+    postgresError.code === '23503' &&
+    postgresError.constraint === 'wallets_account_id_fkey'
+  ) {
+    return new EntityNotFoundError(
+      'The account does not exist.',
+      'ACCOUNT_NOT_FOUND',
+    );
+  }
+
+  return error;
 }
 
 function mapLedgerWriteError(error: unknown): unknown {

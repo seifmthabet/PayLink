@@ -12,6 +12,7 @@ import {
   appConfig,
   authConfig,
   databaseConfig,
+  limitsConfig,
   rabbitmqConfig,
   validateEnv,
   type AuthConfig,
@@ -19,6 +20,9 @@ import {
 import { DatabaseModule } from './database/index.js';
 import { MessagingModule } from './messaging/index.js';
 import { BillerCatalogModule } from './modules/biller-catalog/index.js';
+import { AccountsModule } from './modules/accounts/index.js';
+import { AuditModule } from './modules/audit/index.js';
+import { SettingsModule } from './modules/settings/index.js';
 import { PaymentsModule } from './modules/payments/index.js';
 import { WalletsModule } from './modules/wallets/index.js';
 import { OutboxModule } from './modules/outbox/index.js';
@@ -37,7 +41,13 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     }),
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [appConfig, authConfig, databaseConfig, rabbitmqConfig],
+      load: [
+        appConfig,
+        authConfig,
+        databaseConfig,
+        limitsConfig,
+        rabbitmqConfig,
+      ],
       validate: validateEnv,
     }),
     AuthenticationModule.forRootAsync({
@@ -55,7 +65,10 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuthorizationModule.forRoot(),
     DatabaseModule,
     MessagingModule,
+    AuditModule,
+    SettingsModule,
     BillerCatalogModule,
+    AccountsModule,
     AuthModule,
     PaymentsModule,
     WalletsModule,

@@ -1,23 +1,23 @@
 import {
-  LedgerTransaction,
+  assertAccountId,
   assertWalletId,
-  assertWalletOwnerId,
+  LedgerTransaction,
   type CreateLedgerTransactionInput,
-  type WalletOwner,
 } from '../domain/index.js';
 import type { WalletLedgerPort } from './wallet-ledger.port.js';
 
 /**
  * Use cases for the wallet ledger. All invariants live in `domain/`; this
- * service only validates ownership and hands normalized input to the port.
+ * service only validates the account/wallet id and hands normalized input to
+ * the port.
  */
 export class WalletLedgerService {
   constructor(private readonly ledger: WalletLedgerPort) {}
 
-  createWalletForUser(owner: WalletOwner) {
-    assertWalletOwnerId(owner);
+  createWalletForAccount(accountId: string) {
+    assertAccountId(accountId);
 
-    return this.ledger.createWalletForUser(owner);
+    return this.ledger.createWalletForAccount(accountId);
   }
 
   createLedgerTransaction(input: CreateLedgerTransactionInput) {

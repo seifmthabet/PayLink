@@ -3,7 +3,6 @@ import { resolve } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { Role } from '../src/common/auth/roles.enum.js';
 import { DrizzleWalletLedgerRepository } from '../src/modules/wallets/wallet-ledger/infrastructure/drizzle-wallet-ledger.repository.js';
 import {
   ledgerEntries,
@@ -60,14 +59,22 @@ describe('wallet ledger (PostgreSQL)', () => {
   });
 
   async function createWallet(): Promise<string> {
-    const wallet = await ledger.createWalletForUser({
-      id: randomUUID(),
-      role: Role.Customer,
-      email: 'customer@example.test',
-      name: 'Customer',
-    });
+    const accountId = randomUUID();
+    await testDb.pool.query(
+      `INSERT INTO accounts.account (id, role, name, email) VALUES ($1, 'customer', 'Customer', $2)`,
+      [accountId, `${accountId}@example.test`],
+    );
+    const wallet = await ledger.createWalletForAccount(accountId);
     return wallet.id;
   }
+
+  it('refuses to create a wallet for an account that does not exist', async () => {
+    const repository = new DrizzleWalletLedgerRepository(testDb.db);
+
+    await expect(
+      repository.createWalletForAccount(randomUUID()),
+    ).rejects.toMatchObject({ code: 'ACCOUNT_NOT_FOUND' });
+  });
 
   it('creates a zero-sum transaction whose entries may be inserted separately', async () => {
     const debitWallet = await createWallet();
