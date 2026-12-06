@@ -20,7 +20,7 @@ import { DatabaseModule } from './database/index.js';
 import { MessagingModule } from './messaging/index.js';
 import { BillerCatalogModule } from './modules/biller-catalog/index.js';
 import { PaymentsModule } from './modules/payments/index.js';
-import { AccountsWalletModule } from './modules/accounts-wallet/index.js';
+import { WalletsModule } from './modules/wallets/index.js';
 import { OutboxModule } from './modules/outbox/index.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
@@ -58,7 +58,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     BillerCatalogModule,
     AuthModule,
     PaymentsModule,
-    AccountsWalletModule,
+    WalletsModule,
     OutboxModule,
   ],
   controllers: [HealthController],

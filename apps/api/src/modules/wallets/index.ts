@@ -1,4 +1,4 @@
-export { AccountsWalletModule } from './accounts-wallet.module.js';
+export { WalletsModule } from './wallets.module.js';
 export { WalletLedgerService } from './wallet-ledger/application/wallet-ledger.service.js';
 export type {
   CreateLedgerTransactionInput,
