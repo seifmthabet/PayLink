@@ -106,6 +106,19 @@ domain errors handle invariant violations (422).
   The audit row must commit or roll back with the change.
 - Catalog audit events are stored in `catalog.audit_events` (FR-25).
 
+## Wallet ledger
+
+- `wallet-ledger/domain/` owns amount, entry, transaction and wallet-owner
+  invariants: valid decimal amounts, exactly two decimal places,
+  `NUMERIC(19,2)` range, non-zero entries, required reference, and a zero-sum
+  transaction.
+- `wallet-ledger/application/wallet-ledger.service.ts` only validates the
+  owner/wallet id and hands normalized input to the port; keep money and
+  balance rules out of it.
+- The deferred `wallet.ledger_transactions_zero_sum_ck` trigger repeats the
+  zero-sum check as defence in depth, so repository calls bypassing the domain
+  still fail.
+
 ## Testing
 
 - Unit tests sit beside source as `*.spec.ts`.
