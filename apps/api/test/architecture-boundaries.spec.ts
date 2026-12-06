@@ -27,6 +27,21 @@ const FORBIDDEN_DOMAIN_PACKAGES = [
 const OUTWARD_LAYERS = ['api', 'application', 'infrastructure', 'interface'];
 
 /**
+ * Layers a given layer must never import from the same module.
+ *
+ * The allowed direction is `api -> application -> domain`, with
+ * `infrastructure` implementing application ports and `domain` depending on
+ * nothing. The Nest module at the module root is the only place that wires
+ * adapters to ports.
+ */
+const FORBIDDEN_LAYER_IMPORTS: Record<string, readonly string[]> = {
+  api: ['infrastructure'],
+  application: ['api', 'infrastructure'],
+  domain: ['api', 'application', 'infrastructure', 'interface'],
+  infrastructure: ['api'],
+};
+
+/**
  * Matches static imports, side-effect imports, re-exports and dynamic imports.
  */
 const IMPORT_SPECIFIER =
@@ -129,17 +144,39 @@ describe('hexagonal module boundaries', () => {
         }
 
         for (const specifier of importSpecifiers(filePath)) {
+          const targetPath = isRelativeSpecifier(specifier)
+            ? resolve(dirname(filePath), specifier)
+            : undefined;
+
           if (
             layer !== undefined &&
             layer !== 'infrastructure' &&
-            specifier.includes('database-connection')
+            targetPath !== undefined &&
+            isInsideDirectory(targetPath, DATABASE_DIR)
           ) {
             violations.push(
               describeViolation(
                 filePath,
-                `${layer} layer must not inject DATABASE_CONNECTION; keep database access in infrastructure repositories`,
+                `${layer} layer must not import shared database infrastructure; keep database access in infrastructure repositories`,
               ),
             );
+          }
+
+          if (layer !== undefined && targetPath !== undefined) {
+            const targetLayer =
+              moduleNameOf(targetPath) === moduleName
+                ? layerOf(targetPath, moduleName)
+                : undefined;
+            const forbiddenTargets = FORBIDDEN_LAYER_IMPORTS[layer] ?? [];
+
+            if (targetLayer && forbiddenTargets.includes(targetLayer)) {
+              violations.push(
+                describeViolation(
+                  filePath,
+                  `${layer} layer must not import ${targetLayer} layer module "${specifier}"`,
+                ),
+              );
+            }
           }
 
           if (layer === 'domain') {
@@ -170,25 +207,12 @@ describe('hexagonal module boundaries', () => {
                 ),
               );
             }
-
-            if (
-              specifier.startsWith('infrastructure/') ||
-              specifier.includes('/infrastructure/')
-            ) {
-              violations.push(
-                describeViolation(
-                  filePath,
-                  `application layer must not import infrastructure "${specifier}"`,
-                ),
-              );
-            }
           }
 
-          if (!isRelativeSpecifier(specifier)) {
+          if (targetPath === undefined) {
             continue;
           }
 
-          const targetPath = resolve(dirname(filePath), specifier);
           if (!isInsideModules(targetPath)) {
             continue;
           }
@@ -210,19 +234,6 @@ describe('hexagonal module boundaries', () => {
                 describeViolation(
                   filePath,
                   `cross-module import "${specifier}" must target "${targetModule}/index.js"`,
-                ),
-              );
-            }
-            continue;
-          }
-
-          if (layer === 'domain') {
-            const targetLayer = layerOf(targetPath, moduleName);
-            if (targetLayer && OUTWARD_LAYERS.includes(targetLayer)) {
-              violations.push(
-                describeViolation(
-                  filePath,
-                  `domain layer must not import ${targetLayer} layer module "${specifier}"`,
                 ),
               );
             }
@@ -253,6 +264,76 @@ describe('hexagonal module boundaries', () => {
       misplaced,
       `move these feature modules into src/modules: ${misplaced.join(', ')}`,
     ).toEqual([]);
+  });
+
+  it('gives every feature module a public index that exports its Nest module', () => {
+    if (!existsSync(MODULES_DIR)) {
+      return;
+    }
+
+    const violations: string[] = [];
+    const moduleNames = readdirSync(MODULES_DIR, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+
+    for (const moduleName of moduleNames) {
+      const indexPath = join(MODULES_DIR, moduleName, 'index.ts');
+
+      if (!existsSync(indexPath)) {
+        violations.push(`${moduleName}: missing index.ts`);
+        continue;
+      }
+
+      const source = readFileSync(indexPath, 'utf8');
+      const exportsModule =
+        /export\s*\{[^}]*\b\w+Module\b[^}]*\}\s*from\s*'\.\/[^']+\.module\.js'/.test(
+          source,
+        );
+
+      if (!exportsModule) {
+        violations.push(
+          `${moduleName}: index.ts must re-export its Nest module from "./${moduleName}.module.js"`,
+        );
+      }
+    }
+
+    expect(violations, violations.join('\n')).toEqual([]);
+  });
+});
+
+describe('database schema discovery boundaries', () => {
+  it('keeps every Drizzle schema inside the configured glob', () => {
+    const schemaFiles = listTypeScriptFiles(SRC_DIR).filter((filePath) =>
+      filePath.endsWith('.schema.ts'),
+    );
+    const violations: string[] = [];
+
+    for (const filePath of schemaFiles) {
+      const moduleName = moduleNameOf(filePath);
+
+      if (!moduleName) {
+        violations.push(
+          `${relative(SRC_DIR, filePath)}: schema files must live under src/modules/<feature>/infrastructure`,
+        );
+        continue;
+      }
+
+      const rel = relative(join(MODULES_DIR, moduleName), filePath);
+      if (!rel.split(sep).includes('infrastructure')) {
+        violations.push(
+          `${relative(SRC_DIR, filePath)}: schema files must live under infrastructure/`,
+        );
+      }
+    }
+
+    const drizzleConfig = readFileSync(
+      resolve(import.meta.dirname, '../drizzle.config.ts'),
+      'utf8',
+    );
+    const schemaGlob = /schema:\s*'([^']+)'/.exec(drizzleConfig)?.[1];
+
+    expect(schemaGlob).toBe('./src/modules/*/infrastructure/**/*.schema.ts');
+    expect(violations, violations.join('\n')).toEqual([]);
   });
 });
 

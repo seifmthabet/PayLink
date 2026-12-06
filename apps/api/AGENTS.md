@@ -69,7 +69,10 @@ module wires ports to adapters
   to the framework-free errors in `src/common/errors/domain.error.ts`. It must
   not throw `HttpException` subclasses.
 - `api/` owns HTTP concerns: Zod request schemas, status codes and response
-  mapping. Do not return ORM rows directly.
+  mapping. Do not return ORM rows directly, import `infrastructure/`, or import
+  `src/database`; only `infrastructure/` touches the database.
+- `application/` and `infrastructure/` never import `api/`. The layer direction
+  is enforced by `test/architecture-boundaries.spec.ts`.
 
 ## Errors
 
@@ -90,7 +93,8 @@ domain errors handle invariant violations (422).
 - One PostgreSQL schema per module, declared in
   `src/modules/<feature>/infrastructure/*.schema.ts`.
 - `drizzle.config.ts` discovers `./src/modules/*/infrastructure/**/*.schema.ts`.
-  New schema files must keep that path.
+  New schema files must keep that path; the architecture test fails a schema
+  file outside it.
 - The `drizzle/` folder has exactly one base snapshot. Add migrations with
   `pnpm --filter api db:generate`; never edit an applied migration.
 - Before `db:generate`, confirm the module lives under `src/modules` and its
