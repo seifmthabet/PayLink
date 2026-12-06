@@ -35,7 +35,8 @@ export const wallets = walletSchema.table(
   'wallets',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    accountId: text('account_id').notNull(),
+    accountId: text('account_id'),
+    systemKey: text('system_key'),
     walletType: varchar('wallet_type', { length: 20 })
       .notNull()
       .default('CUSTOMER'),
@@ -49,6 +50,8 @@ export const wallets = walletSchema.table(
   },
   (table) => [
     uniqueIndex('wallets_account_id_uq').on(table.accountId),
+    uniqueIndex('wallets_system_key_uq').on(table.systemKey).where(sql`${table.systemKey} IS NOT NULL`),
+    check('wallets_owner_ck', sql`(${table.accountId} IS NOT NULL AND ${table.systemKey} IS NULL) OR (${table.accountId} IS NULL AND ${table.systemKey} IS NOT NULL)`),
     check(
       'wallets_wallet_type_check',
       sql`${table.walletType} IN ('CUSTOMER', 'AGENT', 'PLATFORM_FEE', 'BILLER_CLEARING')`,

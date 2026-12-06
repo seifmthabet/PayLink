@@ -28,14 +28,14 @@ A captured hold cannot be released by #35, and a released hold cannot be capture
 
 ### 2. Capture postings
 
-Input: `paymentId`, `billAmount`, `fee`, `commission`, `billerId`, `actorId`.
+Input: `paymentId`, `billAmount`, `fee`, `commission`, `billerId`, `actorId`, and optional `agentWalletId`.
 
 Validation:
 
 - the hold is ACTIVE (CAPTURED replays; RELEASED conflicts);
 - `billAmount > 0`, `fee >= 0`, `0 <= commission <= fee`;
 - `billAmount + fee == hold.amount`;
-- if `commission > 0`, the agent wallet exists.
+- if `commission > 0`, `agentWalletId` is supplied and identifies an existing `AGENT` wallet.
 
 Ledger transaction `capture:<paymentId>`:
 
@@ -87,6 +87,7 @@ Create system wallets on demand inside the capture transaction:
 `ensureSystemWallet` uses `INSERT … ON CONFLICT (system_key) DO NOTHING RETURNING` followed by a select when the row already exists.
 
 Agent commission goes to the agent’s ordinary `AGENT` wallet. A missing agent wallet is `AGENT_WALLET_NOT_FOUND`; capture does not silently create one.
+The payment orchestrator supplies `agentWalletId` when the payment was initiated by an agent. With zero commission, no agent wallet is required.
 
 ### 6. Refund scope
 

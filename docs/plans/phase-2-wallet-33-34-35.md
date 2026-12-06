@@ -1,6 +1,6 @@
 # Phase 2 wallet plan — #33 → #34 → #35
 
-Status: **PR 0 merged**; **#33 implemented** (accounts schema, minimal audit, temporary limits, registration/login/`me`, admin verification); **#34 implemented** (available/held buckets, idempotent holds, wallet-row locking and transactional audit); **#35 remains plan-only** (capture/release and system wallets).
+Status: **PR 0 merged**; **#33 implemented** (accounts schema, minimal audit, temporary limits, registration/login/`me`, admin verification); **#34 implemented** (available/held buckets, idempotent holds, wallet-row locking and transactional audit); **#35 implemented** (idempotent capture/release, system wallets, and transactional audit).
 Order: **PR 0, then #33, then #34, then #35**. Each issue rebases on the previous one.
 
 This document replaces the earlier #34-first plan. The money invariants do not change:
@@ -759,6 +759,7 @@ captureHold({
   fee,             // payment.fee
   commission,      // 0 when there is no agent
   billerId,
+  agentWalletId?,  // required when commission > 0
   actorId
 })
 ```
@@ -768,7 +769,7 @@ Validation:
 - hold exists and is `ACTIVE` (or `CAPTURED` for replay; `RELEASED` is a conflict);
 - `billAmount > 0`, `fee >= 0`, `0 <= commission <= fee`;
 - `billAmount + fee == hold.amount` exactly;
-- if `commission > 0`, the agent wallet exists.
+- if `commission > 0`, `agentWalletId` identifies an existing `AGENT` wallet.
 
 Ledger transaction `reference = 'capture:' || paymentId`:
 
@@ -1087,10 +1088,6 @@ Consider adding an e2e CI job under #52 so the concurrency proof is not only loc
 
 ---
 
-## 11. Approval gate
+## 11. Phase status
 
-PR 0 is implemented and green. The nine decisions (D0–D8) stand; the next open item is #33, which needs its own go-ahead because it changes the database.
-
-Recommended next step: **#33** — failing registration/login/verification e2e tests, the minimal audit module, the `accounts` schema migration and the account/wallet unit of work.
-
-No #33 implementation starts until that step is explicitly requested.
+PR 0, #33 and #34 are merged; #35 is implemented on its feature branch. After #35 merges, the next dependent wallet integration is #56, which wires these primitives into the payment lifecycle. Fee and commission calculation remain in #39–#41.
