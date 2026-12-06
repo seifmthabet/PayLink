@@ -67,4 +67,57 @@ describe('WalletLedgerService', () => {
     ).toThrow(DomainValidationError);
     expect(ledgerMock.createLedgerTransaction).not.toHaveBeenCalled();
   });
+
+  it('rejects unbalanced entries before opening a database transaction', () => {
+    expect(() =>
+      service.createLedgerTransaction({
+        reference: 'reference-1',
+        entries: [{ walletId: 'wallet-1', amount: '1.00' }],
+      }),
+    ).toThrow(
+      expect.objectContaining({ code: 'LEDGER_TRANSACTION_NOT_BALANCED' }),
+    );
+    expect(ledgerMock.createLedgerTransaction).not.toHaveBeenCalled();
+  });
+
+  it('passes the normalized reference and entries to the ledger adapter', async () => {
+    ledgerMock.createLedgerTransaction.mockResolvedValue({
+      id: 'transaction-1',
+      reference: 'reference-1',
+      description: null,
+      createdAt: new Date(0),
+      entries: [],
+    });
+
+    await service.createLedgerTransaction({
+      reference: '  reference-1  ',
+      entries: [
+        { walletId: ' wallet-1 ', amount: '0.1' },
+        { walletId: 'wallet-2', amount: '-0.10' },
+      ],
+    });
+
+    expect(ledgerMock.createLedgerTransaction).toHaveBeenCalledWith({
+      reference: 'reference-1',
+      entries: [
+        { walletId: 'wallet-1', amount: '0.10' },
+        { walletId: 'wallet-2', amount: '-0.10' },
+      ],
+    });
+  });
+
+  it('validates wallet owner and wallet ids before calling the adapter', () => {
+    expect(() =>
+      service.createWalletForUser({
+        id: '   ',
+        role: 'customer' as never,
+      }),
+    ).toThrow(expect.objectContaining({ code: 'WALLET_OWNER_ID_REQUIRED' }));
+    expect(() => service.getWalletBalance('  ')).toThrow(
+      expect.objectContaining({ code: 'WALLET_ID_REQUIRED' }),
+    );
+
+    expect(ledgerMock.createWalletForUser).not.toHaveBeenCalled();
+    expect(ledgerMock.getWalletBalance).not.toHaveBeenCalled();
+  });
 });

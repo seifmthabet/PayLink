@@ -106,17 +106,24 @@ describe('wallet ledger (PostgreSQL)', () => {
     expect(entries).toHaveLength(2);
   });
 
-  it('rejects a non-zero sum when the transaction commits', async () => {
+  it('rejects a non-zero sum before persisting', async () => {
     const walletId = await createWallet();
+    const reference = randomUUID();
 
-    await expect(
+    expect(() =>
       ledger.createLedgerTransaction({
-        reference: randomUUID(),
+        reference,
         entries: [{ walletId, amount: '1.00' }],
       }),
-    ).rejects.toMatchObject({
-      code: 'LEDGER_TRANSACTION_NOT_BALANCED',
-    });
+    ).toThrow(
+      expect.objectContaining({ code: 'LEDGER_TRANSACTION_NOT_BALANCED' }),
+    );
+
+    const [persisted] = await testDb.db
+      .select()
+      .from(ledgerTransactions)
+      .where(eq(ledgerTransactions.reference, reference));
+    expect(persisted).toBeUndefined();
   });
 
   it('rejects ledger entry updates and deletes', async () => {
@@ -139,9 +146,7 @@ describe('wallet ledger (PostgreSQL)', () => {
       '55000',
     );
     await expectPostgresError(
-      testDb.db
-        .delete(ledgerEntries)
-        .where(eq(ledgerEntries.id, entryId)),
+      testDb.db.delete(ledgerEntries).where(eq(ledgerEntries.id, entryId)),
       '55000',
     );
   });
@@ -196,14 +201,15 @@ describe('wallet ledger (PostgreSQL)', () => {
     await expect(ledger.getWalletBalance(emptyWalletId)).resolves.toBe('0.00');
   });
 
-  it('rolls back the header and every entry when the deferred check fails', async () => {
+  it('keeps the deferred zero-sum trigger as defence in depth', async () => {
     const walletId = await createWallet();
     const reference = randomUUID();
+    const repository = new DrizzleWalletLedgerRepository(testDb.db);
 
     await expect(
-      ledger.createLedgerTransaction({
+      repository.createLedgerTransaction({
         reference,
-        entries: [{ walletId, amount: '9.99' }],
+        entries: [{ walletId, amount: '1.00' }],
       }),
     ).rejects.toMatchObject({
       code: 'LEDGER_TRANSACTION_NOT_BALANCED',
