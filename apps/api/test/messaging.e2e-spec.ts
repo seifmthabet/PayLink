@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { resolve } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import {
@@ -47,7 +48,9 @@ describe('RabbitMQ Messaging (e2e)', () => {
     previousJwtSecret = process.env.JWT_SECRET;
 
     [testDb, testBroker] = await Promise.all([
-      startPostgresTestDatabase(),
+      startPostgresTestDatabase({
+        migrationsFolder: resolve(import.meta.dirname, '../drizzle'),
+      }),
       startRabbitMqTestBroker(),
     ]);
 
