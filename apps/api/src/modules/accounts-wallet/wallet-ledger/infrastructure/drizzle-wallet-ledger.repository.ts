@@ -3,6 +3,7 @@ import { eq, sql } from 'drizzle-orm';
 import {
   ConflictDomainError,
   DomainValidationError,
+  EntityNotFoundError,
 } from '../../../../common/errors/domain.error.js';
 import {
   DATABASE_CONNECTION,
@@ -51,7 +52,10 @@ export class DrizzleWalletLedgerRepository implements WalletLedgerPort {
           : [created];
 
       if (!wallet) {
-        throw new Error(`Wallet for user "${owner.id}" could not be loaded.`);
+        throw new EntityNotFoundError(
+          `Wallet for user "${owner.id}" could not be loaded.`,
+          'WALLET_NOT_FOUND',
+        );
       }
 
       return {
@@ -76,7 +80,10 @@ export class DrizzleWalletLedgerRepository implements WalletLedgerPort {
           .returning();
 
         if (!transaction) {
-          throw new Error('Ledger transaction insert returned no row.');
+          throw new EntityNotFoundError(
+            'Ledger transaction insert returned no row.',
+            'LEDGER_TRANSACTION_NOT_CREATED',
+          );
         }
 
         const insertedEntries = await tx

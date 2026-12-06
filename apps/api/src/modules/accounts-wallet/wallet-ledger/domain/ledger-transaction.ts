@@ -1,0 +1,88 @@
+import { DomainValidationError } from '../../../../common/errors/domain.error.js';
+import { LedgerAmount } from './ledger-amount.js';
+import { LedgerEntry, type LedgerEntryInput } from './ledger-entry.js';
+
+/** Matches `wallet.ledger_transactions.reference varchar(200)`. */
+export const MAX_LEDGER_REFERENCE_LENGTH = 200;
+
+export interface CreateLedgerTransactionInput {
+  readonly reference: string;
+  readonly description?: string;
+  readonly entries: readonly LedgerEntryInput[];
+}
+
+export interface NormalizedLedgerTransaction {
+  readonly reference: string;
+  readonly description?: string;
+  readonly entries: readonly LedgerEntryInput[];
+}
+
+/**
+ * A balanced double-entry transaction.
+ *
+ * Invariants: a reference is required within the column limit, at least one
+ * entry exists, every entry is valid, and the entries sum to exactly zero.
+ * The database enforces the same rules with a deferred constraint trigger as
+ * defence in depth.
+ */
+export class LedgerTransaction {
+  private constructor(
+    readonly reference: string,
+    readonly description: string | undefined,
+    readonly entries: readonly LedgerEntry[],
+  ) {}
+
+  static create(input: CreateLedgerTransactionInput): LedgerTransaction {
+    const reference = input.reference.trim();
+
+    if (reference.length === 0) {
+      throw new DomainValidationError(
+        'A ledger transaction reference is required.',
+        'LEDGER_TRANSACTION_REFERENCE_REQUIRED',
+      );
+    }
+
+    if (reference.length > MAX_LEDGER_REFERENCE_LENGTH) {
+      throw new DomainValidationError(
+        `A ledger transaction reference cannot exceed ${MAX_LEDGER_REFERENCE_LENGTH} characters.`,
+        'LEDGER_TRANSACTION_REFERENCE_TOO_LONG',
+      );
+    }
+
+    if (input.entries.length === 0) {
+      throw new DomainValidationError(
+        'A ledger transaction must contain at least one entry.',
+        'LEDGER_TRANSACTION_ENTRIES_REQUIRED',
+      );
+    }
+
+    const entries = input.entries.map((entry) => LedgerEntry.create(entry));
+    const total = entries.reduce(
+      (sum, entry) => sum.add(entry.amount),
+      LedgerAmount.zero(),
+    );
+
+    if (!total.isZero()) {
+      throw new DomainValidationError(
+        'Ledger entries must be non-empty and sum to zero.',
+        'LEDGER_TRANSACTION_NOT_BALANCED',
+      );
+    }
+
+    const description = input.description?.trim();
+
+    return new LedgerTransaction(
+      reference,
+      description && description.length > 0 ? description : undefined,
+      entries,
+    );
+  }
+
+  toInput(): NormalizedLedgerTransaction {
+    return {
+      reference: this.reference,
+      ...(this.description ? { description: this.description } : {}),
+      entries: this.entries.map((entry) => entry.toInput()),
+    };
+  }
+}
