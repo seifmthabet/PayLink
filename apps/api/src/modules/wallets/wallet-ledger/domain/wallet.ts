@@ -1,23 +1,28 @@
-import type { Role } from '../../../../common/auth/roles.enum.js';
 import { DomainValidationError } from '../../../../common/errors/domain.error.js';
 
 /**
- * The owner of a wallet. Mirrors the persisted `wallet.users` row closely
- * enough for the application layer to create a wallet without depending on
- * the database adapter.
+ * Wallet kinds. System wallets (biller clearing, platform fee) are added in
+ * #35; #33 only creates CUSTOMER and AGENT wallets.
  */
-export interface WalletOwner {
-  readonly id: string;
-  readonly role: Role;
-  readonly email?: string;
-  readonly name?: string;
-}
+export const WALLET_TYPES = [
+  'CUSTOMER',
+  'AGENT',
+  'PLATFORM_FEE',
+  'BILLER_CLEARING',
+] as const;
 
-export function assertWalletOwnerId(owner: Pick<WalletOwner, 'id'>): void {
-  if (owner.id.trim().length === 0) {
+export type WalletType = (typeof WALLET_TYPES)[number];
+
+/**
+ * Wallet invariants. The wallet module does not know what an account is: it
+ * only requires a non-empty account id, because the account row is created and
+ * validated by the accounts module before provisioning runs.
+ */
+export function assertAccountId(accountId: string): void {
+  if (accountId.trim().length === 0) {
     throw new DomainValidationError(
-      'A wallet owner must have a non-empty user id.',
-      'WALLET_OWNER_ID_REQUIRED',
+      'A wallet owner must have a non-empty account id.',
+      'WALLET_ACCOUNT_ID_REQUIRED',
     );
   }
 }

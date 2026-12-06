@@ -1,0 +1,84 @@
+import { Module } from '@nestjs/common';
+import { DATABASE_CONNECTION, type Database } from '../../database/index.js';
+import { AuditModule } from '../audit/index.js';
+import { LIMITS_PORT, SettingsModule } from '../settings/index.js';
+import { WalletsModule } from '../wallets/index.js';
+import { ACCOUNT_REPOSITORY_PORT } from './application/account.repository.port.js';
+import { ACCOUNT_TRANSACTION_PORT } from './application/account-transaction.port.js';
+import { PASSWORD_HASHER_PORT } from './application/password-hasher.port.js';
+import { TOKEN_ISSUER_PORT } from './application/token-issuer.port.js';
+import { CurrentAccountController } from './api/current-account.controller.js';
+import { LoginController } from './api/login.controller.js';
+import { RegistrationController } from './api/registration.controller.js';
+import { VerificationController } from './api/verification.controller.js';
+import { GetCurrentAccountService } from './application/get-current-account.service.js';
+import { LoginService } from './application/login.service.js';
+import { RegisterCustomerService } from './application/register-customer.service.js';
+import { VerifyCustomerService } from './application/verify-customer.service.js';
+import { DrizzleAccountRepository } from './infrastructure/drizzle-account.repository.js';
+import { DrizzleAccountTransaction } from './infrastructure/drizzle-account-transaction.js';
+import { JwtTokenIssuerAdapter } from './infrastructure/jwt-token-issuer.adapter.js';
+import { ScryptPasswordHasherAdapter } from './infrastructure/scrypt-password-hasher.adapter.js';
+
+/**
+ * Accounts module: `accounts.account`, registration, login, the current
+ * account and admin verification. It depends on wallets for provisioning and
+ * on audit/settings through their public indexes; wallets never imports it.
+ */
+@Module({
+  imports: [AuditModule, SettingsModule, WalletsModule],
+  controllers: [
+    RegistrationController,
+    LoginController,
+    CurrentAccountController,
+    VerificationController,
+  ],
+  providers: [
+    {
+      provide: ACCOUNT_REPOSITORY_PORT,
+      useFactory: (db: Database) => new DrizzleAccountRepository(db),
+      inject: [DATABASE_CONNECTION],
+    },
+    DrizzleAccountTransaction,
+    { provide: ACCOUNT_TRANSACTION_PORT, useExisting: DrizzleAccountTransaction },
+    ScryptPasswordHasherAdapter,
+    { provide: PASSWORD_HASHER_PORT, useExisting: ScryptPasswordHasherAdapter },
+    JwtTokenIssuerAdapter,
+    { provide: TOKEN_ISSUER_PORT, useExisting: JwtTokenIssuerAdapter },
+    {
+      provide: RegisterCustomerService,
+      useFactory: (
+        transactions: ConstructorParameters<typeof RegisterCustomerService>[0],
+        passwordHasher: ConstructorParameters<typeof RegisterCustomerService>[1],
+        tokenIssuer: ConstructorParameters<typeof RegisterCustomerService>[2],
+      ) => new RegisterCustomerService(transactions, passwordHasher, tokenIssuer),
+      inject: [ACCOUNT_TRANSACTION_PORT, PASSWORD_HASHER_PORT, TOKEN_ISSUER_PORT],
+    },
+    {
+      provide: LoginService,
+      useFactory: (
+        accounts: ConstructorParameters<typeof LoginService>[0],
+        passwordHasher: ConstructorParameters<typeof LoginService>[1],
+        tokenIssuer: ConstructorParameters<typeof LoginService>[2],
+      ) => new LoginService(accounts, passwordHasher, tokenIssuer),
+      inject: [ACCOUNT_REPOSITORY_PORT, PASSWORD_HASHER_PORT, TOKEN_ISSUER_PORT],
+    },
+    {
+      provide: VerifyCustomerService,
+      useFactory: (
+        transactions: ConstructorParameters<typeof VerifyCustomerService>[0],
+      ) => new VerifyCustomerService(transactions),
+      inject: [ACCOUNT_TRANSACTION_PORT],
+    },
+    {
+      provide: GetCurrentAccountService,
+      useFactory: (
+        accounts: ConstructorParameters<typeof GetCurrentAccountService>[0],
+        limits: ConstructorParameters<typeof GetCurrentAccountService>[1],
+      ) => new GetCurrentAccountService(accounts, limits),
+      inject: [ACCOUNT_REPOSITORY_PORT, LIMITS_PORT],
+    },
+  ],
+  exports: [GetCurrentAccountService, LoginService],
+})
+export class AccountsModule {}

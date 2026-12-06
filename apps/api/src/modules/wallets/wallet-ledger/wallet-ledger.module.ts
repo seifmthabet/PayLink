@@ -4,6 +4,7 @@ import {
   WALLET_LEDGER_PORT,
   type WalletLedgerPort,
 } from './application/wallet-ledger.port.js';
+import { WALLET_PROVISIONING_PORT } from './application/wallet-provisioning.port.js';
 import { DrizzleWalletLedgerRepository } from './infrastructure/drizzle-wallet-ledger.repository.js';
 
 @Module({
@@ -14,11 +15,15 @@ import { DrizzleWalletLedgerRepository } from './infrastructure/drizzle-wallet-l
       useExisting: DrizzleWalletLedgerRepository,
     },
     {
+      provide: WALLET_PROVISIONING_PORT,
+      useExisting: DrizzleWalletLedgerRepository,
+    },
+    {
       provide: WalletLedgerService,
       useFactory: (ledger: WalletLedgerPort) => new WalletLedgerService(ledger),
       inject: [WALLET_LEDGER_PORT],
     },
   ],
-  exports: [WalletLedgerService],
+  exports: [WalletLedgerService, WALLET_PROVISIONING_PORT],
 })
 export class WalletLedgerModule {}

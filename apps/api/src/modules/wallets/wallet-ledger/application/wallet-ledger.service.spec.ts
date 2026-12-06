@@ -5,7 +5,7 @@ import { WalletLedgerService } from './wallet-ledger.service.js';
 
 describe('WalletLedgerService', () => {
   const ledgerMock = {
-    createWalletForUser: vi.fn(),
+    createWalletForAccount: vi.fn(),
     createLedgerTransaction: vi.fn(),
     getWalletBalance: vi.fn(),
   };
@@ -106,18 +106,15 @@ describe('WalletLedgerService', () => {
     });
   });
 
-  it('validates wallet owner and wallet ids before calling the adapter', () => {
-    expect(() =>
-      service.createWalletForUser({
-        id: '   ',
-        role: 'customer' as never,
-      }),
-    ).toThrow(expect.objectContaining({ code: 'WALLET_OWNER_ID_REQUIRED' }));
+  it('validates account and wallet ids before calling the adapter', () => {
+    expect(() => service.createWalletForAccount('   ')).toThrow(
+      expect.objectContaining({ code: 'WALLET_ACCOUNT_ID_REQUIRED' }),
+    );
     expect(() => service.getWalletBalance('  ')).toThrow(
       expect.objectContaining({ code: 'WALLET_ID_REQUIRED' }),
     );
 
-    expect(ledgerMock.createWalletForUser).not.toHaveBeenCalled();
+    expect(ledgerMock.createWalletForAccount).not.toHaveBeenCalled();
     expect(ledgerMock.getWalletBalance).not.toHaveBeenCalled();
   });
 });
