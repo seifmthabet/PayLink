@@ -1,4 +1,4 @@
-import type { DatabaseExecutor } from '../../../database/database-connection.js';
+import type { DatabaseExecutor } from '../../../database/index.js';
 import type {
   CatalogAuditEvent,
   CatalogAuditPort,

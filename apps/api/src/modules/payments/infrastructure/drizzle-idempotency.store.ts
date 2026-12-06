@@ -2,10 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, isNull, lte, or } from 'drizzle-orm';
 
-import {
-  DATABASE_CONNECTION,
-  type Database,
-} from '../../../database/database-connection.js';
+import { DATABASE_CONNECTION, type Database } from '../../../database/index.js';
 import type {
   ClaimInput,
   ClaimResult,
@@ -22,9 +19,7 @@ import {
 
 @Injectable()
 export class DrizzleIdempotencyStore implements IdempotencyStore {
-  constructor(
-    @Inject(DATABASE_CONNECTION) private readonly db: Database,
-  ) {}
+  constructor(@Inject(DATABASE_CONNECTION) private readonly db: Database) {}
 
   async claim(input: ClaimInput): Promise<ClaimResult> {
     // Retry once in the unlikely event the conflicting row is deleted between
@@ -63,18 +58,12 @@ export class DrizzleIdempotencyStore implements IdempotencyStore {
     );
   }
 
-  async find(
-    userId: string,
-    key: string,
-  ): Promise<IdempotencyRecord | null> {
+  async find(userId: string, key: string): Promise<IdempotencyRecord | null> {
     const [row] = await this.db
       .select()
       .from(idempotencyKeys)
       .where(
-        and(
-          eq(idempotencyKeys.userId, userId),
-          eq(idempotencyKeys.key, key),
-        ),
+        and(eq(idempotencyKeys.userId, userId), eq(idempotencyKeys.key, key)),
       )
       .limit(1);
 

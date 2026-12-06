@@ -3,7 +3,7 @@ import {
   ConflictDomainError,
   DomainValidationError,
 } from '../../../common/errors/domain.error.js';
-import type { DatabaseExecutor } from '../../../database/database-connection.js';
+import type { DatabaseExecutor } from '../../../database/index.js';
 import type {
   Biller,
   BillerChanges,
@@ -17,7 +17,11 @@ import type {
   ServiceChanges,
 } from '../application/catalog.types.js';
 import type { BillerCatalogRepositoryPort } from '../application/ports/biller-catalog.repository.port.js';
-import { billers, billerServices, inputFields } from './biller-catalog.schema.js';
+import {
+  billers,
+  billerServices,
+  inputFields,
+} from './biller-catalog.schema.js';
 
 type Violation = 'unique' | 'foreign_key' | 'check';
 
@@ -64,9 +68,7 @@ function toDomainError(error: unknown, duplicateMessage: string): unknown {
   }
 }
 
-export class DrizzleBillerCatalogRepository
-  implements BillerCatalogRepositoryPort
-{
+export class DrizzleBillerCatalogRepository implements BillerCatalogRepositoryPort {
   constructor(private readonly db: DatabaseExecutor) {}
 
   async insertBiller(input: NewBiller): Promise<Biller> {

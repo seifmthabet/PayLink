@@ -1,3 +1,4 @@
+export { PaymentsModule } from './payments.module.js';
 export { Payment } from './domain/payment.js';
 export type {
   PaymentProps,

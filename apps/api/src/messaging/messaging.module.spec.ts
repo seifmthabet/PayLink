@@ -74,12 +74,20 @@ vi.mock('amqplib', () => ({
   connect: amqpMocks.connect,
 }));
 
+import {
+  DomainValidationError,
+  ExternalGatewayError,
+} from '../common/errors/domain.error.js';
 import { rabbitmqConfig } from '../config/rabbitmq.config.js';
+import {
+  EVENT_PUBLISHER,
+  JOB_SCHEDULER,
+  MESSAGING_HEALTH,
+  MessagingModule,
+  type MessagingHealth,
+} from './index.js';
 import { InMemoryEventPublisher } from './in-memory-event-publisher.js';
 import { InMemoryJobScheduler } from './in-memory-job-scheduler.js';
-import { MessagingModule } from './messaging.module.js';
-import { EVENT_PUBLISHER, JOB_SCHEDULER } from './messaging.tokens.js';
-import { RabbitMqClient } from './rabbitmq.client.js';
 import { RabbitMqEventPublisher } from './rabbitmq-event-publisher.js';
 import { RabbitMqJobScheduler } from './rabbitmq-job-scheduler.js';
 import {
@@ -226,12 +234,12 @@ describe('MessagingModule & Topology', () => {
 
       const publisher = moduleRef.get<EventPublisher>(EVENT_PUBLISHER);
       const scheduler = moduleRef.get<JobScheduler>(JOB_SCHEDULER);
-      const client = moduleRef.get(RabbitMqClient);
+      const health = moduleRef.get<MessagingHealth>(MESSAGING_HEALTH);
 
       expect(publisher).toBeInstanceOf(InMemoryEventPublisher);
       expect(scheduler).toBeInstanceOf(InMemoryJobScheduler);
-      expect(client.isEnabled()).toBe(false);
-      await expect(client.checkHealth()).resolves.toBe('up');
+      expect(health.isEnabled()).toBe(false);
+      await expect(health.checkHealth()).resolves.toBe('up');
       expect(amqpMocks.connect).not.toHaveBeenCalled();
 
       const event = createPaymentCompletedEnvelope();
@@ -291,7 +299,7 @@ describe('MessagingModule & Topology', () => {
 
       const publisher = moduleRef.get<EventPublisher>(EVENT_PUBLISHER);
       const scheduler = moduleRef.get<JobScheduler>(JOB_SCHEDULER);
-      const client = moduleRef.get(RabbitMqClient);
+      const health = moduleRef.get<MessagingHealth>(MESSAGING_HEALTH);
 
       expect(publisher).toBeInstanceOf(RabbitMqEventPublisher);
       expect(scheduler).toBeInstanceOf(RabbitMqJobScheduler);
@@ -300,7 +308,7 @@ describe('MessagingModule & Topology', () => {
       );
       expect(amqpMocks.createConfirmChannel).toHaveBeenCalledTimes(1);
 
-      await expect(client.checkHealth()).resolves.toBe('up');
+      await expect(health.checkHealth()).resolves.toBe('up');
       expect(amqpMocks.checkExchange).toHaveBeenCalledWith(EXCHANGES.events);
 
       const event = createPaymentCompletedEnvelope();
@@ -366,12 +374,25 @@ describe('MessagingModule & Topology', () => {
 
       await expect(
         scheduler.schedule(QUEUES.requery, event, { delayMs: -1 }),
+      ).rejects.toBeInstanceOf(DomainValidationError);
+      await expect(
+        scheduler.schedule(QUEUES.requery, event, { delayMs: -1 }),
       ).rejects.toThrow('delayMs must be a non-negative integer');
+
+      amqpMocks.publish.mockImplementationOnce(
+        (_exchange, _routingKey, _content, _options, cb) => {
+          cb?.(new Error('nack'));
+          return true;
+        },
+      );
+      await expect(publisher.publish(event)).rejects.toBeInstanceOf(
+        ExternalGatewayError,
+      );
 
       amqpMocks.checkExchange.mockRejectedValueOnce(
         new Error('channel closed'),
       );
-      await expect(client.checkHealth()).resolves.toBe('down');
+      await expect(health.checkHealth()).resolves.toBe('down');
 
       await moduleRef.close();
       expect(amqpMocks.channelClose).toHaveBeenCalledTimes(1);

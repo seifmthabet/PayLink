@@ -254,6 +254,21 @@ erDiagram
         timestamp reviewed_at
     }
 
+    %% ================= schema: messaging =================
+    outbox_message {
+        uuid id PK
+        text message_id UK
+        varchar type
+        int version
+        timestamp occurred_at
+        jsonb payload
+        timestamp published_at
+        timestamp available_at
+        int attempts
+        text last_error
+        timestamp created_at
+    }
+
     %% ================= schema: shared =================
     configuration_entry {
         varchar config_key PK

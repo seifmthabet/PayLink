@@ -6,7 +6,7 @@ import {
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Pool } from 'pg';
-import type { Database } from '../../src/database/database-connection.js';
+import type { Database } from '../../src/database/index.js';
 
 export interface PostgresTestContainerOptions {
   image?: string;

@@ -50,7 +50,8 @@ import {
 export class BillerCatalogAdminController {
   // Explicit @Inject: it does not depend on emitted decorator metadata, which Vitest may not produce.
   constructor(
-    @Inject(BillerCatalogService) private readonly catalog: BillerCatalogService,
+    @Inject(BillerCatalogService)
+    private readonly catalog: BillerCatalogService,
   ) {}
 
   /** E-09: 201 on success, 409 if the code exists, 400 if the body is invalid. */

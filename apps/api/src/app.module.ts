@@ -16,11 +16,12 @@ import {
   validateEnv,
   type AuthConfig,
 } from './config/index.js';
-import { DatabaseModule } from './database/database.module.js';
-import { MessagingModule } from './messaging/messaging.module.js';
+import { DatabaseModule } from './database/index.js';
+import { MessagingModule } from './messaging/index.js';
 import { BillerCatalogModule } from './modules/biller-catalog/index.js';
-import { PaymentsModule } from './modules/payments/payments.module.js';
+import { PaymentsModule } from './modules/payments/index.js';
 import { AccountsWalletModule } from './modules/accounts-wallet/index.js';
+import { OutboxModule } from './modules/outbox/index.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -58,6 +59,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuthModule,
     PaymentsModule,
     AccountsWalletModule,
+    OutboxModule,
   ],
   controllers: [HealthController],
   providers: [

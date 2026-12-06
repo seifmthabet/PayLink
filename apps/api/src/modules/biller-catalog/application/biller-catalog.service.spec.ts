@@ -199,7 +199,10 @@ describe('BillerCatalogService', () => {
 
     it('audits a disable', async () => {
       repository.findServiceById.mockResolvedValue(service);
-      repository.updateService.mockResolvedValue({ ...service, isActive: false });
+      repository.updateService.mockResolvedValue({
+        ...service,
+        isActive: false,
+      });
 
       await catalog.updateService('service-1', { isActive: false }, null);
 
@@ -240,7 +243,10 @@ describe('BillerCatalogService', () => {
     });
 
     it('audits an edit', async () => {
-      repository.updateInputField.mockResolvedValue({ ...field, isActive: false });
+      repository.updateInputField.mockResolvedValue({
+        ...field,
+        isActive: false,
+      });
 
       await catalog.updateInputField('field-1', { isActive: false }, null);
 

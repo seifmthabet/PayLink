@@ -14,10 +14,16 @@ import {
   DATABASE_POOL,
   type Database,
 } from './database-connection.js';
+import { DATABASE_HEALTH, PostgresDatabaseHealth } from './database.health.js';
 
 @Global()
 @Module({
   providers: [
+    PostgresDatabaseHealth,
+    {
+      provide: DATABASE_HEALTH,
+      useExisting: PostgresDatabaseHealth,
+    },
     {
       provide: DATABASE_POOL,
       useFactory: (configService: ConfigService): Pool => {
@@ -48,7 +54,7 @@ import {
       inject: [DATABASE_POOL],
     },
   ],
-  exports: [DATABASE_POOL, DATABASE_CONNECTION],
+  exports: [DATABASE_POOL, DATABASE_CONNECTION, DATABASE_HEALTH],
 })
 export class DatabaseModule implements OnApplicationShutdown {
   private readonly logger = new Logger(DatabaseModule.name);

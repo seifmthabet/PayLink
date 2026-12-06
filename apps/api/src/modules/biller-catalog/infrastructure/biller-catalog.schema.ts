@@ -34,7 +34,9 @@ export const billers = catalog.table('billers', {
   name: varchar('name', { length: 200 }).notNull(),
   protocol: billerProtocol('protocol').notNull(),
   isActive: boolean('is_active').notNull().default(true),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true })
     .notNull()
     .defaultNow()
@@ -53,7 +55,9 @@ export const billerServices = catalog.table(
     minAmount: numeric('min_amount', { precision: 19, scale: 2 }).notNull(),
     maxAmount: numeric('max_amount', { precision: 19, scale: 2 }).notNull(),
     isActive: boolean('is_active').notNull().default(true),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
       .defaultNow()

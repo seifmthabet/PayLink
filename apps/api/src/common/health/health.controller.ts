@@ -11,12 +11,12 @@ import {
   ApiServiceUnavailableResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import type { Pool } from 'pg';
-import { DATABASE_POOL } from '../../database/database-connection.js';
+import { DATABASE_HEALTH, type DatabaseHealth } from '../../database/index.js';
 import {
-  RabbitMqClient,
-  type HealthCheckStatus,
-} from '../../messaging/rabbitmq.client.js';
+  MESSAGING_HEALTH,
+  type MessagingHealth,
+} from '../../messaging/index.js';
+import type { HealthCheckStatus } from './health-status.js';
 
 export interface HealthCheckResponse {
   status: 'healthy';
@@ -31,8 +31,9 @@ export interface HealthCheckResponse {
 @Controller()
 export class HealthController {
   constructor(
-    @Inject(DATABASE_POOL) private readonly pool: Pool,
-    private readonly rabbitMqClient: RabbitMqClient,
+    @Inject(DATABASE_HEALTH)
+    private readonly databaseHealth: DatabaseHealth,
+    @Inject(MESSAGING_HEALTH) private readonly messagingHealth: MessagingHealth,
   ) {}
 
   @Public()
@@ -58,8 +59,8 @@ export class HealthController {
   @ApiServiceUnavailableResponse({ description: 'Application is not ready' })
   async healthCheck(): Promise<HealthCheckResponse> {
     const [database, rabbitmq] = await Promise.all([
-      this.checkDatabase(),
-      this.rabbitMqClient.checkHealth(),
+      this.databaseHealth.checkHealth(),
+      this.messagingHealth.checkHealth(),
     ]);
 
     const timestamp = new Date().toISOString();
@@ -77,14 +78,5 @@ export class HealthController {
       timestamp,
       checks,
     };
-  }
-
-  private async checkDatabase(): Promise<HealthCheckStatus> {
-    try {
-      await this.pool.query('SELECT 1');
-      return 'up';
-    } catch {
-      return 'down';
-    }
   }
 }

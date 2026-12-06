@@ -61,7 +61,8 @@ describe('catalog request schemas', () => {
 
     it('accepts amounts as decimal strings and rejects numbers', () => {
       expect(
-        createServiceSchema.safeParse({ ...validService, minAmount: 5 }).success,
+        createServiceSchema.safeParse({ ...validService, minAmount: 5 })
+          .success,
       ).toBe(false);
       expect(
         createServiceSchema.safeParse({ ...validService, minAmount: '5.5' })

@@ -1,29 +1,29 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { vi } from 'vitest';
-import { DATABASE_POOL } from '../../database/database-connection.js';
-import { RabbitMqClient } from '../../messaging/rabbitmq.client.js';
+import { DATABASE_HEALTH } from '../../database/index.js';
+import { MESSAGING_HEALTH } from '../../messaging/index.js';
 import { HealthController } from './health.controller.js';
 
 describe('HealthController', () => {
   let healthController: HealthController;
-  const mockPool = {
-    query: vi.fn(),
+  const mockDatabaseHealth = {
+    checkHealth: vi.fn(),
   };
-  const mockRabbitMqClient = {
+  const mockMessagingHealth = {
     checkHealth: vi.fn(),
   };
 
   beforeEach(async () => {
     vi.clearAllMocks();
-    mockPool.query.mockResolvedValue({ rows: [{ '?column?': 1 }] });
-    mockRabbitMqClient.checkHealth.mockResolvedValue('up');
+    mockDatabaseHealth.checkHealth.mockResolvedValue('up');
+    mockMessagingHealth.checkHealth.mockResolvedValue('up');
 
     const moduleRef: TestingModule = await Test.createTestingModule({
       controllers: [HealthController],
       providers: [
-        { provide: DATABASE_POOL, useValue: mockPool },
-        { provide: RabbitMqClient, useValue: mockRabbitMqClient },
+        { provide: DATABASE_HEALTH, useValue: mockDatabaseHealth },
+        { provide: MESSAGING_HEALTH, useValue: mockMessagingHealth },
       ],
     }).compile();
 
@@ -33,8 +33,8 @@ describe('HealthController', () => {
   it('returns healthy status when database and RabbitMQ are up', async () => {
     const result = await healthController.healthCheck();
 
-    expect(mockPool.query).toHaveBeenCalledWith('SELECT 1');
-    expect(mockRabbitMqClient.checkHealth).toHaveBeenCalledTimes(1);
+    expect(mockDatabaseHealth.checkHealth).toHaveBeenCalledTimes(1);
+    expect(mockMessagingHealth.checkHealth).toHaveBeenCalledTimes(1);
     expect(result).toEqual({
       status: 'healthy',
       timestamp: expect.any(String),
@@ -46,7 +46,7 @@ describe('HealthController', () => {
   });
 
   it('throws ServiceUnavailableException when RabbitMQ is down', async () => {
-    mockRabbitMqClient.checkHealth.mockResolvedValueOnce('down');
+    mockMessagingHealth.checkHealth.mockResolvedValueOnce('down');
 
     await expect(healthController.healthCheck()).rejects.toThrow(
       ServiceUnavailableException,
@@ -54,7 +54,7 @@ describe('HealthController', () => {
   });
 
   it('throws ServiceUnavailableException when database check fails', async () => {
-    mockPool.query.mockRejectedValueOnce(new Error('connection refused'));
+    mockDatabaseHealth.checkHealth.mockResolvedValueOnce('down');
 
     await expect(healthController.healthCheck()).rejects.toThrow(
       ServiceUnavailableException,

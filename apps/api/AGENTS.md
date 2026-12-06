@@ -23,6 +23,35 @@ src/modules/<feature>/
   schema directly.
 - A module exposes only the ports and read models other modules may use from
   its `index.ts`.
+- Every feature module also exports its Nest module class from `index.ts`.
+- The composition root (`src/app.module.ts`) imports every feature module
+  through `<module>/index.js`.
+
+### Shared database infrastructure
+
+`src/database` is shared infrastructure and exposes `src/database/index.ts`:
+
+- Import `DATABASE_CONNECTION`, `DATABASE_POOL`, `DATABASE_HEALTH` and their
+  types only from `database/index.js`.
+- Health checks use `DATABASE_HEALTH`; controllers must not inject the raw
+  `pg.Pool`.
+- Feature modules own their Drizzle schemas; the database module owns the
+  connection, its lifecycle and its health probe.
+
+### Shared messaging infrastructure
+
+`src/messaging` stays outside `src/modules` but follows the same dependency
+rules:
+
+- Consumers import only `src/messaging/index.js`. Concrete adapters such as
+  `RabbitMqClient`, `RabbitMqEventPublisher` and `RabbitMqJobScheduler` stay
+  private to the module.
+- Use the `EVENT_PUBLISHER`, `JOB_SCHEDULER` and `MESSAGING_HEALTH` tokens.
+  Controllers must inject `MESSAGING_HEALTH`, never a concrete RabbitMQ class.
+- Transport failures are mapped to the framework-free errors in
+  `src/common/errors/domain.error.ts`.
+- `MessagingModule` exports only ports, not adapters, so callers cannot
+  accidentally bypass the abstraction.
 
 ## Dependency direction
 
@@ -40,7 +69,10 @@ module wires ports to adapters
   to the framework-free errors in `src/common/errors/domain.error.ts`. It must
   not throw `HttpException` subclasses.
 - `api/` owns HTTP concerns: Zod request schemas, status codes and response
-  mapping. Do not return ORM rows directly.
+  mapping. Do not return ORM rows directly, import `infrastructure/`, or import
+  `src/database`; only `infrastructure/` touches the database.
+- `application/` and `infrastructure/` never import `api/`. The layer direction
+  is enforced by `test/architecture-boundaries.spec.ts`.
 
 ## Errors
 
@@ -61,7 +93,8 @@ domain errors handle invariant violations (422).
 - One PostgreSQL schema per module, declared in
   `src/modules/<feature>/infrastructure/*.schema.ts`.
 - `drizzle.config.ts` discovers `./src/modules/*/infrastructure/**/*.schema.ts`.
-  New schema files must keep that path.
+  New schema files must keep that path; the architecture test fails a schema
+  file outside it.
 - The `drizzle/` folder has exactly one base snapshot. Add migrations with
   `pnpm --filter api db:generate`; never edit an applied migration.
 - Before `db:generate`, confirm the module lives under `src/modules` and its
@@ -72,6 +105,32 @@ domain errors handle invariant violations (422).
 - Use the module's transaction port for any use case that writes and audits.
   The audit row must commit or roll back with the change.
 - Catalog audit events are stored in `catalog.audit_events` (FR-25).
+
+## Transactional outbox
+
+- `src/modules/outbox` owns the `messaging.outbox_messages` table and the
+  `OutboxRelay` background worker.
+- Producers inject `OUTBOX_WRITER` from `modules/outbox/index.js` and call
+  `enqueue(envelope, tx)` inside their active database transaction; `tx` is
+  typed as opaque `OutboxTransaction` so `application/` ports remain decoupled
+  from Drizzle.
+- `OutboxRelay` claims batches with `FOR UPDATE SKIP LOCKED`, publishes through
+  `EVENT_PUBLISHER`, and retries failures with exponential backoff. It skips
+  polling when `MESSAGING_HEALTH.isEnabled()` is false (in-memory mode).
+- Consumers must deduplicate on `Envelope.messageId` for at-least-once delivery.
+
+## Wallet ledger
+
+- `wallet-ledger/domain/` owns amount, entry, transaction and wallet-owner
+  invariants: valid decimal amounts, exactly two decimal places,
+  `NUMERIC(19,2)` range, non-zero entries, required reference, and a zero-sum
+  transaction.
+- `wallet-ledger/application/wallet-ledger.service.ts` only validates the
+  owner/wallet id and hands normalized input to the port; keep money and
+  balance rules out of it.
+- The deferred `wallet.ledger_transactions_zero_sum_ck` trigger repeats the
+  zero-sum check as defence in depth, so repository calls bypassing the domain
+  still fail.
 
 ## Testing
 

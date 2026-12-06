@@ -4,7 +4,7 @@ import { SystemClock } from '@repo/shared-kernel';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { IdempotencyService } from '../src/modules/payments/application/idempotency.service.js';
+import { IdempotencyService } from '../src/modules/payments/index.js';
 import { TimeoutSleeper } from '../src/modules/payments/application/sleeper.port.js';
 import { DrizzleIdempotencyStore } from '../src/modules/payments/infrastructure/drizzle-idempotency.store.js';
 import { idempotencyKeys } from '../src/modules/payments/infrastructure/idempotency-key.schema.js';

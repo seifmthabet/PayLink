@@ -181,9 +181,13 @@ export class BillerCatalogService {
 }
 
 function notFoundBiller(id: string): EntityNotFoundError {
-  return new EntityNotFoundError('Biller not found', 'CATALOG_BILLER_NOT_FOUND', {
-    id,
-  });
+  return new EntityNotFoundError(
+    'Biller not found',
+    'CATALOG_BILLER_NOT_FOUND',
+    {
+      id,
+    },
+  );
 }
 
 function notFoundService(id: string): EntityNotFoundError {

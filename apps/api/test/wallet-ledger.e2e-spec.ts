@@ -106,17 +106,24 @@ describe('wallet ledger (PostgreSQL)', () => {
     expect(entries).toHaveLength(2);
   });
 
-  it('rejects a non-zero sum when the transaction commits', async () => {
+  it('rejects a non-zero sum before persisting', async () => {
     const walletId = await createWallet();
+    const reference = randomUUID();
 
     await expect(
       ledger.createLedgerTransaction({
-        reference: randomUUID(),
+        reference,
         entries: [{ walletId, amount: '1.00' }],
       }),
     ).rejects.toMatchObject({
       code: 'LEDGER_TRANSACTION_NOT_BALANCED',
     });
+
+    const [persisted] = await testDb.db
+      .select()
+      .from(ledgerTransactions)
+      .where(eq(ledgerTransactions.reference, reference));
+    expect(persisted).toBeUndefined();
   });
 
   it('rejects ledger entry updates and deletes', async () => {
