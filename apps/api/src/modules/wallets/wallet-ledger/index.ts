@@ -1,5 +1,8 @@
 export { WalletLedgerModule } from './wallet-ledger.module.js';
 export { WalletLedgerService } from './application/wallet-ledger.service.js';
+export { WalletHoldService } from './application/wallet-hold.service.js';
+export type { WalletBalances, WalletHoldPort } from './application/wallet-hold.port.js';
+export type { HoldFundsInput, HoldView, HoldStatus } from './domain/index.js';
 export {
   WALLET_PROVISIONING_PORT,
   type WalletProvisioningPort,

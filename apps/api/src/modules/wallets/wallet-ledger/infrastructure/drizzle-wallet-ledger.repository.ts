@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
+import type { AuditTransactionFactory } from '../../../audit/index.js';
+import { AUDIT_TRANSACTION_FACTORY } from '../../../audit/index.js';
 import {
   ConflictDomainError,
   DomainValidationError,
@@ -17,6 +19,9 @@ import type {
   WalletLedgerPort,
   WalletView,
 } from '../application/wallet-ledger.port.js';
+import type { WalletBalances, WalletHoldPort } from '../application/wallet-hold.port.js';
+import type { HoldFundsInput, HoldView } from '../domain/index.js';
+import { assertHoldReplayAmount } from '../domain/index.js';
 import type {
   WalletProvisioningPort,
   WalletProvisioningTransaction,
@@ -24,14 +29,18 @@ import type {
 import {
   ledgerEntries,
   ledgerTransactions,
+  walletHolds,
   wallets,
 } from '../../infrastructure/wallet-ledger.schema.js';
 
 @Injectable()
 export class DrizzleWalletLedgerRepository
-  implements WalletLedgerPort, WalletProvisioningPort
+  implements WalletLedgerPort, WalletProvisioningPort, WalletHoldPort
 {
-  constructor(@Inject(DATABASE_CONNECTION) private readonly db: Database) {}
+  constructor(
+    @Inject(DATABASE_CONNECTION) private readonly db: Database,
+    @Inject(AUDIT_TRANSACTION_FACTORY) private readonly auditFactory?: AuditTransactionFactory,
+  ) {}
 
   /**
    * Creates the account's wallet. The caller must already have inserted the
@@ -77,6 +86,7 @@ export class DrizzleWalletLedgerRepository
   ): Promise<LedgerTransactionView> {
     try {
       return await this.db.transaction(async (tx) => {
+        await this.lockWallets(tx, input.entries.map((entry) => entry.walletId));
         const [transaction] = await tx
           .insert(ledgerTransactions)
           .values({
@@ -99,6 +109,10 @@ export class DrizzleWalletLedgerRepository
               ledgerTransactionId: transaction.id,
               walletId: entry.walletId,
               amount: entry.amount,
+              bucket: entry.bucket ?? 'AVAILABLE',
+              entryType: entry.entryType ?? 'ADJUSTMENT',
+              holdId: entry.holdId,
+              paymentId: entry.paymentId,
             })),
           )
           .returning();
@@ -122,9 +136,88 @@ export class DrizzleWalletLedgerRepository
         balance: sql<string>`coalesce(sum(${ledgerEntries.amount}), 0)::numeric(19, 2)`,
       })
       .from(ledgerEntries)
-      .where(eq(ledgerEntries.walletId, walletId));
+      .where(sql`${ledgerEntries.walletId} = ${walletId} AND ${ledgerEntries.bucket} = 'AVAILABLE'`);
 
     return result?.balance ?? '0.00';
+  }
+
+  async getWalletBalances(walletId: string): Promise<WalletBalances> {
+    const [result] = await this.db
+      .select({
+        available: sql<string>`coalesce(sum(${ledgerEntries.amount}) FILTER (WHERE ${ledgerEntries.bucket} = 'AVAILABLE'), 0)::numeric(19, 2)`,
+        held: sql<string>`coalesce(sum(${ledgerEntries.amount}) FILTER (WHERE ${ledgerEntries.bucket} = 'HELD'), 0)::numeric(19, 2)`,
+        total: sql<string>`coalesce(sum(${ledgerEntries.amount}), 0)::numeric(19, 2)`,
+      })
+      .from(ledgerEntries)
+      .where(eq(ledgerEntries.walletId, walletId));
+    return result ?? { available: '0.00', held: '0.00', total: '0.00' };
+  }
+
+  async holdFunds(input: HoldFundsInput): Promise<HoldView> {
+    if (!this.auditFactory) throw new Error('Audit transaction factory is not configured.');
+    try {
+      return await this.db.transaction(async (tx) => {
+        await this.lockWallets(tx, [input.walletId]);
+
+        const [existing] = await tx.select().from(walletHolds).where(eq(walletHolds.paymentId, input.paymentId));
+        if (existing) {
+          assertHoldReplayAmount(existing.amount, input.amount);
+          if (existing.walletId !== input.walletId) {
+            throw new ConflictDomainError('This payment is already held by another wallet.', 'HOLD_WALLET_MISMATCH');
+          }
+          return toHoldView(existing);
+        }
+
+        const [balance] = await tx.select({
+          insufficient: sql<boolean>`coalesce(sum(${ledgerEntries.amount}), 0) < ${input.amount}::numeric`,
+        }).from(ledgerEntries).where(sql`${ledgerEntries.walletId} = ${input.walletId} AND ${ledgerEntries.bucket} = 'AVAILABLE'`);
+        if (balance?.insufficient ?? true) {
+          throw new DomainValidationError('The wallet has insufficient available funds.', 'INSUFFICIENT_FUNDS');
+        }
+
+        const [hold] = await tx.insert(walletHolds).values({
+          walletId: input.walletId,
+          paymentId: input.paymentId,
+          amount: input.amount,
+        }).onConflictDoNothing({ target: walletHolds.paymentId }).returning();
+
+        if (!hold) {
+          const [raced] = await tx.select().from(walletHolds).where(eq(walletHolds.paymentId, input.paymentId));
+          if (!raced) throw new Error('Conflicting hold could not be loaded.');
+          assertHoldReplayAmount(raced.amount, input.amount);
+          if (raced.walletId !== input.walletId) throw new ConflictDomainError('This payment is already held by another wallet.', 'HOLD_WALLET_MISMATCH');
+          return toHoldView(raced);
+        }
+
+        const [transaction] = await tx.insert(ledgerTransactions).values({
+          reference: `hold:${input.paymentId}`,
+          description: 'Hold funds for payment',
+        }).returning();
+        if (!transaction) throw new Error('Hold ledger transaction was not created.');
+        await tx.insert(ledgerEntries).values([
+          { ledgerTransactionId: transaction.id, walletId: input.walletId, amount: `-${input.amount}`, bucket: 'AVAILABLE', entryType: 'HOLD', holdId: hold.id, paymentId: input.paymentId },
+          { ledgerTransactionId: transaction.id, walletId: input.walletId, amount: input.amount, bucket: 'HELD', entryType: 'HOLD', holdId: hold.id, paymentId: input.paymentId },
+        ]);
+        await this.auditFactory!.forTransaction(tx).record({
+          action: 'wallet.hold.succeeded', entityType: 'hold', entityId: hold.id,
+          actorId: input.actorId,
+          details: { paymentId: input.paymentId, walletId: input.walletId, amount: input.amount },
+        });
+        return toHoldView(hold);
+      });
+    } catch (error) {
+      throw mapLedgerWriteError(error);
+    }
+  }
+
+  private async lockWallets(executor: DatabaseExecutor, ids: readonly string[]): Promise<void> {
+    const distinct = [...new Set(ids)].sort();
+    if (distinct.length === 0) return;
+    const rows = await executor.select({ id: wallets.id }).from(wallets)
+      .where(inArray(wallets.id, distinct)).orderBy(wallets.id).for('update');
+    if (rows.length !== distinct.length) {
+      throw new EntityNotFoundError('A wallet does not exist.', 'WALLET_NOT_FOUND');
+    }
   }
 
   private executor(
@@ -132,6 +225,10 @@ export class DrizzleWalletLedgerRepository
   ): DatabaseExecutor {
     return (transaction as DatabaseExecutor | undefined) ?? this.db;
   }
+}
+
+function toHoldView(hold: typeof walletHolds.$inferSelect): HoldView {
+  return { ...hold, status: hold.status as HoldView['status'] };
 }
 
 function toWalletView(wallet: typeof wallets.$inferSelect): WalletView {

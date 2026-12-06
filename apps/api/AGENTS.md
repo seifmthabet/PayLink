@@ -131,6 +131,18 @@ domain errors handle invariant violations (422).
 - The deferred `wallet.ledger_transactions_zero_sum_ck` trigger repeats the
   zero-sum check as defence in depth, so repository calls bypassing the domain
   still fail.
+- Ledger balances are derived from immutable entries: `AVAILABLE` entries are
+  spendable and `HELD` entries are reserved. `getWalletBalance` remains the
+  available balance; use `WalletHoldService.getWalletBalances` for available,
+  held and total.
+- Any wallet write that reads or changes a balance locks wallet rows with
+  `SELECT … FOR UPDATE` first. Multi-wallet writes lock distinct ids in
+  ascending order. Keep new debit, hold, capture and release paths on this
+  protocol so they serialize with existing ledger writes.
+- A hold writes its hold row, its balanced `AVAILABLE`/`HELD` ledger entries,
+  and its audit event in one transaction. `payment_id` is the idempotency key;
+  same-payment/same-amount retries return the original hold without new ledger
+  or audit rows.
 
 ## Testing
 

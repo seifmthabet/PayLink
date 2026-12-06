@@ -5,6 +5,10 @@ export interface LedgerEntryInput {
   readonly walletId: string;
   /** Positive amounts are credits; negative amounts are debits. */
   readonly amount: string;
+  readonly bucket?: 'AVAILABLE' | 'HELD';
+  readonly entryType?: 'TOPUP' | 'HOLD' | 'HOLD_RELEASE' | 'CHARGE' | 'FEE_INCOME' | 'COMMISSION' | 'REFUND' | 'ADJUSTMENT';
+  readonly holdId?: string;
+  readonly paymentId?: string;
 }
 
 /**
@@ -14,6 +18,10 @@ export class LedgerEntry {
   private constructor(
     readonly walletId: string,
     readonly amount: LedgerAmount,
+    readonly bucket: NonNullable<LedgerEntryInput['bucket']>,
+    readonly entryType: NonNullable<LedgerEntryInput['entryType']>,
+    readonly holdId?: string,
+    readonly paymentId?: string,
   ) {}
 
   static create(input: LedgerEntryInput): LedgerEntry {
@@ -26,13 +34,24 @@ export class LedgerEntry {
       );
     }
 
-    return new LedgerEntry(walletId, LedgerAmount.parse(input.amount));
+    return new LedgerEntry(
+      walletId,
+      LedgerAmount.parse(input.amount),
+      input.bucket ?? 'AVAILABLE',
+      input.entryType ?? 'ADJUSTMENT',
+      input.holdId,
+      input.paymentId,
+    );
   }
 
   toInput(): LedgerEntryInput {
     return {
       walletId: this.walletId,
       amount: this.amount.toFixed(),
+      bucket: this.bucket,
+      entryType: this.entryType,
+      ...(this.holdId ? { holdId: this.holdId } : {}),
+      ...(this.paymentId ? { paymentId: this.paymentId } : {}),
     };
   }
 }

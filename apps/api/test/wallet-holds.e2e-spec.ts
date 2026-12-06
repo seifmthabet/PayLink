@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AuditTransactionFactory } from '../src/modules/audit/index.js';
 import { DrizzleAudit } from '../src/modules/audit/infrastructure/drizzle-audit.adapter.js';
 import type { DatabaseExecutor } from '../src/database/index.js';
-import { WalletHoldService } from '../src/modules/wallets/wallet-ledger/application/wallet-hold.service.js';
+import { WalletHoldService } from '../src/modules/wallets/index.js';
 import { WalletLedgerService } from '../src/modules/wallets/wallet-ledger/application/wallet-ledger.service.js';
 import { DrizzleWalletLedgerRepository } from '../src/modules/wallets/wallet-ledger/infrastructure/drizzle-wallet-ledger.repository.js';
 import {
