@@ -106,6 +106,19 @@ domain errors handle invariant violations (422).
   The audit row must commit or roll back with the change.
 - Catalog audit events are stored in `catalog.audit_events` (FR-25).
 
+## Transactional outbox
+
+- `src/modules/outbox` owns the `messaging.outbox_messages` table and the
+  `OutboxRelay` background worker.
+- Producers inject `OUTBOX_WRITER` from `modules/outbox/index.js` and call
+  `enqueue(envelope, tx)` inside their active database transaction; `tx` is
+  typed as opaque `OutboxTransaction` so `application/` ports remain decoupled
+  from Drizzle.
+- `OutboxRelay` claims batches with `FOR UPDATE SKIP LOCKED`, publishes through
+  `EVENT_PUBLISHER`, and retries failures with exponential backoff. It skips
+  polling when `MESSAGING_HEALTH.isEnabled()` is false (in-memory mode).
+- Consumers must deduplicate on `Envelope.messageId` for at-least-once delivery.
+
 ## Wallet ledger
 
 - `wallet-ledger/domain/` owns amount, entry, transaction and wallet-owner
