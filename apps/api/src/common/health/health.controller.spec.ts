@@ -1,29 +1,28 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { vi } from 'vitest';
-import { DATABASE_POOL } from '../../database/database-connection.js';
+import { DATABASE_HEALTH } from '../../database/index.js';
 import { MESSAGING_HEALTH } from '../../messaging/index.js';
 import { HealthController } from './health.controller.js';
 
 describe('HealthController', () => {
   let healthController: HealthController;
-  const mockPool = {
-    query: vi.fn(),
+  const mockDatabaseHealth = {
+    checkHealth: vi.fn(),
   };
   const mockMessagingHealth = {
-    isEnabled: vi.fn(),
     checkHealth: vi.fn(),
   };
 
   beforeEach(async () => {
     vi.clearAllMocks();
-    mockPool.query.mockResolvedValue({ rows: [{ '?column?': 1 }] });
+    mockDatabaseHealth.checkHealth.mockResolvedValue('up');
     mockMessagingHealth.checkHealth.mockResolvedValue('up');
 
     const moduleRef: TestingModule = await Test.createTestingModule({
       controllers: [HealthController],
       providers: [
-        { provide: DATABASE_POOL, useValue: mockPool },
+        { provide: DATABASE_HEALTH, useValue: mockDatabaseHealth },
         { provide: MESSAGING_HEALTH, useValue: mockMessagingHealth },
       ],
     }).compile();
@@ -34,7 +33,7 @@ describe('HealthController', () => {
   it('returns healthy status when database and RabbitMQ are up', async () => {
     const result = await healthController.healthCheck();
 
-    expect(mockPool.query).toHaveBeenCalledWith('SELECT 1');
+    expect(mockDatabaseHealth.checkHealth).toHaveBeenCalledTimes(1);
     expect(mockMessagingHealth.checkHealth).toHaveBeenCalledTimes(1);
     expect(result).toEqual({
       status: 'healthy',
@@ -55,7 +54,7 @@ describe('HealthController', () => {
   });
 
   it('throws ServiceUnavailableException when database check fails', async () => {
-    mockPool.query.mockRejectedValueOnce(new Error('connection refused'));
+    mockDatabaseHealth.checkHealth.mockResolvedValueOnce('down');
 
     await expect(healthController.healthCheck()).rejects.toThrow(
       ServiceUnavailableException,

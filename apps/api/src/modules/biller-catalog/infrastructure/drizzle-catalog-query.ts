@@ -1,9 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import {
-  DATABASE_CONNECTION,
-  type Database,
-} from '../../../database/database-connection.js';
+import { DATABASE_CONNECTION, type Database } from '../../../database/index.js';
 import type {
   BillerDetailsView,
   BillerInputFieldView,

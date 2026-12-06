@@ -32,10 +32,7 @@ import { Roles } from '../src/common/auth/roles.decorator.js';
 import { Role } from '../src/common/auth/roles.enum.js';
 import { setupSwagger } from '../src/common/swagger/swagger.js';
 import { validateEnv } from '../src/config/env.validation.js';
-import {
-  DATABASE_CONNECTION,
-  DATABASE_POOL,
-} from '../src/database/database-connection.js';
+import { DATABASE_CONNECTION, DATABASE_POOL } from '../src/database/index.js';
 
 class NestedMetaDto {
   @IsString()

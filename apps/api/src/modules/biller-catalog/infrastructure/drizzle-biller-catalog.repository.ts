@@ -3,7 +3,7 @@ import {
   ConflictDomainError,
   DomainValidationError,
 } from '../../../common/errors/domain.error.js';
-import type { DatabaseExecutor } from '../../../database/database-connection.js';
+import type { DatabaseExecutor } from '../../../database/index.js';
 import type {
   Biller,
   BillerChanges,

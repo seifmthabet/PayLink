@@ -5,7 +5,9 @@
  * concrete RabbitMQ adapter, so the transport can be swapped without leaking
  * AMQP details into the rest of the application.
  */
-export type HealthCheckStatus = 'up' | 'down';
+import type { HealthCheckStatus } from '../common/health/health-status.js';
+
+export type { HealthCheckStatus };
 
 export interface MessagingHealth {
   isEnabled(): boolean;

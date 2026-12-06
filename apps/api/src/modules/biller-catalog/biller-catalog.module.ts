@@ -1,8 +1,5 @@
 import { Module } from '@nestjs/common';
-import {
-  DATABASE_CONNECTION,
-  type Database,
-} from '../../database/database-connection.js';
+import { DATABASE_CONNECTION, type Database } from '../../database/index.js';
 import { BillerCatalogAdminController } from './api/biller-catalog-admin.controller.js';
 import { BillerCatalogController } from './api/biller-catalog.controller.js';
 import { BillerCatalogService } from './application/biller-catalog.service.js';
