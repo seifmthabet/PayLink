@@ -5,4 +5,4 @@ import { WalletLedgerModule } from './wallet-ledger/wallet-ledger.module.js';
   imports: [WalletLedgerModule],
   exports: [WalletLedgerModule],
 })
-export class AccountsWalletModule {}
+export class WalletsModule {}
