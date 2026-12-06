@@ -24,6 +24,21 @@ src/modules/<feature>/
 - A module exposes only the ports and read models other modules may use from
   its `index.ts`.
 
+### Shared messaging infrastructure
+
+`src/messaging` stays outside `src/modules` but follows the same dependency
+rules:
+
+- Consumers import only `src/messaging/index.js`. Concrete adapters such as
+  `RabbitMqClient`, `RabbitMqEventPublisher` and `RabbitMqJobScheduler` stay
+  private to the module.
+- Use the `EVENT_PUBLISHER`, `JOB_SCHEDULER` and `MESSAGING_HEALTH` tokens.
+  Controllers must inject `MESSAGING_HEALTH`, never a concrete RabbitMQ class.
+- Transport failures are mapped to the framework-free errors in
+  `src/common/errors/domain.error.ts`.
+- `MessagingModule` exports only ports, not adapters, so callers cannot
+  accidentally bypass the abstraction.
+
 ## Dependency direction
 
 ```text

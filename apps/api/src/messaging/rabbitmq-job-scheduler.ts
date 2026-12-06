@@ -5,6 +5,7 @@ import {
   type JobScheduler,
   type ScheduleJobOptions,
 } from '@repo/contracts';
+import { DomainValidationError } from '../common/errors/domain.error.js';
 import { RabbitMqClient } from './rabbitmq.client.js';
 
 /**
@@ -22,8 +23,9 @@ export class RabbitMqJobScheduler implements JobScheduler {
   ): Promise<void> {
     const delayMs = options?.delayMs;
     if (delayMs !== undefined && (!Number.isInteger(delayMs) || delayMs < 0)) {
-      throw new Error(
+      throw new DomainValidationError(
         `delayMs must be a non-negative integer, got ${String(delayMs)}`,
+        'INVALID_DELAY',
       );
     }
 

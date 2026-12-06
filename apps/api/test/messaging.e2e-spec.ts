@@ -14,10 +14,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 import { setupSwagger } from './../src/common/swagger/swagger.js';
-import {
-  EVENT_PUBLISHER,
-  JOB_SCHEDULER,
-} from './../src/messaging/messaging.tokens.js';
+import { EVENT_PUBLISHER, JOB_SCHEDULER } from './../src/messaging/index.js';
 import { RabbitMqEventPublisher } from './../src/messaging/rabbitmq-event-publisher.js';
 import { RabbitMqJobScheduler } from './../src/messaging/rabbitmq-job-scheduler.js';
 import {

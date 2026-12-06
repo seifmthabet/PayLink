@@ -3,6 +3,8 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 
 const SRC_DIR = resolve(import.meta.dirname, '../src');
 const MODULES_DIR = join(SRC_DIR, 'modules');
+const MESSAGING_DIR = join(SRC_DIR, 'messaging');
+const MESSAGING_PUBLIC_ENTRY = join(MESSAGING_DIR, 'index.js');
 
 /** Top-level folders that may own infrastructure modules without being feature modules. */
 const NON_FEATURE_TOP_LEVEL_DIRS = new Set([
@@ -25,7 +27,8 @@ const OUTWARD_LAYERS = ['api', 'application', 'infrastructure', 'interface'];
 /**
  * Matches static imports, side-effect imports, re-exports and dynamic imports.
  */
-const IMPORT_SPECIFIER = /(?:from\s+|import\s*\(\s*|import\s+)(['"])([^'"]+)\1/g;
+const IMPORT_SPECIFIER =
+  /(?:from\s+|import\s*\(\s*|import\s+)(['"])([^'"]+)\1/g;
 
 function listTypeScriptFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -50,6 +53,11 @@ function isRelativeSpecifier(specifier: string): boolean {
 
 function isInsideModules(targetPath: string): boolean {
   const rel = relative(MODULES_DIR, targetPath);
+  return rel.length > 0 && !rel.startsWith('..') && !rel.startsWith(sep);
+}
+
+function isInsideDirectory(targetPath: string, directory: string): boolean {
+  const rel = relative(directory, targetPath);
   return rel.length > 0 && !rel.startsWith('..') && !rel.startsWith(sep);
 }
 
@@ -239,6 +247,70 @@ describe('hexagonal module boundaries', () => {
       )
       .map((entry) => entry.name);
 
-    expect(misplaced, `move these feature modules into src/modules: ${misplaced.join(', ')}`).toEqual([]);
+    expect(
+      misplaced,
+      `move these feature modules into src/modules: ${misplaced.join(', ')}`,
+    ).toEqual([]);
+  });
+});
+
+describe('shared messaging infrastructure boundaries', () => {
+  it('exposes a public index and keeps consumers on it', () => {
+    expect(existsSync(join(MESSAGING_DIR, 'index.ts'))).toBe(true);
+
+    const violations: string[] = [];
+    const files = listTypeScriptFiles(SRC_DIR).filter(
+      (filePath) => !isInsideDirectory(filePath, MESSAGING_DIR),
+    );
+
+    for (const filePath of files) {
+      for (const specifier of importSpecifiers(filePath)) {
+        if (!isRelativeSpecifier(specifier)) {
+          continue;
+        }
+
+        const targetPath = resolve(dirname(filePath), specifier);
+        if (!isInsideDirectory(targetPath, MESSAGING_DIR)) {
+          continue;
+        }
+
+        if (targetPath !== MESSAGING_PUBLIC_ENTRY) {
+          violations.push(
+            describeViolation(
+              filePath,
+              `shared messaging imports must target "messaging/index.js" (found "${specifier}")`,
+            ),
+          );
+        }
+      }
+    }
+
+    expect(violations, violations.join('\n')).toEqual([]);
+  });
+
+  it('keeps shared messaging independent of feature modules', () => {
+    const violations: string[] = [];
+
+    for (const filePath of listTypeScriptFiles(MESSAGING_DIR)) {
+      for (const specifier of importSpecifiers(filePath)) {
+        if (!isRelativeSpecifier(specifier)) {
+          continue;
+        }
+
+        const targetPath = resolve(dirname(filePath), specifier);
+        if (!isInsideModules(targetPath)) {
+          continue;
+        }
+
+        violations.push(
+          describeViolation(
+            filePath,
+            `shared messaging infrastructure must not import feature module "${specifier}"`,
+          ),
+        );
+      }
+    }
+
+    expect(violations, violations.join('\n')).toEqual([]);
   });
 });
