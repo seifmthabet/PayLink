@@ -1,4 +1,4 @@
-import type { Database } from '../../../database/database-connection.js';
+import type { Database } from '../../../database/index.js';
 import type {
   CatalogTransactionContext,
   CatalogTransactionPort,

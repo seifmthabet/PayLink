@@ -6,10 +6,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 import { setupSwagger } from './../src/common/swagger/swagger.js';
-import {
-  DATABASE_CONNECTION,
-  type Database,
-} from './../src/database/database-connection.js';
+import { DATABASE_CONNECTION, type Database } from './../src/database/index.js';
 import {
   startPostgresTestDatabase,
   type StartedPostgresTestDatabase,
@@ -80,7 +77,9 @@ describe('AppController (e2e)', () => {
 
   it('/docs and /docs-json (GET)', async () => {
     await request(app!.getHttpServer()).get('/docs').expect(200);
-    const res = await request(app!.getHttpServer()).get('/docs-json').expect(200);
+    const res = await request(app!.getHttpServer())
+      .get('/docs-json')
+      .expect(200);
     expect(res.body.info.title).toBe('PayLink API');
   });
 

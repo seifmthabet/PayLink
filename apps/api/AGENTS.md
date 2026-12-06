@@ -23,6 +23,20 @@ src/modules/<feature>/
   schema directly.
 - A module exposes only the ports and read models other modules may use from
   its `index.ts`.
+- Every feature module also exports its Nest module class from `index.ts`.
+- The composition root (`src/app.module.ts`) imports every feature module
+  through `<module>/index.js`.
+
+### Shared database infrastructure
+
+`src/database` is shared infrastructure and exposes `src/database/index.ts`:
+
+- Import `DATABASE_CONNECTION`, `DATABASE_POOL`, `DATABASE_HEALTH` and their
+  types only from `database/index.js`.
+- Health checks use `DATABASE_HEALTH`; controllers must not inject the raw
+  `pg.Pool`.
+- Feature modules own their Drizzle schemas; the database module owns the
+  connection, its lifecycle and its health probe.
 
 ### Shared messaging infrastructure
 

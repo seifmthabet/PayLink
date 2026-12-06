@@ -7,7 +7,7 @@ import {
 import {
   DATABASE_CONNECTION,
   type Database,
-} from '../../../../database/database-connection.js';
+} from '../../../../database/index.js';
 import type {
   CreateLedgerTransactionInput,
   LedgerEntryView,
