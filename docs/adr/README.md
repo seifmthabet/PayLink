@@ -6,3 +6,11 @@
 | [0002](./0002-payment-lifecycle.md) | Payment lifecycle and transition table | Accepted |
 | [0003](./0003-idempotency.md) | Idempotency keys and stored responses | Accepted |
 | [0004](./0004-transactional-outbox.md) | Transactional outbox for domain events | Accepted |
+| [0005](./0005-separate-accounts-schema.md) | Separate accounts schema and account-owned tables | Accepted |
+| [0006](./0006-shared-audit-log.md) | Shared append-only audit log and AuditPort | Accepted |
+| [0007](./0007-temporary-limits-config.md) | Temporary typed-config limits until the settings module | Accepted |
+| [0008](./0008-wallet-holds-and-locking.md) | Wallet holds, ledger buckets and row locking | Accepted |
+| [0009](./0009-capture-release-and-system-wallets.md) | Capture, release and system wallets | Accepted |
+| [0010](./0010-registration-and-login.md) | Registration and login with the auth library | Accepted |
+| [0011](./0011-wallet-primitives-and-payment-orchestrator.md) | Wallet primitives first, payment lifecycle in the orchestrator | Accepted |
+| [0012](./0012-split-accounts-and-wallets-modules.md) | Split accounts and wallets into separate modules | Accepted |
