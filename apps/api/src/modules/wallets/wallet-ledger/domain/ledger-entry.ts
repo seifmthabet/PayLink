@@ -18,8 +18,8 @@ export class LedgerEntry {
   private constructor(
     readonly walletId: string,
     readonly amount: LedgerAmount,
-    readonly bucket: NonNullable<LedgerEntryInput['bucket']>,
-    readonly entryType: NonNullable<LedgerEntryInput['entryType']>,
+    readonly bucket?: LedgerEntryInput['bucket'],
+    readonly entryType?: LedgerEntryInput['entryType'],
     readonly holdId?: string,
     readonly paymentId?: string,
   ) {}
@@ -37,8 +37,8 @@ export class LedgerEntry {
     return new LedgerEntry(
       walletId,
       LedgerAmount.parse(input.amount),
-      input.bucket ?? 'AVAILABLE',
-      input.entryType ?? 'ADJUSTMENT',
+      input.bucket,
+      input.entryType,
       input.holdId,
       input.paymentId,
     );
@@ -48,8 +48,8 @@ export class LedgerEntry {
     return {
       walletId: this.walletId,
       amount: this.amount.toFixed(),
-      bucket: this.bucket,
-      entryType: this.entryType,
+      ...(this.bucket ? { bucket: this.bucket } : {}),
+      ...(this.entryType ? { entryType: this.entryType } : {}),
       ...(this.holdId ? { holdId: this.holdId } : {}),
       ...(this.paymentId ? { paymentId: this.paymentId } : {}),
     };
