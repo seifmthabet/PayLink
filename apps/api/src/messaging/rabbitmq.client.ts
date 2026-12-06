@@ -12,20 +12,22 @@ import {
   type ConfirmChannel,
   type Options,
 } from 'amqplib';
+import { ExternalGatewayError } from '../common/errors/domain.error.js';
 import type { RabbitMqConfig } from '../config/rabbitmq.config.js';
+import type { HealthCheckStatus, MessagingHealth } from './messaging.health.js';
 import {
   assertDelayQueue,
   setupRabbitMqTopology,
 } from './rabbitmq.topology.js';
-
-export type HealthCheckStatus = 'up' | 'down';
 
 /**
  * Manages the AMQP connection, publisher confirm channel, topology setup,
  * and health probing when `RABBITMQ_URL` is configured.
  */
 @Injectable()
-export class RabbitMqClient implements OnModuleInit, OnApplicationShutdown {
+export class RabbitMqClient
+  implements MessagingHealth, OnModuleInit, OnApplicationShutdown
+{
   private readonly logger = new Logger(RabbitMqClient.name);
   private readonly url: string | undefined;
   private readonly assertedDelayQueues = new Set<string>();
@@ -103,7 +105,17 @@ export class RabbitMqClient implements OnModuleInit, OnApplicationShutdown {
     return new Promise<void>((resolve, reject) => {
       channel.publish(exchange, routingKey, content, options, (err) => {
         if (err) {
-          reject(err instanceof Error ? err : new Error(String(err)));
+          reject(
+            new ExternalGatewayError(
+              'Failed to publish message to RabbitMQ',
+              'MESSAGING_PUBLISH_FAILED',
+              {
+                exchange,
+                routingKey,
+                cause: err instanceof Error ? err.message : String(err),
+              },
+            ),
+          );
           return;
         }
         resolve();
@@ -172,7 +184,10 @@ export class RabbitMqClient implements OnModuleInit, OnApplicationShutdown {
 
   private requireChannel(): ConfirmChannel {
     if (!this.channel) {
-      throw new Error('RabbitMQ channel is not connected');
+      throw new ExternalGatewayError(
+        'RabbitMQ channel is not connected',
+        'MESSAGING_UNAVAILABLE',
+      );
     }
     return this.channel;
   }

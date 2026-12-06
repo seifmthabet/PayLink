@@ -2,7 +2,11 @@ import { Global, Module } from '@nestjs/common';
 import type { EventPublisher, JobScheduler } from '@repo/contracts';
 import { InMemoryEventPublisher } from './in-memory-event-publisher.js';
 import { InMemoryJobScheduler } from './in-memory-job-scheduler.js';
-import { EVENT_PUBLISHER, JOB_SCHEDULER } from './messaging.tokens.js';
+import {
+  EVENT_PUBLISHER,
+  JOB_SCHEDULER,
+  MESSAGING_HEALTH,
+} from './messaging.tokens.js';
 import { RabbitMqClient } from './rabbitmq.client.js';
 import { RabbitMqEventPublisher } from './rabbitmq-event-publisher.js';
 import { RabbitMqJobScheduler } from './rabbitmq-job-scheduler.js';
@@ -15,6 +19,10 @@ import { RabbitMqJobScheduler } from './rabbitmq-job-scheduler.js';
     InMemoryJobScheduler,
     RabbitMqEventPublisher,
     RabbitMqJobScheduler,
+    {
+      provide: MESSAGING_HEALTH,
+      useExisting: RabbitMqClient,
+    },
     {
       provide: EVENT_PUBLISHER,
       inject: [RabbitMqClient, RabbitMqEventPublisher, InMemoryEventPublisher],
@@ -36,14 +44,6 @@ import { RabbitMqJobScheduler } from './rabbitmq-job-scheduler.js';
         client.isEnabled() ? rabbitScheduler : inMemoryScheduler,
     },
   ],
-  exports: [
-    RabbitMqClient,
-    EVENT_PUBLISHER,
-    JOB_SCHEDULER,
-    InMemoryEventPublisher,
-    InMemoryJobScheduler,
-    RabbitMqEventPublisher,
-    RabbitMqJobScheduler,
-  ],
+  exports: [EVENT_PUBLISHER, JOB_SCHEDULER, MESSAGING_HEALTH],
 })
 export class MessagingModule {}

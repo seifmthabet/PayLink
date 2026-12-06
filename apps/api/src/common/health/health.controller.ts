@@ -14,9 +14,10 @@ import {
 import type { Pool } from 'pg';
 import { DATABASE_POOL } from '../../database/database-connection.js';
 import {
-  RabbitMqClient,
+  MESSAGING_HEALTH,
   type HealthCheckStatus,
-} from '../../messaging/rabbitmq.client.js';
+  type MessagingHealth,
+} from '../../messaging/index.js';
 
 export interface HealthCheckResponse {
   status: 'healthy';
@@ -32,7 +33,7 @@ export interface HealthCheckResponse {
 export class HealthController {
   constructor(
     @Inject(DATABASE_POOL) private readonly pool: Pool,
-    private readonly rabbitMqClient: RabbitMqClient,
+    @Inject(MESSAGING_HEALTH) private readonly messagingHealth: MessagingHealth,
   ) {}
 
   @Public()
@@ -59,7 +60,7 @@ export class HealthController {
   async healthCheck(): Promise<HealthCheckResponse> {
     const [database, rabbitmq] = await Promise.all([
       this.checkDatabase(),
-      this.rabbitMqClient.checkHealth(),
+      this.messagingHealth.checkHealth(),
     ]);
 
     const timestamp = new Date().toISOString();

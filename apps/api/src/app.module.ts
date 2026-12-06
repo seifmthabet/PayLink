@@ -17,7 +17,7 @@ import {
   type AuthConfig,
 } from './config/index.js';
 import { DatabaseModule } from './database/database.module.js';
-import { MessagingModule } from './messaging/messaging.module.js';
+import { MessagingModule } from './messaging/index.js';
 import { BillerCatalogModule } from './modules/biller-catalog/index.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
 import { AccountsWalletModule } from './modules/accounts-wallet/index.js';
