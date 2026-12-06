@@ -1,30 +1,20 @@
-import type { Role } from '../../../../common/auth/roles.enum.js';
+import type {
+  CreateLedgerTransactionInput,
+  WalletOwner,
+} from '../domain/index.js';
+
+export type {
+  CreateLedgerTransactionInput,
+  LedgerEntryInput,
+  WalletOwner,
+} from '../domain/index.js';
 
 export const WALLET_LEDGER_PORT = Symbol('WALLET_LEDGER_PORT');
-
-export interface WalletOwner {
-  readonly id: string;
-  readonly role: Role;
-  readonly email?: string;
-  readonly name?: string;
-}
 
 export interface WalletView {
   readonly id: string;
   readonly userId: string;
   readonly createdAt: Date;
-}
-
-export interface LedgerEntryInput {
-  readonly walletId: string;
-  /** Positive amounts are credits; negative amounts are debits. */
-  readonly amount: string;
-}
-
-export interface CreateLedgerTransactionInput {
-  readonly reference: string;
-  readonly description?: string;
-  readonly entries: readonly LedgerEntryInput[];
 }
 
 export interface LedgerEntryView {
