@@ -13,7 +13,7 @@ cp .env.example .env && docker compose up --build
 ## Technology Stack
 
 - **Runtime:** Node.js (>= 24)
-- **Package Manager:** pnpm (v11.25.0)
+- **Package Manager:** pnpm (>= 12.25.1, `pnpm@12.26.0`)
 - **Monorepo Orchestration:** Turborepo
 - **Backend Framework:** NestJS (v12)
 - **Database:** PostgreSQL (v18-alpine)
@@ -30,7 +30,7 @@ Ensure the following tools are installed on your system:
 
 - [Docker](https://docs.docker.com/get-docker/) and [Docker Compose](https://docs.docker.com/compose/)
 - [Node.js](https://nodejs.org/) (version 24 or later)
-- [pnpm](https://pnpm.io/) (version 11.25.0 or later)
+- [pnpm](https://pnpm.io/) (version 12.25.1 or later)
 
 ## Project Structure
 
@@ -38,19 +38,26 @@ Ensure the following tools are installed on your system:
 PayLink/
 ├── apps/
 │   └── api/                  # NestJS backend application
+│       ├── drizzle/          # Drizzle SQL migrations and snapshots
 │       ├── src/              # Application source code
-│       │   ├── database/     # Database module and connection configuration
-│       │   ├── app.controller.ts
-│       │   ├── app.module.ts
-│       │   ├── app.service.ts
+│       │   ├── common/       # Auth, error filters, health check, pipes, swagger
+│       │   ├── config/       # Env validation and typed configuration
+│       │   ├── database/     # Shared database connection, lifecycle, and health port
+│       │   ├── messaging/    # Shared RabbitMQ / in-memory messaging ports & adapters
+│       │   ├── modules/      # Hexagonal feature modules (accounts-wallet, biller-catalog, outbox, payments)
+│       │   ├── app.module.ts # Composition root
 │       │   └── main.ts
-│       ├── test/             # End-to-end test suite
+│       ├── test/             # Architecture and end-to-end test suites
 │       ├── Dockerfile        # Container build definition for API service
 │       ├── drizzle.config.ts # Drizzle ORM configuration
 │       └── package.json
-├── docs/                     # Project documentation
+├── packages/
+│   ├── config/               # Shared TypeScript configuration
+│   ├── contracts/            # Shared payment, event, and adapter contracts
+│   └── shared-kernel/        # Framework-agnostic Money, Clock, and domain error primitives
+├── docs/                     # Requirements, ADRs, design diagrams, OpenAPI spec, prompt log
 ├── .env.example              # Template for environment configuration
-├── docker-compose.yaml       # Container definitions for api and db services
+├── docker-compose.yaml       # Container definitions for api, db, and rabbitmq services
 ├── package.json              # Root workspace package configuration
 ├── pnpm-workspace.yaml       # pnpm workspace definition
 └── turbo.json                # Turborepo task pipeline configuration
@@ -146,6 +153,7 @@ The RabbitMQ integration in `apps/api/src/messaging` consists of:
   - Dead Letter Queues: `notification.payment.dlq` and `payment.requery.dlq` (bound to `paylink.dlx`)
   - Delayed Jobs: `RabbitMqJobScheduler` routes delayed jobs through per-delay TTL queues (`<queue>.delay.<delayMs>`) that dead-letter into `paylink.jobs` upon TTL expiration
 - **Driver Selection:** Uses `RabbitMqEventPublisher` and `RabbitMqJobScheduler` when `RABBITMQ_URL` is set, and falls back to `InMemoryEventPublisher` and `InMemoryJobScheduler` when `RABBITMQ_URL` is omitted
+- **Transactional Outbox:** `src/modules/outbox` persists domain events in `messaging.outbox_messages` inside the caller's database transaction (`OUTBOX_WRITER`) and relays committed rows through `EVENT_PUBLISHER` using `FOR UPDATE SKIP LOCKED` when RabbitMQ is enabled
 
 ## How to Stop the Application
 

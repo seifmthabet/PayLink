@@ -162,6 +162,19 @@ describe('hexagonal module boundaries', () => {
             );
           }
 
+          if (
+            (layer === 'domain' || layer === 'api') &&
+            targetPath !== undefined &&
+            isInsideDirectory(targetPath, MESSAGING_DIR)
+          ) {
+            violations.push(
+              describeViolation(
+                filePath,
+                `${layer} layer must not import shared messaging infrastructure`,
+              ),
+            );
+          }
+
           if (layer !== undefined && targetPath !== undefined) {
             const targetLayer =
               moduleNameOf(targetPath) === moduleName
@@ -465,6 +478,32 @@ describe('shared database infrastructure boundaries', () => {
             ),
           );
         }
+      }
+    }
+
+    expect(violations, violations.join('\n')).toEqual([]);
+  });
+
+  it('keeps shared database independent of feature modules', () => {
+    const violations: string[] = [];
+
+    for (const filePath of listTypeScriptFiles(DATABASE_DIR)) {
+      for (const specifier of importSpecifiers(filePath)) {
+        if (!isRelativeSpecifier(specifier)) {
+          continue;
+        }
+
+        const targetPath = resolve(dirname(filePath), specifier);
+        if (!isInsideModules(targetPath)) {
+          continue;
+        }
+
+        violations.push(
+          describeViolation(
+            filePath,
+            `shared database infrastructure must not import feature module "${specifier}"`,
+          ),
+        );
       }
     }
 

@@ -8,7 +8,8 @@ PayLink is a pnpm workspace managed with Turborepo. It currently contains:
 - `packages/contracts`: shared payment and messaging contracts. Its public entrypoint is `src/index.ts`; package consumers resolve the built files through `package.json` exports.
 - `packages/shared-kernel`: framework-agnostic domain primitives, currently `Money` (exact decimal value object), `Clock`, and domain error types.
 - `packages/config`: shared TypeScript configuration.
-- `docs/requirements.md`: intended product requirements. It is currently empty, so do not infer business rules from it; ask for clarification or record an explicit assumption when a change needs missing domain behavior.
+- `docs/requirements.md`: product requirements, stakeholders, and functional requirements (FR-1 to FR-28).
+- `docs/adr/`: accepted architecture decision records (`0001`–`0004`).
 - `docs/prompt-log.md`: a class/project prompt log, not an authoritative requirements document.
 
 Keep API runtime code in `apps/api`, reusable cross-service types in `packages/contracts`, shared domain primitives in `packages/shared-kernel`, and shared compiler settings in `packages/config`. Avoid duplicating contract shapes inside the API.
