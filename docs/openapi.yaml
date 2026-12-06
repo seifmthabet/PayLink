@@ -92,6 +92,22 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
+  /v1/auth/me:
+    get:
+      tags: [Authentication]
+      summary: Get the current account and its limits
+      operationId: getCurrentAccount
+      x-required-roles: [customer, agent, support, admin]
+      responses:
+        '200':
+          description: Current account and the limits for its verification level
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentAccountResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
   # =====================================================
   # WALLET
   # =====================================================
@@ -1242,6 +1258,19 @@ components:
         createdAt:
           type: string
           format: date-time
+
+    CurrentAccountResponse:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        limits:
+          type: object
+          properties:
+            singlePaymentLimit:
+              $ref: '#/components/schemas/Money'
+            dailyLimit:
+              $ref: '#/components/schemas/Money'
 
     # -----------------------------
     # Wallet
