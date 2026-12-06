@@ -10,6 +10,7 @@ import type {
   BillerListItem,
   BillerServiceView,
   CatalogQueryPort,
+  PayableServiceView,
 } from '../application/ports/catalog-query.port.js';
 import {
   billers,
@@ -87,13 +88,7 @@ export class DrizzleCatalogQuery implements CatalogQueryPort {
     const fieldsByService = new Map<string, BillerInputFieldView[]>();
     for (const field of fields) {
       const list = fieldsByService.get(field.serviceId) ?? [];
-      list.push({
-        name: field.name,
-        label: field.label,
-        type: 'string',
-        required: field.isRequired,
-        validation: { pattern: field.validationRegex },
-      });
+      list.push(toInputFieldView(field));
       fieldsByService.set(field.serviceId, list);
     }
 
@@ -108,4 +103,60 @@ export class DrizzleCatalogQuery implements CatalogQueryPort {
 
     return { ...biller, services: serviceViews };
   }
+
+  async findActivePayableService(
+    serviceId: string,
+  ): Promise<PayableServiceView | null> {
+    // The service and its biller must both be active: disabling a biller stops
+    // new payments for all of its services without touching their own flags.
+    const [row] = await this.db
+      .select({
+        serviceId: billerServices.id,
+        serviceName: billerServices.name,
+        category: billerServices.category,
+        minAmount: billerServices.minAmount,
+        maxAmount: billerServices.maxAmount,
+        billerId: billers.id,
+        billerCode: billers.code,
+        billerName: billers.name,
+      })
+      .from(billerServices)
+      .innerJoin(billers, eq(billerServices.billerId, billers.id))
+      .where(
+        and(
+          eq(billerServices.id, serviceId),
+          eq(billerServices.isActive, true),
+          eq(billers.isActive, true),
+        ),
+      );
+
+    if (!row) {
+      return null;
+    }
+
+    const fields = await this.db
+      .select()
+      .from(inputFields)
+      .where(
+        and(
+          eq(inputFields.serviceId, row.serviceId),
+          eq(inputFields.isActive, true),
+        ),
+      )
+      .orderBy(asc(inputFields.name));
+
+    return { ...row, inputFields: fields.map(toInputFieldView) };
+  }
+}
+
+function toInputFieldView(
+  field: typeof inputFields.$inferSelect,
+): BillerInputFieldView {
+  return {
+    name: field.name,
+    label: field.label,
+    type: 'string',
+    required: field.isRequired,
+    validation: { pattern: field.validationRegex },
+  };
 }
