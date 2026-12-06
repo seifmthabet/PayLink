@@ -10,7 +10,8 @@ export const WALLET_LEDGER_PORT = Symbol('WALLET_LEDGER_PORT');
 
 export interface WalletView {
   readonly id: string;
-  readonly accountId: string;
+  readonly accountId: string | null;
+  readonly systemKey: string | null;
   readonly walletType: WalletType;
   readonly currency: string;
   readonly createdAt: Date;

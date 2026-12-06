@@ -143,6 +143,13 @@ domain errors handle invariant violations (422).
   and its audit event in one transaction. `payment_id` is the idempotency key;
   same-payment/same-amount retries return the original hold without new ledger
   or audit rows.
+- Capture and release lock wallet rows before locking the hold row. They move
+  balances only through immutable, zero-sum ledger entries, update the hold
+  state and write the audit event in the same transaction. Final-state retries
+  are idempotent; capture and release cannot reverse one another.
+- Capture creates `biller:<billerId>` and `platform:fee` wallets on demand.
+  Positive commission must target an existing `AGENT` wallet; never create an
+  agent wallet as part of capture.
 
 ## Testing
 

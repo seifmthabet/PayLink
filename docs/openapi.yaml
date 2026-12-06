@@ -413,7 +413,12 @@ paths:
       summary: Pay a bill
       description: |
         Creates a payment using the result of a previous inquiry.
-        Funds are held before contacting the biller.
+        Funds are held before contacting the biller. When the biller confirms
+        the payment, the hold is captured and allocated to the bill amount,
+        platform fee, and agent commission. When the biller rejects or the
+        payment fails, the hold is released back to the wallet's available
+        balance. If the biller's result is unknown, the hold remains in place
+        until the payment outcome is resolved.
 
         Duplicate requests with the same Idempotency-Key return
         the original payment result without creating another payment.
@@ -1287,10 +1292,13 @@ components:
           example: EGP
         availableBalance:
           $ref: '#/components/schemas/Money'
+          description: Funds available to spend; excludes active payment holds.
         heldBalance:
           $ref: '#/components/schemas/Money'
+          description: Funds reserved for payments awaiting a confirmed outcome.
         totalBalance:
           $ref: '#/components/schemas/Money'
+          description: Sum of availableBalance and heldBalance.
         updatedAt:
           type: string
           format: date-time

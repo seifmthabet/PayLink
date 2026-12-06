@@ -1,0 +1,145 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "5ec3e01f-b472-4c1e-ac94-150b647f157f",
+  "prevIds": [
+    "994ce7a5-7265-46a1-ad1a-be2cdc3722b9"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "wallet",
+        "wallets",
+        "system_key"
+      ],
+      "writes": [
+        "s|col|wallet.wallets.system_key",
+        "n|col|wallet.wallets.system_key",
+        "e|col|wallet.wallets.system_key"
+      ],
+      "reads": [
+        "n|tbl|wallet.wallets",
+        "n|sch|wallet"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "wallet",
+        "wallets",
+        "account_id"
+      ],
+      "writes": [
+        "s|colprop|wallet.wallets.account_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|wallet.wallets",
+        "n|sch|wallet",
+        "n|col|wallet.wallets.account_id"
+      ],
+      "sqlHash": "336b9e552c6ba8c3"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "wallet",
+        "wallets",
+        "wallets_system_key_uq"
+      ],
+      "writes": [
+        "s|idx|wallet.wallets_system_key_uq",
+        "n|idx|wallet.wallets_system_key_uq",
+        "e|idx|wallet.wallets_system_key_uq",
+        "n|rel|wallet.wallets_system_key_uq"
+      ],
+      "reads": [
+        "n|tbl|wallet.wallets",
+        "n|sch|wallet",
+        "n|col|wallet.wallets.system_key"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "wallet",
+        "wallets"
+      ],
+      "writes": [
+        "s|ck|wallet.wallets.wallets_owner_ck",
+        "n|ck|wallet.wallets.wallets_owner_ck",
+        "e|ck|wallet.wallets.wallets_owner_ck",
+        "n|con|wallet.wallets.wallets_owner_ck"
+      ],
+      "reads": [
+        "n|tbl|wallet.wallets",
+        "n|sch|wallet",
+        "n|col|wallet.wallets.account_id",
+        "n|col|wallet.wallets.system_key"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "wallets",
+        "name": "system_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "wallets",
+        "name": "wallets_system_key_uq",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "system_key",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"system_key\" IS NOT NULL",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "wallets",
+        "name": "wallets_owner_ck",
+        "value": "(\"account_id\" IS NOT NULL AND \"system_key\" IS NULL) OR (\"account_id\" IS NULL AND \"system_key\" IS NOT NULL)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"wallet\",\"wallets\",\"account_id\"]",
+      "set": {
+        "notNull": false
+      }
+    }
+  ]
+}
