@@ -70,7 +70,7 @@ function layerOf(filePath: string, moduleName: string): string | undefined {
   }
 
   const parts = rel.split(sep);
-  return parts.length >= 2 ? parts[0] : undefined;
+  return parts.find((part) => OUTWARD_LAYERS.includes(part));
 }
 
 function describeViolation(filePath: string, message: string): string {

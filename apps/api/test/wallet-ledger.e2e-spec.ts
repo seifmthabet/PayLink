@@ -4,12 +4,12 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { Role } from '../src/common/auth/roles.enum.js';
-import { DrizzleWalletLedgerRepository } from '../src/modules/wallet-ledger/infrastructure/drizzle-wallet-ledger.repository.js';
+import { DrizzleWalletLedgerRepository } from '../src/modules/accounts-wallet/wallet-ledger/infrastructure/drizzle-wallet-ledger.repository.js';
 import {
   ledgerEntries,
   ledgerTransactions,
-} from '../src/modules/wallet-ledger/infrastructure/wallet-ledger.schema.js';
-import { WalletLedgerService } from '../src/modules/wallet-ledger/application/wallet-ledger.service.js';
+} from '../src/modules/accounts-wallet/infrastructure/wallet-ledger.schema.js';
+import { WalletLedgerService } from '../src/modules/accounts-wallet/wallet-ledger/application/wallet-ledger.service.js';
 import {
   startPostgresTestDatabase,
   type StartedPostgresTestDatabase,

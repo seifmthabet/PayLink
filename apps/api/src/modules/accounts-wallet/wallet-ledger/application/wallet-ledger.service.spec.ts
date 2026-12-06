@@ -1,4 +1,4 @@
-import { DomainValidationError } from '../../../common/errors/domain.error.js';
+import { DomainValidationError } from '../../../../common/errors/domain.error.js';
 import { vi } from 'vitest';
 import type { WalletLedgerPort } from './wallet-ledger.port.js';
 import { WalletLedgerService } from './wallet-ledger.service.js';

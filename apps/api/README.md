@@ -59,8 +59,9 @@ $ pnpm run test:cov
 
 ## Wallet ledger
 
-The wallet-ledger module provisions one wallet per authenticated user subject and
-stores financial movements as signed, append-only ledger entries. Positive
+The accounts-wallet module contains the wallet-ledger submodule, which provisions
+one wallet per authenticated user subject and stores financial movements as
+signed, append-only ledger entries. Positive
 amounts are credits and negative amounts are debits; balances are summed from
 entries and are never cached on the wallet.
 

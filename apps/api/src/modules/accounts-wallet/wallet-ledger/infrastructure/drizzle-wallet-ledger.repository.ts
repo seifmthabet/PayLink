@@ -3,11 +3,11 @@ import { eq, sql } from 'drizzle-orm';
 import {
   ConflictDomainError,
   DomainValidationError,
-} from '../../../common/errors/domain.error.js';
+} from '../../../../common/errors/domain.error.js';
 import {
   DATABASE_CONNECTION,
   type Database,
-} from '../../../database/database-connection.js';
+} from '../../../../database/database-connection.js';
 import type {
   CreateLedgerTransactionInput,
   LedgerEntryView,
@@ -21,7 +21,7 @@ import {
   ledgerTransactions,
   users,
   wallets,
-} from './wallet-ledger.schema.js';
+} from '../../infrastructure/wallet-ledger.schema.js';
 
 @Injectable()
 export class DrizzleWalletLedgerRepository implements WalletLedgerPort {

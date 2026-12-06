@@ -1,4 +1,4 @@
-import type { Role } from '../../../common/auth/roles.enum.js';
+import type { Role } from '../../../../common/auth/roles.enum.js';
 
 export const WALLET_LEDGER_PORT = Symbol('WALLET_LEDGER_PORT');
 

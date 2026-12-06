@@ -1,5 +1,5 @@
 import { InvalidMoneyAmountError, Money } from '@repo/shared-kernel';
-import { DomainValidationError } from '../../../common/errors/domain.error.js';
+import { DomainValidationError } from '../../../../common/errors/domain.error.js';
 import type {
   CreateLedgerTransactionInput,
   WalletLedgerPort,
