@@ -1,6 +1,6 @@
 # Phase 2 wallet plan — #33 → #34 → #35
 
-Status: **PR 0 merged**; **#33 implemented** (accounts schema, minimal audit, temporary limits, registration/login/`me`, admin verification). #34–#35 remain plan-only; no hold, bucket or capture behaviour has been added.
+Status: **PR 0 merged**; **#33 implemented** (accounts schema, minimal audit, temporary limits, registration/login/`me`, admin verification); **#34 implemented** (available/held buckets, idempotent holds, wallet-row locking and transactional audit); **#35 remains plan-only** (capture/release and system wallets).
 Order: **PR 0, then #33, then #34, then #35**. Each issue rebases on the previous one.
 
 This document replaces the earlier #34-first plan. The money invariants do not change:

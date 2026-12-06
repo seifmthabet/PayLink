@@ -1,0 +1,653 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "1aa116b6-3488-4319-94fd-f119f7f0694a",
+  "prevIds": [
+    "dd560d57-14c9-4971-b18a-d47d6dda24db"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "wallet",
+        "holds"
+      ],
+      "writes": [
+        "s|tbl|wallet.holds",
+        "n|tbl|wallet.holds",
+        "e|tbl|wallet.holds",
+        "n|rel|wallet.holds",
+        "n|type|wallet.holds",
+        "n|rel|wallet.holds_pkey"
+      ],
+      "reads": [
+        "n|sch|wallet"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "wallet",
+        "ledger_entries",
+        "bucket"
+      ],
+      "writes": [
+        "s|col|wallet.ledger_entries.bucket",
+        "n|col|wallet.ledger_entries.bucket",
+        "e|col|wallet.ledger_entries.bucket"
+      ],
+      "reads": [
+        "n|tbl|wallet.ledger_entries",
+        "n|sch|wallet"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "wallet",
+        "ledger_entries",
+        "entry_type"
+      ],
+      "writes": [
+        "s|col|wallet.ledger_entries.entry_type",
+        "n|col|wallet.ledger_entries.entry_type",
+        "e|col|wallet.ledger_entries.entry_type"
+      ],
+      "reads": [
+        "n|tbl|wallet.ledger_entries",
+        "n|sch|wallet"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "wallet",
+        "ledger_entries",
+        "hold_id"
+      ],
+      "writes": [
+        "s|col|wallet.ledger_entries.hold_id",
+        "n|col|wallet.ledger_entries.hold_id",
+        "e|col|wallet.ledger_entries.hold_id"
+      ],
+      "reads": [
+        "n|tbl|wallet.ledger_entries",
+        "n|sch|wallet"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "wallet",
+        "ledger_entries",
+        "payment_id"
+      ],
+      "writes": [
+        "s|col|wallet.ledger_entries.payment_id",
+        "n|col|wallet.ledger_entries.payment_id",
+        "e|col|wallet.ledger_entries.payment_id"
+      ],
+      "reads": [
+        "n|tbl|wallet.ledger_entries",
+        "n|sch|wallet"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "wallet",
+        "ledger_entries",
+        "ledger_entries_wallet_bucket_idx"
+      ],
+      "writes": [
+        "s|idx|wallet.ledger_entries_wallet_bucket_idx",
+        "n|idx|wallet.ledger_entries_wallet_bucket_idx",
+        "e|idx|wallet.ledger_entries_wallet_bucket_idx",
+        "n|rel|wallet.ledger_entries_wallet_bucket_idx"
+      ],
+      "reads": [
+        "n|tbl|wallet.ledger_entries",
+        "n|sch|wallet",
+        "n|col|wallet.ledger_entries.wallet_id",
+        "n|col|wallet.ledger_entries.bucket"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "wallet",
+        "ledger_entries",
+        "ledger_entries_payment_id_idx"
+      ],
+      "writes": [
+        "s|idx|wallet.ledger_entries_payment_id_idx",
+        "n|idx|wallet.ledger_entries_payment_id_idx",
+        "e|idx|wallet.ledger_entries_payment_id_idx",
+        "n|rel|wallet.ledger_entries_payment_id_idx"
+      ],
+      "reads": [
+        "n|tbl|wallet.ledger_entries",
+        "n|sch|wallet",
+        "n|col|wallet.ledger_entries.payment_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "wallet",
+        "holds",
+        "holds_payment_id_uq"
+      ],
+      "writes": [
+        "s|idx|wallet.holds_payment_id_uq",
+        "n|idx|wallet.holds_payment_id_uq",
+        "e|idx|wallet.holds_payment_id_uq",
+        "n|rel|wallet.holds_payment_id_uq"
+      ],
+      "reads": [
+        "n|tbl|wallet.holds",
+        "n|sch|wallet",
+        "n|col|wallet.holds.payment_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "wallet",
+        "holds",
+        "holds_wallet_status_idx"
+      ],
+      "writes": [
+        "s|idx|wallet.holds_wallet_status_idx",
+        "n|idx|wallet.holds_wallet_status_idx",
+        "e|idx|wallet.holds_wallet_status_idx",
+        "n|rel|wallet.holds_wallet_status_idx"
+      ],
+      "reads": [
+        "n|tbl|wallet.holds",
+        "n|sch|wallet",
+        "n|col|wallet.holds.wallet_id",
+        "n|col|wallet.holds.status"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "wallet",
+        "holds"
+      ],
+      "writes": [
+        "s|fk|wallet.holds.holds_wallet_id_wallets_id_fkey",
+        "n|fk|wallet.holds.holds_wallet_id_wallets_id_fkey",
+        "e|fk|wallet.holds.holds_wallet_id_wallets_id_fkey",
+        "n|con|wallet.holds.holds_wallet_id_wallets_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|wallet.holds",
+        "n|sch|wallet",
+        "n|tbl|wallet.wallets",
+        "n|sch|wallet",
+        "n|col|wallet.holds.wallet_id",
+        "n|col|wallet.wallets.id",
+        "e|uniqueness|wallet.wallets.id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "wallet",
+        "ledger_entries"
+      ],
+      "writes": [
+        "s|ck|wallet.ledger_entries.ledger_entries_bucket_check",
+        "n|ck|wallet.ledger_entries.ledger_entries_bucket_check",
+        "e|ck|wallet.ledger_entries.ledger_entries_bucket_check",
+        "n|con|wallet.ledger_entries.ledger_entries_bucket_check"
+      ],
+      "reads": [
+        "n|tbl|wallet.ledger_entries",
+        "n|sch|wallet",
+        "n|col|wallet.ledger_entries.bucket"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "wallet",
+        "ledger_entries"
+      ],
+      "writes": [
+        "s|ck|wallet.ledger_entries.ledger_entries_entry_type_check",
+        "n|ck|wallet.ledger_entries.ledger_entries_entry_type_check",
+        "e|ck|wallet.ledger_entries.ledger_entries_entry_type_check",
+        "n|con|wallet.ledger_entries.ledger_entries_entry_type_check"
+      ],
+      "reads": [
+        "n|tbl|wallet.ledger_entries",
+        "n|sch|wallet",
+        "n|col|wallet.ledger_entries.entry_type"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "name": "holds",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "ledger_entries",
+        "name": "bucket",
+        "type": "varchar(16)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'AVAILABLE'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "ledger_entries",
+        "name": "entry_type",
+        "type": "varchar(32)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'ADJUSTMENT'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "ledger_entries",
+        "name": "hold_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "ledger_entries",
+        "name": "payment_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "holds",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "holds",
+        "name": "wallet_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "holds",
+        "name": "payment_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "holds",
+        "name": "amount",
+        "type": "numeric(19,2)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "holds",
+        "name": "status",
+        "type": "varchar(16)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'ACTIVE'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "holds",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "holds",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "holds",
+        "name": "captured_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "holds",
+        "name": "released_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "ledger_entries",
+        "name": "ledger_entries_wallet_bucket_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "wallet_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "bucket",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "ledger_entries",
+        "name": "ledger_entries_payment_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "payment_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "holds",
+        "name": "holds_payment_id_uq",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "payment_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "holds",
+        "name": "holds_wallet_status_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "wallet_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "holds",
+        "name": "holds_wallet_id_wallets_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "wallet_id"
+        ],
+        "schemaTo": "wallet",
+        "tableTo": "wallets",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "holds",
+        "name": "holds_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "ledger_entries",
+        "name": "ledger_entries_bucket_check",
+        "value": "\"bucket\" IN ('AVAILABLE', 'HELD')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "ledger_entries",
+        "name": "ledger_entries_entry_type_check",
+        "value": "\"entry_type\" IN ('TOPUP', 'HOLD', 'HOLD_RELEASE', 'CHARGE', 'FEE_INCOME', 'COMMISSION', 'REFUND', 'ADJUSTMENT')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "holds",
+        "name": "holds_amount_positive_ck",
+        "value": "\"amount\" > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "holds",
+        "name": "holds_status_check",
+        "value": "\"status\" IN ('ACTIVE', 'CAPTURED', 'RELEASED')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "holds",
+        "name": "holds_status_timestamps_ck",
+        "value": "(\"status\" = 'ACTIVE' AND \"captured_at\" IS NULL AND \"released_at\" IS NULL) OR (\"status\" = 'CAPTURED' AND \"captured_at\" IS NOT NULL AND \"released_at\" IS NULL) OR (\"status\" = 'RELEASED' AND \"released_at\" IS NOT NULL AND \"captured_at\" IS NULL)",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

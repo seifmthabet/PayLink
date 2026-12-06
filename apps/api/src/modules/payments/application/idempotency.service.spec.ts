@@ -14,7 +14,11 @@ import type {
 } from './idempotency-store.port.js';
 import { TimeoutSleeper } from './sleeper.port.js';
 
-function cloneRecord(record: IdempotencyRecord): IdempotencyRecord {
+type MutableIdempotencyRecord = {
+  -readonly [Key in keyof IdempotencyRecord]: IdempotencyRecord[Key];
+};
+
+function cloneRecord(record: IdempotencyRecord): MutableIdempotencyRecord {
   return {
     ...record,
     response: record.response
@@ -35,7 +39,7 @@ function cloneRecord(record: IdempotencyRecord): IdempotencyRecord {
  * atomic unique claim, guarded completion, lease reclaim, and release.
  */
 class InMemoryIdempotencyStore implements IdempotencyStore {
-  private readonly rows = new Map<string, IdempotencyRecord>();
+  private readonly rows = new Map<string, MutableIdempotencyRecord>();
 
   private static mapKey(userId: string, key: string): string {
     return `${userId}\u0000${key}`;

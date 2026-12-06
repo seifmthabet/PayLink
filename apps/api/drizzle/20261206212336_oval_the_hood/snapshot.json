@@ -1,0 +1,56 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "994ce7a5-7265-46a1-ad1a-be2cdc3722b9",
+  "prevIds": [
+    "1aa116b6-3488-4319-94fd-f119f7f0694a"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "wallet",
+        "ledger_entries"
+      ],
+      "writes": [
+        "s|fk|wallet.ledger_entries.ledger_entries_hold_id_holds_id_fkey",
+        "n|fk|wallet.ledger_entries.ledger_entries_hold_id_holds_id_fkey",
+        "e|fk|wallet.ledger_entries.ledger_entries_hold_id_holds_id_fkey",
+        "n|con|wallet.ledger_entries.ledger_entries_hold_id_holds_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|wallet.ledger_entries",
+        "n|sch|wallet",
+        "n|tbl|wallet.holds",
+        "n|sch|wallet",
+        "n|col|wallet.ledger_entries.hold_id",
+        "n|col|wallet.holds.id",
+        "e|uniqueness|wallet.holds.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "wallet",
+        "table": "ledger_entries",
+        "name": "ledger_entries_hold_id_holds_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "hold_id"
+        ],
+        "schemaTo": "wallet",
+        "tableTo": "holds",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    }
+  ]
+}

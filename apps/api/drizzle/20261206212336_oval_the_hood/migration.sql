@@ -1,0 +1,1 @@
+ALTER TABLE "wallet"."ledger_entries" ADD CONSTRAINT "ledger_entries_hold_id_holds_id_fkey" FOREIGN KEY ("hold_id") REFERENCES "wallet"."holds"("id");

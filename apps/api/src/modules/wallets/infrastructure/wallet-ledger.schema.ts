@@ -89,6 +89,10 @@ export const ledgerEntries = walletSchema.table(
       .notNull()
       .references(() => wallets.id),
     amount: numeric('amount', { precision: 19, scale: 2 }).notNull(),
+    bucket: varchar('bucket', { length: 16 }).notNull().default('AVAILABLE'),
+    entryType: varchar('entry_type', { length: 32 }).notNull().default('ADJUSTMENT'),
+    holdId: uuid('hold_id').references(() => walletHolds.id),
+    paymentId: uuid('payment_id'),
     createdAt: timestamp('created_at', {
       withTimezone: true,
       mode: 'date',
@@ -98,9 +102,35 @@ export const ledgerEntries = walletSchema.table(
   },
   (table) => [
     check('ledger_entries_nonzero_amount_ck', sql`${table.amount} <> 0`),
+    check('ledger_entries_bucket_check', sql`${table.bucket} IN ('AVAILABLE', 'HELD')`),
+    check('ledger_entries_entry_type_check', sql`${table.entryType} IN ('TOPUP', 'HOLD', 'HOLD_RELEASE', 'CHARGE', 'FEE_INCOME', 'COMMISSION', 'REFUND', 'ADJUSTMENT')`),
     index('ledger_entries_ledger_transaction_id_idx').on(
       table.ledgerTransactionId,
     ),
     index('ledger_entries_wallet_id_idx').on(table.walletId),
+    index('ledger_entries_wallet_bucket_idx').on(table.walletId, table.bucket),
+    index('ledger_entries_payment_id_idx').on(table.paymentId),
+  ],
+);
+
+export const walletHolds = walletSchema.table(
+  'holds',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    walletId: uuid('wallet_id').notNull().references(() => wallets.id),
+    paymentId: uuid('payment_id').notNull(),
+    amount: numeric('amount', { precision: 19, scale: 2 }).notNull(),
+    status: varchar('status', { length: 16 }).notNull().default('ACTIVE'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+    capturedAt: timestamp('captured_at', { withTimezone: true, mode: 'date' }),
+    releasedAt: timestamp('released_at', { withTimezone: true, mode: 'date' }),
+  },
+  (table) => [
+    uniqueIndex('holds_payment_id_uq').on(table.paymentId),
+    index('holds_wallet_status_idx').on(table.walletId, table.status),
+    check('holds_amount_positive_ck', sql`${table.amount} > 0`),
+    check('holds_status_check', sql`${table.status} IN ('ACTIVE', 'CAPTURED', 'RELEASED')`),
+    check('holds_status_timestamps_ck', sql`(${table.status} = 'ACTIVE' AND ${table.capturedAt} IS NULL AND ${table.releasedAt} IS NULL) OR (${table.status} = 'CAPTURED' AND ${table.capturedAt} IS NOT NULL AND ${table.releasedAt} IS NULL) OR (${table.status} = 'RELEASED' AND ${table.releasedAt} IS NOT NULL AND ${table.capturedAt} IS NULL)`),
   ],
 );
