@@ -1,0 +1,295 @@
+import { randomUUID } from 'node:crypto';
+import { resolve } from 'node:path';
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { Role } from '../src/common/auth/roles.enum.js';
+import { DrizzleWalletLedgerRepository } from '../src/modules/wallet-ledger/infrastructure/drizzle-wallet-ledger.repository.js';
+import {
+  ledgerEntries,
+  ledgerTransactions,
+} from '../src/modules/wallet-ledger/infrastructure/wallet-ledger.schema.js';
+import { WalletLedgerService } from '../src/modules/wallet-ledger/application/wallet-ledger.service.js';
+import {
+  startPostgresTestDatabase,
+  type StartedPostgresTestDatabase,
+} from './helpers/postgres-testcontainer.js';
+
+function postgresErrorCode(error: unknown): string | undefined {
+  let current: unknown = error;
+
+  while (current && typeof current === 'object') {
+    const code = (current as { code?: unknown }).code;
+    if (typeof code === 'string') {
+      return code;
+    }
+    current = (current as { cause?: unknown }).cause;
+  }
+
+  return undefined;
+}
+
+async function expectPostgresError(
+  operation: Promise<unknown>,
+  expectedCode: string,
+): Promise<void> {
+  let error: unknown;
+  try {
+    await operation;
+  } catch (caught) {
+    error = caught;
+  }
+  expect(postgresErrorCode(error)).toBe(expectedCode);
+}
+
+describe('wallet ledger (PostgreSQL)', () => {
+  let testDb: StartedPostgresTestDatabase;
+  let ledger: WalletLedgerService;
+
+  beforeAll(async () => {
+    testDb = await startPostgresTestDatabase({
+      migrationsFolder: resolve(import.meta.dirname, '../drizzle'),
+    });
+    ledger = new WalletLedgerService(
+      new DrizzleWalletLedgerRepository(testDb.db),
+    );
+  });
+
+  afterAll(async () => {
+    await testDb?.stop();
+  });
+
+  async function createWallet(): Promise<string> {
+    const wallet = await ledger.createWalletForUser({
+      id: randomUUID(),
+      role: Role.Customer,
+      email: 'customer@example.test',
+      name: 'Customer',
+    });
+    return wallet.id;
+  }
+
+  it('creates a zero-sum transaction whose entries may be inserted separately', async () => {
+    const debitWallet = await createWallet();
+    const creditWallet = await createWallet();
+    const reference = randomUUID();
+
+    await testDb.db.transaction(async (tx) => {
+      const [transaction] = await tx
+        .insert(ledgerTransactions)
+        .values({ reference })
+        .returning();
+
+      if (!transaction) throw new Error('Ledger transaction was not created.');
+
+      await tx.insert(ledgerEntries).values({
+        ledgerTransactionId: transaction.id,
+        walletId: creditWallet,
+        amount: '25.00',
+      });
+      await tx.insert(ledgerEntries).values({
+        ledgerTransactionId: transaction.id,
+        walletId: debitWallet,
+        amount: '-25.00',
+      });
+    });
+
+    const [transaction] = await testDb.db
+      .select()
+      .from(ledgerTransactions)
+      .where(eq(ledgerTransactions.reference, reference));
+    const entries = await testDb.db
+      .select()
+      .from(ledgerEntries)
+      .where(eq(ledgerEntries.ledgerTransactionId, transaction!.id));
+
+    expect(entries).toHaveLength(2);
+  });
+
+  it('rejects a non-zero sum when the transaction commits', async () => {
+    const walletId = await createWallet();
+
+    await expect(
+      ledger.createLedgerTransaction({
+        reference: randomUUID(),
+        entries: [{ walletId, amount: '1.00' }],
+      }),
+    ).rejects.toMatchObject({
+      code: 'LEDGER_TRANSACTION_NOT_BALANCED',
+    });
+  });
+
+  it('rejects ledger entry updates and deletes', async () => {
+    const walletId = await createWallet();
+    const otherWalletId = await createWallet();
+    const created = await ledger.createLedgerTransaction({
+      reference: randomUUID(),
+      entries: [
+        { walletId, amount: '1.00' },
+        { walletId: otherWalletId, amount: '-1.00' },
+      ],
+    });
+    const entryId = created.entries[0]!.id;
+
+    await expectPostgresError(
+      testDb.db
+        .update(ledgerEntries)
+        .set({ amount: '2.00' })
+        .where(eq(ledgerEntries.id, entryId)),
+      '55000',
+    );
+    await expectPostgresError(
+      testDb.db
+        .delete(ledgerEntries)
+        .where(eq(ledgerEntries.id, entryId)),
+      '55000',
+    );
+  });
+
+  it('rejects ledger transaction updates and deletes', async () => {
+    const walletId = await createWallet();
+    const otherWalletId = await createWallet();
+    const created = await ledger.createLedgerTransaction({
+      reference: randomUUID(),
+      entries: [
+        { walletId, amount: '1.00' },
+        { walletId: otherWalletId, amount: '-1.00' },
+      ],
+    });
+
+    await expectPostgresError(
+      testDb.db
+        .update(ledgerTransactions)
+        .set({ description: 'changed' })
+        .where(eq(ledgerTransactions.id, created.id)),
+      '55000',
+    );
+    await expectPostgresError(
+      testDb.db
+        .delete(ledgerTransactions)
+        .where(eq(ledgerTransactions.id, created.id)),
+      '55000',
+    );
+  });
+
+  it('calculates balances from entries and returns zero for an empty wallet', async () => {
+    const walletId = await createWallet();
+    const counterpartyId = await createWallet();
+    const emptyWalletId = await createWallet();
+
+    await ledger.createLedgerTransaction({
+      reference: randomUUID(),
+      entries: [
+        { walletId, amount: '5.25' },
+        { walletId: counterpartyId, amount: '-5.25' },
+      ],
+    });
+    await ledger.createLedgerTransaction({
+      reference: randomUUID(),
+      entries: [
+        { walletId, amount: '2.75' },
+        { walletId: counterpartyId, amount: '-2.75' },
+      ],
+    });
+
+    await expect(ledger.getWalletBalance(walletId)).resolves.toBe('8.00');
+    await expect(ledger.getWalletBalance(emptyWalletId)).resolves.toBe('0.00');
+  });
+
+  it('rolls back the header and every entry when the deferred check fails', async () => {
+    const walletId = await createWallet();
+    const reference = randomUUID();
+
+    await expect(
+      ledger.createLedgerTransaction({
+        reference,
+        entries: [{ walletId, amount: '9.99' }],
+      }),
+    ).rejects.toMatchObject({
+      code: 'LEDGER_TRANSACTION_NOT_BALANCED',
+    });
+
+    const [transaction] = await testDb.db
+      .select()
+      .from(ledgerTransactions)
+      .where(eq(ledgerTransactions.reference, reference));
+    const entries = await testDb.db
+      .select()
+      .from(ledgerEntries)
+      .where(eq(ledgerEntries.walletId, walletId));
+
+    expect(transaction).toBeUndefined();
+    expect(entries).toHaveLength(0);
+  });
+
+  it('keeps decimal amounts exact without binary floating-point arithmetic', async () => {
+    const walletId = await createWallet();
+    const counterpartyId = await createWallet();
+
+    await ledger.createLedgerTransaction({
+      reference: randomUUID(),
+      entries: [
+        { walletId, amount: '0.10' },
+        { walletId: counterpartyId, amount: '-0.10' },
+      ],
+    });
+    await ledger.createLedgerTransaction({
+      reference: randomUUID(),
+      entries: [
+        { walletId, amount: '0.20' },
+        { walletId: counterpartyId, amount: '-0.20' },
+      ],
+    });
+
+    await expect(ledger.getWalletBalance(walletId)).resolves.toBe('0.30');
+  });
+
+  it('does not validate the deferred zero-sum constraint before commit', async () => {
+    const walletId = await createWallet();
+    const counterpartyId = await createWallet();
+    let callbackCompleted = false;
+
+    await testDb.db.transaction(async (tx) => {
+      const [transaction] = await tx
+        .insert(ledgerTransactions)
+        .values({ reference: randomUUID() })
+        .returning();
+
+      if (!transaction) throw new Error('Ledger transaction was not created.');
+
+      await tx.insert(ledgerEntries).values({
+        ledgerTransactionId: transaction.id,
+        walletId,
+        amount: '3.00',
+      });
+      await tx.insert(ledgerEntries).values({
+        ledgerTransactionId: transaction.id,
+        walletId: counterpartyId,
+        amount: '-3.00',
+      });
+      callbackCompleted = true;
+    });
+
+    expect(callbackCompleted).toBe(true);
+  });
+
+  it('rejects a transaction with no entries at commit time', async () => {
+    const reference = randomUUID();
+    let callbackCompleted = false;
+
+    await expectPostgresError(
+      testDb.db.transaction(async (tx) => {
+        await tx.insert(ledgerTransactions).values({ reference });
+        callbackCompleted = true;
+      }),
+      '23514',
+    );
+
+    expect(callbackCompleted).toBe(true);
+    const rows = await testDb.db
+      .select()
+      .from(ledgerTransactions)
+      .where(eq(ledgerTransactions.reference, reference));
+    expect(rows).toHaveLength(0);
+  });
+});

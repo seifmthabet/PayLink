@@ -20,6 +20,7 @@ import { DatabaseModule } from './database/database.module.js';
 import { MessagingModule } from './messaging/messaging.module.js';
 import { BillerCatalogModule } from './modules/biller-catalog/index.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
+import { WalletLedgerModule } from './modules/wallet-ledger/index.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -56,6 +57,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     BillerCatalogModule,
     AuthModule,
     PaymentsModule,
+    WalletLedgerModule,
   ],
   controllers: [HealthController],
   providers: [

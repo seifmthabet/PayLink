@@ -57,6 +57,19 @@ $ pnpm run test:e2e
 $ pnpm run test:cov
 ```
 
+## Wallet ledger
+
+The wallet-ledger module provisions one wallet per authenticated user subject and
+stores financial movements as signed, append-only ledger entries. Positive
+amounts are credits and negative amounts are debits; balances are summed from
+entries and are never cached on the wallet.
+
+The PostgreSQL migration enforces immutable ledger rows and checks that every
+committed transaction has at least one entry whose amounts sum to zero. Ledger
+migrations are forward-only: roll back the application release without removing
+the ledger tables or triggers. Restoring to a pre-ledger database requires a
+coordinated database backup restore and is not an in-place schema rollback.
+
 ## Deployment
 
 When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
