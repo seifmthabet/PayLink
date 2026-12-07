@@ -9,17 +9,31 @@ import type { PaymentTrigger } from './payment-trigger.js';
 export interface PaymentProps {
   readonly id: string;
   readonly reference: string;
+  readonly customerId: string;
+  readonly billerId: string;
   readonly amount: Money;
   readonly fee: Money;
+  readonly commission: Money;
   readonly total: Money;
+  readonly agentId?: string;
+  readonly agentWalletId?: string;
+  readonly billAccountRef?: string;
+  readonly billerReference?: string;
 }
 
 export interface PaymentSnapshot extends PaymentProps {
   readonly status: PaymentStatus;
   readonly version: number;
+  readonly failureReason: string | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
   readonly history: readonly PaymentHistoryEntry[];
+}
+
+export interface PaymentApplyOptions {
+  readonly note?: string;
+  readonly failureReason?: string;
+  readonly billerReference?: string;
 }
 
 export type PaymentTransitionResult =
@@ -48,14 +62,22 @@ export type PaymentTransitionResult =
 export class Payment {
   #status: PaymentStatus;
   #version: number;
+  #failureReason: string | null;
+  #billerReference: string | undefined;
   readonly #history: PaymentHistoryEntry[];
   readonly #clock: Clock;
 
   readonly id: string;
   readonly reference: string;
+  readonly customerId: string;
+  readonly billerId: string;
   readonly amount: Money;
   readonly fee: Money;
+  readonly commission: Money;
   readonly total: Money;
+  readonly agentId: string | undefined;
+  readonly agentWalletId: string | undefined;
+  readonly billAccountRef: string | undefined;
   readonly createdAt: Date;
   updatedAt: Date;
 
@@ -63,6 +85,7 @@ export class Payment {
     props: PaymentProps,
     status: PaymentStatus,
     version: number,
+    failureReason: string | null,
     createdAt: Date,
     updatedAt: Date,
     history: readonly PaymentHistoryEntry[],
@@ -70,11 +93,19 @@ export class Payment {
   ) {
     this.id = props.id;
     this.reference = props.reference;
+    this.customerId = props.customerId;
+    this.billerId = props.billerId;
     this.amount = props.amount;
     this.fee = props.fee;
+    this.commission = props.commission;
     this.total = props.total;
+    this.agentId = props.agentId;
+    this.agentWalletId = props.agentWalletId;
+    this.billAccountRef = props.billAccountRef;
+    this.#billerReference = props.billerReference;
     this.#status = status;
     this.#version = version;
+    this.#failureReason = failureReason;
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
     this.#history = [...history];
@@ -87,6 +118,7 @@ export class Payment {
       props,
       'INITIATED',
       0,
+      null,
       new Date(now),
       new Date(now),
       [],
@@ -99,6 +131,7 @@ export class Payment {
       snapshot,
       snapshot.status,
       snapshot.version,
+      snapshot.failureReason,
       new Date(snapshot.createdAt),
       new Date(snapshot.updatedAt),
       snapshot.history,
@@ -114,13 +147,50 @@ export class Payment {
     return this.#version;
   }
 
+  get failureReason(): string | null {
+    return this.#failureReason;
+  }
+
+  get billerReference(): string | undefined {
+    return this.#billerReference;
+  }
+
   get history(): readonly PaymentHistoryEntry[] {
     return [...this.#history];
   }
 
+  toSnapshot(): PaymentSnapshot {
+    return {
+      id: this.id,
+      reference: this.reference,
+      customerId: this.customerId,
+      billerId: this.billerId,
+      amount: this.amount,
+      fee: this.fee,
+      commission: this.commission,
+      total: this.total,
+      ...(this.agentId === undefined ? {} : { agentId: this.agentId }),
+      ...(this.agentWalletId === undefined
+        ? {}
+        : { agentWalletId: this.agentWalletId }),
+      ...(this.billAccountRef === undefined
+        ? {}
+        : { billAccountRef: this.billAccountRef }),
+      ...(this.#billerReference === undefined
+        ? {}
+        : { billerReference: this.#billerReference }),
+      status: this.#status,
+      version: this.#version,
+      failureReason: this.#failureReason,
+      createdAt: new Date(this.createdAt),
+      updatedAt: new Date(this.updatedAt),
+      history: this.history,
+    };
+  }
+
   apply(
     trigger: PaymentTrigger,
-    options: { note?: string } = {},
+    options: PaymentApplyOptions = {},
   ): PaymentTransitionResult {
     const fromStatus = this.#status;
     const toStatus = PAYMENT_TRANSITIONS[fromStatus][trigger];
@@ -138,19 +208,21 @@ export class Payment {
     }
 
     const occurredAt = this.#clock.now();
+    this.#status = toStatus;
+    this.#version += 1;
     const historyEntry: PaymentHistoryEntry = Object.freeze({
       paymentId: this.id,
       fromStatus,
       toStatus,
       trigger,
       ...(options.note === undefined ? {} : { note: options.note }),
+      version: this.#version,
       occurredAt: new Date(occurredAt),
     });
 
-    this.#status = toStatus;
-    this.#version += 1;
     this.updatedAt = new Date(occurredAt);
     this.#history.push(historyEntry);
+    this.recordOutcomeDetails(toStatus, options);
 
     return {
       applied: true,
@@ -160,4 +232,27 @@ export class Payment {
       historyEntry,
     };
   }
+
+  private recordOutcomeDetails(
+    toStatus: PaymentStatus,
+    options: PaymentApplyOptions,
+  ): void {
+    if (toStatus === 'COMPLETED') {
+      this.#failureReason = null;
+    } else if (options.failureReason !== undefined) {
+      this.#failureReason =
+        normalizeOptionalText(options.failureReason) ?? null;
+    }
+
+    if (options.billerReference !== undefined) {
+      this.#billerReference = normalizeOptionalText(
+        options.billerReference,
+      );
+    }
+  }
+}
+
+function normalizeOptionalText(value: string): string | undefined {
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
 }

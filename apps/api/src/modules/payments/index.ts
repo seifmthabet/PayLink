@@ -1,6 +1,7 @@
 export { PaymentsModule } from './payments.module.js';
 export { Payment } from './domain/payment.js';
 export type {
+  PaymentApplyOptions,
   PaymentProps,
   PaymentSnapshot,
   PaymentTransitionResult,
@@ -15,6 +16,18 @@ export {
 export type { FinalPaymentStatus } from './domain/payment-status.js';
 export { PAYMENT_TRANSITIONS } from './domain/payment-transition-table.js';
 export type { PaymentTransitionTable } from './domain/payment-transition-table.js';
+export { BillerOutcomeHandler } from './application/biller-outcome.handler.js';
+export {
+  BILLER_OUTCOME_LOGGER,
+  PAYMENT_OUTCOME_HANDLER,
+  PAYMENT_OUTCOME_TRANSACTION_PORT,
+  type ApplyBillerOutcome,
+  type BillerOutcomeLogger,
+  type BillerOutcomeSettlement,
+  type PaymentOutcomeRepository,
+  type PaymentOutcomeTransactionContext,
+  type PaymentOutcomeTransactionPort,
+} from './application/biller-outcome.port.js';
 export { IdempotencyService } from './application/idempotency.service.js';
 export type {
   IdempotencyServiceOptions,

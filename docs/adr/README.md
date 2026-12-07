@@ -14,3 +14,4 @@
 | [0010](./0010-registration-and-login.md) | Registration and login with the auth library | Accepted |
 | [0011](./0011-wallet-primitives-and-payment-orchestrator.md) | Wallet primitives first, payment lifecycle in the orchestrator | Accepted |
 | [0012](./0012-split-accounts-and-wallets-modules.md) | Split accounts and wallets into separate modules | Accepted |
+| [0013](./0013-biller-outcome-handler.md) | Biller outcome handler and minimal payment persistence | Accepted |

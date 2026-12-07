@@ -1,0 +1,111 @@
+import { sql } from 'drizzle-orm';
+import {
+  bigint,
+  check,
+  index,
+  numeric,
+  pgSchema,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core';
+
+// One PostgreSQL schema per module (architecture rule 5).
+export const paymentsSchema = pgSchema('payments');
+
+/**
+ * The payment lifecycle row. `version` is a bigint on purpose: it is the
+ * optimistic-concurrency counter, and PostgreSQL's native counter type avoids
+ * an artificial 32-bit ceiling.
+ */
+export const payments = paymentsSchema.table(
+  'payment',
+  {
+    id: uuid('id').primaryKey(),
+    reference: varchar('reference', { length: 100 }).notNull(),
+    customerId: text('customer_id').notNull(),
+    billerId: text('biller_id').notNull(),
+    agentId: text('agent_id'),
+    agentWalletId: uuid('agent_wallet_id'),
+    billAccountRef: varchar('bill_account_ref', { length: 200 }),
+    billerReference: varchar('biller_reference', { length: 200 }),
+    amount: numeric('amount', { precision: 19, scale: 2 }).notNull(),
+    fee: numeric('fee', { precision: 19, scale: 2 }).notNull(),
+    commission: numeric('commission', { precision: 19, scale: 2 }).notNull(),
+    total: numeric('total', { precision: 19, scale: 2 }).notNull(),
+    status: varchar('status', { length: 24 }).notNull(),
+    failureReason: text('failure_reason'),
+    version: bigint('version', { mode: 'number' }).notNull().default(0),
+    createdAt: timestamp('created_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).notNull(),
+    updatedAt: timestamp('updated_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('payments_reference_uq').on(table.reference),
+    index('payments_customer_id_idx').on(table.customerId),
+    index('payments_status_idx').on(table.status),
+    check(
+      'payments_status_check',
+      sql`${table.status} IN ('INITIATED', 'FUNDS_HELD', 'SENT_TO_BILLER', 'COMPLETED', 'REJECTED', 'FAILED', 'UNKNOWN', 'REFUNDED')`,
+    ),
+    check('payments_amount_positive_ck', sql`${table.amount} > 0`),
+    check(
+      'payments_fee_non_negative_ck',
+      sql`${table.fee} >= 0`,
+    ),
+    check(
+      'payments_commission_ck',
+      sql`${table.commission} >= 0 AND ${table.commission} <= ${table.fee}`,
+    ),
+    check(
+      'payments_total_ck',
+      sql`${table.total} > 0 AND ${table.total} = ${table.amount} + ${table.fee}`,
+    ),
+    check('payments_version_non_negative_ck', sql`${table.version} >= 0`),
+  ],
+);
+
+/**
+ * One append-only row per applied lifecycle transition. `payment_version` is
+ * the version after the transition, so it both orders the history and makes
+ * replaying a save harmless through its unique index.
+ */
+export const paymentHistory = paymentsSchema.table(
+  'payment_history',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    paymentId: uuid('payment_id')
+      .notNull()
+      .references(() => payments.id),
+    paymentVersion: bigint('payment_version', {
+      mode: 'number',
+    }).notNull(),
+    fromStatus: varchar('from_status', { length: 24 }).notNull(),
+    toStatus: varchar('to_status', { length: 24 }).notNull(),
+    triggerEvent: varchar('trigger_event', { length: 64 }).notNull(),
+    note: text('note'),
+    occurredAt: timestamp('occurred_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('payment_history_payment_version_uq').on(
+      table.paymentId,
+      table.paymentVersion,
+    ),
+    index('payment_history_payment_id_idx').on(table.paymentId),
+  ],
+);
+
+export type PaymentRow = typeof payments.$inferSelect;
+export type NewPaymentRow = typeof payments.$inferInsert;
+export type PaymentHistoryRow = typeof paymentHistory.$inferSelect;
+export type NewPaymentHistoryRow = typeof paymentHistory.$inferInsert;

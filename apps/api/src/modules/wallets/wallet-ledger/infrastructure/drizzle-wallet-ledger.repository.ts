@@ -19,7 +19,11 @@ import type {
   WalletLedgerPort,
   WalletView,
 } from '../application/wallet-ledger.port.js';
-import type { WalletBalances, WalletHoldPort } from '../application/wallet-hold.port.js';
+import type {
+  WalletBalances,
+  WalletHoldPort,
+  WalletHoldTransaction,
+} from '../application/wallet-hold.port.js';
 import type { CaptureHoldInput, HoldFundsInput, HoldView, ReleaseHoldInput } from '../domain/index.js';
 import { assertHoldReplayAmount, captureTransition, LedgerTransaction, releaseTransition, validateCaptureAmounts } from '../domain/index.js';
 import type {
@@ -177,117 +181,139 @@ export class DrizzleWalletLedgerRepository
     }
   }
 
-  async captureHold(input: CaptureHoldInput): Promise<HoldView> {
+  async captureHold(
+    input: CaptureHoldInput,
+    options?: WalletHoldTransaction,
+  ): Promise<HoldView> {
     const auditFactory = this.auditFactory;
     if (!auditFactory) throw new Error('Audit transaction factory is not configured.');
     try {
-      return await this.db.transaction(async (tx) => {
-        const [locator] = await tx.select().from(walletHolds).where(eq(walletHolds.paymentId, input.paymentId));
-        if (!locator) throw new EntityNotFoundError('The hold does not exist.', 'HOLD_NOT_FOUND');
-        if (captureTransition(locator.status as HoldView['status']) === 'REPLAY') return toHoldView(locator);
-
-        const amounts = validateCaptureAmounts(input, locator.amount);
-        if (amounts.commission !== '0.00' && !input.agentWalletId?.trim()) {
-          throw new EntityNotFoundError('The agent wallet is required for a positive commission.', 'AGENT_WALLET_NOT_FOUND');
-        }
-
-        const biller = await this.systemWallets.ensure(tx, 'BILLER_CLEARING', `biller:${input.billerId}`);
-        const platform = amounts.platformFee === '0.00'
-          ? undefined
-          : await this.systemWallets.ensure(tx, 'PLATFORM_FEE', 'platform:fee');
-        const [agent] = amounts.commission === '0.00'
-          ? []
-          : await tx.select().from(wallets).where(eq(wallets.id, input.agentWalletId!));
-        if (amounts.commission !== '0.00' && (!agent || agent.walletType !== 'AGENT')) {
-          throw new EntityNotFoundError('The agent wallet does not exist.', 'AGENT_WALLET_NOT_FOUND');
-        }
-
-        await this.lockWallets(tx, [
-          locator.walletId,
-          biller.id,
-          ...(platform ? [platform.id] : []),
-          ...(agent ? [agent.id] : []),
-        ]);
-        const [hold] = await tx.select().from(walletHolds)
-          .where(eq(walletHolds.paymentId, input.paymentId)).for('update');
-        if (!hold) throw new EntityNotFoundError('The hold does not exist.', 'HOLD_NOT_FOUND');
-        if (captureTransition(hold.status as HoldView['status']) === 'REPLAY') return toHoldView(hold);
-
-        const confirmedAmounts = validateCaptureAmounts(input, hold.amount);
-        const entries = [
-          { walletId: hold.walletId, amount: `-${hold.amount}`, bucket: 'HELD' as const, entryType: 'CHARGE' as const, holdId: hold.id, paymentId: hold.paymentId },
-          { walletId: biller.id, amount: confirmedAmounts.billAmount, bucket: 'AVAILABLE' as const, entryType: 'CHARGE' as const, holdId: hold.id, paymentId: hold.paymentId },
-          ...(confirmedAmounts.platformFee === '0.00' || !platform ? [] : [{ walletId: platform.id, amount: confirmedAmounts.platformFee, bucket: 'AVAILABLE' as const, entryType: 'FEE_INCOME' as const, holdId: hold.id, paymentId: hold.paymentId }]),
-          ...(confirmedAmounts.commission === '0.00' || !agent ? [] : [{ walletId: agent.id, amount: confirmedAmounts.commission, bucket: 'AVAILABLE' as const, entryType: 'COMMISSION' as const, holdId: hold.id, paymentId: hold.paymentId }]),
-        ];
-        const captureTransaction = LedgerTransaction.create({
-          reference: `capture:${input.paymentId}`,
-          description: `Capture payment for biller ${input.billerId}`,
-          entries,
-        }).toInput();
-        await this.insertLedgerTransaction(tx, captureTransaction);
-
-        const now = new Date();
-        const [updated] = await tx.update(walletHolds).set({
-          status: 'CAPTURED', capturedAt: now, updatedAt: now,
-        }).where(sql`${walletHolds.id} = ${hold.id} AND ${walletHolds.status} = 'ACTIVE'`).returning();
-        if (!updated) throw new ConflictDomainError('The hold is no longer active.', 'HOLD_NOT_ACTIVE');
-        await auditFactory.forTransaction(tx).record({
-          action: 'wallet.hold.captured', entityType: 'hold', entityId: hold.id,
-          actorId: input.actorId,
-          details: {
-            paymentId: input.paymentId, walletId: hold.walletId, billerId: input.billerId,
-            billAmount: confirmedAmounts.billAmount, fee: confirmedAmounts.fee,
-            commission: confirmedAmounts.commission, platformFee: confirmedAmounts.platformFee,
-            agentWalletId: input.agentWalletId ?? null,
-          },
-        });
-        return toHoldView(updated);
-      });
+      return await this.runInTransaction(options?.transaction, (tx) =>
+        this.captureHoldInTransaction(tx, input, auditFactory),
+      );
     } catch (error) {
       throw mapLedgerWriteError(error);
     }
   }
 
-  async releaseHold(input: ReleaseHoldInput): Promise<HoldView> {
+  async releaseHold(
+    input: ReleaseHoldInput,
+    options?: WalletHoldTransaction,
+  ): Promise<HoldView> {
     const auditFactory = this.auditFactory;
     if (!auditFactory) throw new Error('Audit transaction factory is not configured.');
     try {
-      return await this.db.transaction(async (tx) => {
-        const [locator] = await tx.select().from(walletHolds).where(eq(walletHolds.paymentId, input.paymentId));
-        if (!locator) throw new EntityNotFoundError('The hold does not exist.', 'HOLD_NOT_FOUND');
-        if (releaseTransition(locator.status as HoldView['status']) === 'REPLAY') return toHoldView(locator);
-
-        await this.lockWallets(tx, [locator.walletId]);
-        const [hold] = await tx.select().from(walletHolds)
-          .where(eq(walletHolds.paymentId, input.paymentId)).for('update');
-        if (!hold) throw new EntityNotFoundError('The hold does not exist.', 'HOLD_NOT_FOUND');
-        if (releaseTransition(hold.status as HoldView['status']) === 'REPLAY') return toHoldView(hold);
-
-        const releaseTransaction = LedgerTransaction.create({
-          reference: `release:${input.paymentId}`,
-          description: input.reason?.trim() || 'Release held funds',
-          entries: [
-            { walletId: hold.walletId, amount: hold.amount, bucket: 'AVAILABLE', entryType: 'HOLD_RELEASE', holdId: hold.id, paymentId: hold.paymentId },
-            { walletId: hold.walletId, amount: `-${hold.amount}`, bucket: 'HELD', entryType: 'HOLD_RELEASE', holdId: hold.id, paymentId: hold.paymentId },
-          ],
-        }).toInput();
-        await this.insertLedgerTransaction(tx, releaseTransaction);
-        const now = new Date();
-        const [updated] = await tx.update(walletHolds).set({
-          status: 'RELEASED', releasedAt: now, updatedAt: now,
-        }).where(sql`${walletHolds.id} = ${hold.id} AND ${walletHolds.status} = 'ACTIVE'`).returning();
-        if (!updated) throw new ConflictDomainError('The hold is no longer active.', 'HOLD_NOT_ACTIVE');
-        await auditFactory.forTransaction(tx).record({
-          action: 'wallet.hold.released', entityType: 'hold', entityId: hold.id,
-          actorId: input.actorId,
-          details: { paymentId: input.paymentId, walletId: hold.walletId, amount: hold.amount, reason: input.reason?.trim() || null },
-        });
-        return toHoldView(updated);
-      });
+      return await this.runInTransaction(options?.transaction, (tx) =>
+        this.releaseHoldInTransaction(tx, input, auditFactory),
+      );
     } catch (error) {
       throw mapLedgerWriteError(error);
     }
+  }
+
+  private async captureHoldInTransaction(
+    tx: DatabaseExecutor,
+    input: CaptureHoldInput,
+    auditFactory: AuditTransactionFactory,
+  ): Promise<HoldView> {
+    const [locator] = await tx.select().from(walletHolds).where(eq(walletHolds.paymentId, input.paymentId));
+    if (!locator) throw new EntityNotFoundError('The hold does not exist.', 'HOLD_NOT_FOUND');
+    if (captureTransition(locator.status as HoldView['status']) === 'REPLAY') return toHoldView(locator);
+
+    const amounts = validateCaptureAmounts(input, locator.amount);
+    if (amounts.commission !== '0.00' && !input.agentWalletId?.trim()) {
+      throw new EntityNotFoundError('The agent wallet is required for a positive commission.', 'AGENT_WALLET_NOT_FOUND');
+    }
+
+    const biller = await this.systemWallets.ensure(tx, 'BILLER_CLEARING', `biller:${input.billerId}`);
+    const platform = amounts.platformFee === '0.00'
+      ? undefined
+      : await this.systemWallets.ensure(tx, 'PLATFORM_FEE', 'platform:fee');
+    const [agent] = amounts.commission === '0.00'
+      ? []
+      : await tx.select().from(wallets).where(eq(wallets.id, input.agentWalletId!));
+    if (amounts.commission !== '0.00' && (!agent || agent.walletType !== 'AGENT')) {
+      throw new EntityNotFoundError('The agent wallet does not exist.', 'AGENT_WALLET_NOT_FOUND');
+    }
+
+    await this.lockWallets(tx, [
+      locator.walletId,
+      biller.id,
+      ...(platform ? [platform.id] : []),
+      ...(agent ? [agent.id] : []),
+    ]);
+    const [hold] = await tx.select().from(walletHolds)
+      .where(eq(walletHolds.paymentId, input.paymentId)).for('update');
+    if (!hold) throw new EntityNotFoundError('The hold does not exist.', 'HOLD_NOT_FOUND');
+    if (captureTransition(hold.status as HoldView['status']) === 'REPLAY') return toHoldView(hold);
+
+    const confirmedAmounts = validateCaptureAmounts(input, hold.amount);
+    const entries = [
+      { walletId: hold.walletId, amount: `-${hold.amount}`, bucket: 'HELD' as const, entryType: 'CHARGE' as const, holdId: hold.id, paymentId: hold.paymentId },
+      { walletId: biller.id, amount: confirmedAmounts.billAmount, bucket: 'AVAILABLE' as const, entryType: 'CHARGE' as const, holdId: hold.id, paymentId: hold.paymentId },
+      ...(confirmedAmounts.platformFee === '0.00' || !platform ? [] : [{ walletId: platform.id, amount: confirmedAmounts.platformFee, bucket: 'AVAILABLE' as const, entryType: 'FEE_INCOME' as const, holdId: hold.id, paymentId: hold.paymentId }]),
+      ...(confirmedAmounts.commission === '0.00' || !agent ? [] : [{ walletId: agent.id, amount: confirmedAmounts.commission, bucket: 'AVAILABLE' as const, entryType: 'COMMISSION' as const, holdId: hold.id, paymentId: hold.paymentId }]),
+    ];
+    const captureTransaction = LedgerTransaction.create({
+      reference: `capture:${input.paymentId}`,
+      description: `Capture payment for biller ${input.billerId}`,
+      entries,
+    }).toInput();
+    await this.insertLedgerTransaction(tx, captureTransaction);
+
+    const now = new Date();
+    const [updated] = await tx.update(walletHolds).set({
+      status: 'CAPTURED', capturedAt: now, updatedAt: now,
+    }).where(sql`${walletHolds.id} = ${hold.id} AND ${walletHolds.status} = 'ACTIVE'`).returning();
+    if (!updated) throw new ConflictDomainError('The hold is no longer active.', 'HOLD_NOT_ACTIVE');
+    await auditFactory.forTransaction(tx).record({
+      action: 'wallet.hold.captured', entityType: 'hold', entityId: hold.id,
+      actorId: input.actorId,
+      details: {
+        paymentId: input.paymentId, walletId: hold.walletId, billerId: input.billerId,
+        billAmount: confirmedAmounts.billAmount, fee: confirmedAmounts.fee,
+        commission: confirmedAmounts.commission, platformFee: confirmedAmounts.platformFee,
+        agentWalletId: input.agentWalletId ?? null,
+      },
+    });
+    return toHoldView(updated);
+  }
+
+  private async releaseHoldInTransaction(
+    tx: DatabaseExecutor,
+    input: ReleaseHoldInput,
+    auditFactory: AuditTransactionFactory,
+  ): Promise<HoldView> {
+    const [locator] = await tx.select().from(walletHolds).where(eq(walletHolds.paymentId, input.paymentId));
+    if (!locator) throw new EntityNotFoundError('The hold does not exist.', 'HOLD_NOT_FOUND');
+    if (releaseTransition(locator.status as HoldView['status']) === 'REPLAY') return toHoldView(locator);
+
+    await this.lockWallets(tx, [locator.walletId]);
+    const [hold] = await tx.select().from(walletHolds)
+      .where(eq(walletHolds.paymentId, input.paymentId)).for('update');
+    if (!hold) throw new EntityNotFoundError('The hold does not exist.', 'HOLD_NOT_FOUND');
+    if (releaseTransition(hold.status as HoldView['status']) === 'REPLAY') return toHoldView(hold);
+
+    const releaseTransaction = LedgerTransaction.create({
+      reference: `release:${input.paymentId}`,
+      description: input.reason?.trim() || 'Release held funds',
+      entries: [
+        { walletId: hold.walletId, amount: hold.amount, bucket: 'AVAILABLE', entryType: 'HOLD_RELEASE', holdId: hold.id, paymentId: hold.paymentId },
+        { walletId: hold.walletId, amount: `-${hold.amount}`, bucket: 'HELD', entryType: 'HOLD_RELEASE', holdId: hold.id, paymentId: hold.paymentId },
+      ],
+    }).toInput();
+    await this.insertLedgerTransaction(tx, releaseTransaction);
+    const now = new Date();
+    const [updated] = await tx.update(walletHolds).set({
+      status: 'RELEASED', releasedAt: now, updatedAt: now,
+    }).where(sql`${walletHolds.id} = ${hold.id} AND ${walletHolds.status} = 'ACTIVE'`).returning();
+    if (!updated) throw new ConflictDomainError('The hold is no longer active.', 'HOLD_NOT_ACTIVE');
+    await auditFactory.forTransaction(tx).record({
+      action: 'wallet.hold.released', entityType: 'hold', entityId: hold.id,
+      actorId: input.actorId,
+      details: { paymentId: input.paymentId, walletId: hold.walletId, amount: hold.amount, reason: input.reason?.trim() || null },
+    });
+    return toHoldView(updated);
   }
 
   private async insertLedgerTransaction(
@@ -327,6 +353,16 @@ export class DrizzleWalletLedgerRepository
     if (rows.length !== distinct.length) {
       throw new EntityNotFoundError('A wallet does not exist.', 'WALLET_NOT_FOUND');
     }
+  }
+
+  private async runInTransaction<T>(
+    transaction: unknown,
+    work: (tx: DatabaseExecutor) => Promise<T>,
+  ): Promise<T> {
+    if (transaction !== undefined) {
+      return work(this.executor(transaction));
+    }
+    return this.db.transaction((tx) => work(tx));
   }
 
   private executor(

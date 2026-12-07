@@ -96,16 +96,18 @@ erDiagram
     payment {
         uuid id PK
         varchar reference UK
-        uuid payer_id FK "logical"
-        uuid agent_id FK "logical"
-        uuid service_id FK "logical"
+        text customer_id FK "logical"
+        text biller_id FK "logical"
+        text agent_id FK "logical, optional"
+        uuid agent_wallet_id FK "logical, optional"
         varchar bill_account_ref "meter or phone number"
         varchar biller_reference
         decimal_18_2 amount
         decimal_18_2 fee
+        decimal_18_2 commission
         decimal_18_2 total
         varchar status "INITIATED ... REFUNDED"
-        varchar failure_reason
+        text failure_reason
         bigint version "optimistic lock"
         timestamp created_at
         timestamp updated_at
@@ -113,10 +115,11 @@ erDiagram
     payment_history {
         uuid id PK
         uuid payment_id FK
+        bigint payment_version UK "with payment_id"
         varchar from_status
         varchar to_status
         varchar trigger_event
-        varchar note
+        text note
         timestamp occurred_at
     }
     idempotency_record {

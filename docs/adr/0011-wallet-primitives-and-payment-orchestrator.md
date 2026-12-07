@@ -41,6 +41,15 @@ The transition table in `payment-transition-table.ts` remains the single source 
 
 #34/#35 test holds, balances, idempotency, locking and zero-sum without a payment table. #56 tests the state transitions and biller ordering. This keeps each issue’s failure surface small.
 
+## Update (2026-12-07, #49)
+
+The “no payment table” part of this decision was true for #34/#35, but #49 now
+adds minimal payment persistence (`payments.payment`,
+`payments.payment_history`) and the central `BillerOutcomeHandler`. The
+orchestrator boundary is unchanged: #56 still owns `INITIATED`, `FUNDS_HELD` and
+the dispatch to `SENT_TO_BILLER`; #49 only converges outcomes that arrive after
+dispatch. See ADR 0013.
+
 ## Consequences
 
 - #34/#35 can merge before payment persistence exists.

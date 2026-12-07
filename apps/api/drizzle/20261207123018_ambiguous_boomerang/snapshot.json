@@ -1,0 +1,840 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "2aa51405-f16e-4a19-9ea4-bd176baa7c14",
+  "prevIds": [
+    "5ec3e01f-b472-4c1e-ac94-150b647f157f"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_schema",
+      "statementTarget": [
+        "schema",
+        "payments"
+      ],
+      "writes": [
+        "s|sch|payments",
+        "n|sch|payments",
+        "e|sch|payments"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "payments",
+        "payment_history"
+      ],
+      "writes": [
+        "s|tbl|payments.payment_history",
+        "n|tbl|payments.payment_history",
+        "e|tbl|payments.payment_history",
+        "n|rel|payments.payment_history",
+        "n|type|payments.payment_history",
+        "n|rel|payments.payment_history_pkey"
+      ],
+      "reads": [
+        "n|sch|payments"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "payments",
+        "payment"
+      ],
+      "writes": [
+        "s|tbl|payments.payment",
+        "n|tbl|payments.payment",
+        "e|tbl|payments.payment",
+        "n|rel|payments.payment",
+        "n|type|payments.payment",
+        "n|rel|payments.payment_pkey"
+      ],
+      "reads": [
+        "n|sch|payments"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "payments",
+        "payment_history",
+        "payment_history_payment_version_uq"
+      ],
+      "writes": [
+        "s|idx|payments.payment_history_payment_version_uq",
+        "n|idx|payments.payment_history_payment_version_uq",
+        "e|idx|payments.payment_history_payment_version_uq",
+        "n|rel|payments.payment_history_payment_version_uq"
+      ],
+      "reads": [
+        "n|tbl|payments.payment_history",
+        "n|sch|payments",
+        "n|col|payments.payment_history.payment_id",
+        "n|col|payments.payment_history.payment_version"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "payments",
+        "payment_history",
+        "payment_history_payment_id_idx"
+      ],
+      "writes": [
+        "s|idx|payments.payment_history_payment_id_idx",
+        "n|idx|payments.payment_history_payment_id_idx",
+        "e|idx|payments.payment_history_payment_id_idx",
+        "n|rel|payments.payment_history_payment_id_idx"
+      ],
+      "reads": [
+        "n|tbl|payments.payment_history",
+        "n|sch|payments",
+        "n|col|payments.payment_history.payment_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "payments",
+        "payment",
+        "payments_reference_uq"
+      ],
+      "writes": [
+        "s|idx|payments.payments_reference_uq",
+        "n|idx|payments.payments_reference_uq",
+        "e|idx|payments.payments_reference_uq",
+        "n|rel|payments.payments_reference_uq"
+      ],
+      "reads": [
+        "n|tbl|payments.payment",
+        "n|sch|payments",
+        "n|col|payments.payment.reference"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "payments",
+        "payment",
+        "payments_customer_id_idx"
+      ],
+      "writes": [
+        "s|idx|payments.payments_customer_id_idx",
+        "n|idx|payments.payments_customer_id_idx",
+        "e|idx|payments.payments_customer_id_idx",
+        "n|rel|payments.payments_customer_id_idx"
+      ],
+      "reads": [
+        "n|tbl|payments.payment",
+        "n|sch|payments",
+        "n|col|payments.payment.customer_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "payments",
+        "payment",
+        "payments_status_idx"
+      ],
+      "writes": [
+        "s|idx|payments.payments_status_idx",
+        "n|idx|payments.payments_status_idx",
+        "e|idx|payments.payments_status_idx",
+        "n|rel|payments.payments_status_idx"
+      ],
+      "reads": [
+        "n|tbl|payments.payment",
+        "n|sch|payments",
+        "n|col|payments.payment.status"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "payments",
+        "payment_history"
+      ],
+      "writes": [
+        "s|fk|payments.payment_history.payment_history_payment_id_payment_id_fkey",
+        "n|fk|payments.payment_history.payment_history_payment_id_payment_id_fkey",
+        "e|fk|payments.payment_history.payment_history_payment_id_payment_id_fkey",
+        "n|con|payments.payment_history.payment_history_payment_id_payment_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|payments.payment_history",
+        "n|sch|payments",
+        "n|tbl|payments.payment",
+        "n|sch|payments",
+        "n|col|payments.payment_history.payment_id",
+        "n|col|payments.payment.id",
+        "e|uniqueness|payments.payment.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "name": "payments",
+        "entityType": "schemas"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "name": "payment_history",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "name": "payment",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment_history",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment_history",
+        "name": "payment_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment_history",
+        "name": "payment_version",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment_history",
+        "name": "from_status",
+        "type": "varchar(24)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment_history",
+        "name": "to_status",
+        "type": "varchar(24)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment_history",
+        "name": "trigger_event",
+        "type": "varchar(64)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment_history",
+        "name": "note",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment_history",
+        "name": "occurred_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "reference",
+        "type": "varchar(100)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "customer_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "biller_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "agent_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "agent_wallet_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "bill_account_ref",
+        "type": "varchar(200)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "biller_reference",
+        "type": "varchar(200)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "amount",
+        "type": "numeric(19,2)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "fee",
+        "type": "numeric(19,2)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "commission",
+        "type": "numeric(19,2)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "total",
+        "type": "numeric(19,2)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "status",
+        "type": "varchar(24)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "failure_reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "version",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment_history",
+        "name": "payment_history_payment_version_uq",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "payment_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "payment_version",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment_history",
+        "name": "payment_history_payment_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "payment_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "payments_reference_uq",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "reference",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "payments_customer_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "customer_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "payments_status_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment_history",
+        "name": "payment_history_payment_id_payment_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "payment_id"
+        ],
+        "schemaTo": "payments",
+        "tableTo": "payment",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment_history",
+        "name": "payment_history_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "payment_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "payments_status_check",
+        "value": "\"status\" IN ('INITIATED', 'FUNDS_HELD', 'SENT_TO_BILLER', 'COMPLETED', 'REJECTED', 'FAILED', 'UNKNOWN', 'REFUNDED')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "payments_amount_positive_ck",
+        "value": "\"amount\" > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "payments_fee_non_negative_ck",
+        "value": "\"fee\" >= 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "payments_commission_ck",
+        "value": "\"commission\" >= 0 AND \"commission\" <= \"fee\"",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "payments_total_ck",
+        "value": "\"total\" > 0 AND \"total\" = \"amount\" + \"fee\"",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "payments_version_non_negative_ck",
+        "value": "\"version\" >= 0",
+        "entityType": "checks"
+      }
+    }
+  ]
+}
