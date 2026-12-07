@@ -34,6 +34,11 @@ import { AuditModule } from '../../audit/index.js';
       inject: [WALLET_HOLD_PORT],
     },
   ],
-  exports: [WalletLedgerService, WalletHoldService, WALLET_PROVISIONING_PORT],
+  exports: [
+    WalletLedgerService,
+    WalletHoldService,
+    WALLET_PROVISIONING_PORT,
+    WALLET_HOLD_PORT,
+  ],
 })
 export class WalletLedgerModule {}

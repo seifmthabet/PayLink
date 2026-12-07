@@ -1,6 +1,27 @@
 import { Module } from '@nestjs/common';
 import { SystemClock, type Clock } from '@repo/shared-kernel';
 
+import {
+  AUDIT_TRANSACTION_FACTORY,
+  AuditModule,
+  type AuditTransactionFactory,
+} from '../audit/index.js';
+import { DATABASE_CONNECTION, type Database } from '../../database/index.js';
+import {
+  OUTBOX_WRITER,
+  OutboxModule,
+  type OutboxWriter,
+} from '../outbox/index.js';
+import { WALLET_HOLD_PORT, WalletsModule } from '../wallets/index.js';
+import { BillerOutcomeHandler } from './application/biller-outcome.handler.js';
+import {
+  BILLER_OUTCOME_LOGGER,
+  PAYMENT_OUTCOME_HANDLER,
+  PAYMENT_OUTCOME_TRANSACTION_PORT,
+  type BillerOutcomeLogger,
+  type BillerOutcomeSettlement,
+  type PaymentOutcomeTransactionPort,
+} from './application/biller-outcome.port.js';
 import { IdempotencyService } from './application/idempotency.service.js';
 import {
   IDEMPOTENCY_STORE,
@@ -12,10 +33,13 @@ import {
   type Sleeper,
 } from './application/sleeper.port.js';
 import { DrizzleIdempotencyStore } from './infrastructure/drizzle-idempotency.store.js';
+import { DrizzlePaymentOutcomeTransaction } from './infrastructure/drizzle-payment-outcome.transaction.js';
+import { NestBillerOutcomeLogger } from './infrastructure/nest-biller-outcome.logger.js';
 
 const CLOCK = Symbol('CLOCK');
 
 @Module({
+  imports: [AuditModule, OutboxModule, WalletsModule],
   providers: [
     { provide: CLOCK, useValue: new SystemClock() },
     { provide: SLEEPER, useValue: new TimeoutSleeper() },
@@ -31,7 +55,56 @@ const CLOCK = Symbol('CLOCK');
         new IdempotencyService(store, clock, sleeper),
       inject: [IDEMPOTENCY_STORE, CLOCK, SLEEPER],
     },
+    {
+      provide: PAYMENT_OUTCOME_TRANSACTION_PORT,
+      useFactory: (
+        db: Database,
+        auditFactory: AuditTransactionFactory,
+        outbox: OutboxWriter,
+        clock: Clock,
+      ): PaymentOutcomeTransactionPort =>
+        new DrizzlePaymentOutcomeTransaction(
+          db,
+          auditFactory,
+          outbox,
+          clock,
+        ),
+      inject: [DATABASE_CONNECTION, AUDIT_TRANSACTION_FACTORY, OUTBOX_WRITER, CLOCK],
+    },
+    {
+      provide: BILLER_OUTCOME_LOGGER,
+      useClass: NestBillerOutcomeLogger,
+    },
+    {
+      provide: BillerOutcomeHandler,
+      useFactory: (
+        transactions: PaymentOutcomeTransactionPort,
+        settlement: BillerOutcomeSettlement,
+        logger: BillerOutcomeLogger,
+        clock: Clock,
+      ): BillerOutcomeHandler =>
+        new BillerOutcomeHandler(
+          transactions,
+          settlement,
+          logger,
+          clock,
+        ),
+      inject: [
+        PAYMENT_OUTCOME_TRANSACTION_PORT,
+        WALLET_HOLD_PORT,
+        BILLER_OUTCOME_LOGGER,
+        CLOCK,
+      ],
+    },
+    {
+      provide: PAYMENT_OUTCOME_HANDLER,
+      useExisting: BillerOutcomeHandler,
+    },
   ],
-  exports: [IdempotencyService],
+  exports: [
+    IdempotencyService,
+    BillerOutcomeHandler,
+    PAYMENT_OUTCOME_HANDLER,
+  ],
 })
 export class PaymentsModule {}

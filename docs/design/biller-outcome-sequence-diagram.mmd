@@ -1,0 +1,66 @@
+sequenceDiagram
+    autonumber
+    participant BI as Biller Integration
+    participant OH as BillerOutcomeHandler
+    participant PR as Payment repository
+    participant WH as Wallet hold adapter
+    participant AL as Audit
+    participant OB as Outbox
+    participant DB as PostgreSQL
+
+    Note over BI,OH: One entry point for sync responses, callbacks, re-queries and reconciliation
+    BI->>OH: applyBillerOutcome(paymentId, reference, status, reason, metadata)
+
+    alt status is UNKNOWN
+        OH-->>BI: IGNORED / STILL_PENDING
+        Note right of OH: No payment, wallet, audit or outbox write
+    else status is COMPLETED or FAILED
+        OH->>DB: BEGIN
+        OH->>PR: findByIdForUpdate(paymentId)
+        PR->>DB: SELECT payment ... FOR UPDATE
+        DB-->>PR: row + version
+        PR-->>OH: Payment aggregate
+
+        alt payment not found
+            OH->>DB: COMMIT (nothing changed)
+            OH-->>BI: REJECTED / NOT_FOUND
+        else payment is COMPLETED or REFUNDED
+            OH->>DB: COMMIT (nothing changed)
+            OH-->>BI: IGNORED / DUPLICATE or FINAL_STATE
+        else payment is durable FAILED
+            OH->>DB: COMMIT (nothing changed)
+            OH-->>BI: REJECTED / ILLEGAL_TRANSITION
+            Note right of OH: Recovery is a separate compensation flow
+        else payment is SENT_TO_BILLER or UNKNOWN
+            OH->>OH: Payment.apply(trigger)
+
+            alt outcome is FAILED
+                OH->>OH: Payment.apply(HOLD_RELEASED)
+                Note right of OH: Memory reaches REFUNDED before persisting
+            end
+
+            OH->>PR: save(payment, expectedVersion, expectedStatus)
+            PR->>DB: UPDATE ... WHERE id AND version AND status RETURNING
+            alt version/status guard does not match
+                OH->>DB: ROLLBACK
+                OH-->>BI: REJECTED / VERSION_CONFLICT
+            else guard matches
+                alt outcome is COMPLETED
+                    OH->>WH: captureHold(paymentId, amount, fee, commission, tx)
+                    WH->>DB: lock wallets ascending, then hold
+                    WH->>DB: insert capture ledger transaction
+                    WH->>AL: wallet.hold.captured (same tx)
+                    OH->>OB: enqueue payment.completed (same tx)
+                else outcome is FAILED
+                    OH->>WH: releaseHold(paymentId, reason, tx)
+                    WH->>DB: lock wallet, then hold
+                    WH->>DB: insert release ledger transaction
+                    WH->>AL: wallet.hold.released (same tx)
+                    OH->>OB: enqueue payment.failed (same tx)
+                end
+                OH->>AL: payment.outcome.applied (same tx)
+                OH->>DB: COMMIT
+                OH-->>BI: APPLIED / COMPLETED or REFUNDED
+            end
+        end
+    end

@@ -3,10 +3,11 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
+    env_file:
+      - ./apps/api/.env
     environment:
       DATABASE_URL: postgres://postgres:dev@db:5432/paylink
       RABBITMQ_URL: amqp://paylink:dev@rabbitmq:5672
-      JWT_SECRET: ${JWT_SECRET:-local-dev-jwt-secret-0123456789abcdef}
     ports:
       - "3000:3000"
     depends_on:
@@ -14,6 +15,26 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+  
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    env_file:
+      - ./apps/api/.env
+    command: ["pnpm", "db:migrate"]
+    environment:
+      DATABASE_URL: postgres://postgres:dev@db:5432/paylink
+      RABBITMQ_URL: amqp://paylink:dev@rabbitmq:5672
+      JWT_SECRET: ${JWT_SECRET:-local-dev-jwt-secret-0123456789abcdef}
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: "no"
   db:
     image: postgres:18-alpine
     environment:

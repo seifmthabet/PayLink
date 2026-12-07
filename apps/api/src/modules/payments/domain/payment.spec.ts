@@ -23,8 +23,11 @@ const CREATED_AT = new Date('2026-01-01T00:00:00.000Z');
 const props: PaymentProps = {
   id: 'payment-1',
   reference: 'PAY-1',
+  customerId: 'customer-1',
+  billerId: 'biller-1',
   amount: new Money('10.00', 'EGP'),
   fee: new Money('1.00', 'EGP'),
+  commission: new Money('0.40', 'EGP'),
   total: new Money('11.00', 'EGP'),
 };
 
@@ -37,6 +40,7 @@ function makePayment(
       ...props,
       status,
       version: 0,
+      failureReason: null,
       createdAt: CREATED_AT,
       updatedAt: CREATED_AT,
       history: [],
@@ -209,6 +213,7 @@ describe('Payment history', () => {
         toStatus: 'FUNDS_HELD',
         trigger: PaymentTrigger.FRAUD_CHECKS_PASSED_AND_FUNDS_AVAILABLE,
         note: 'fraud checks passed',
+        version: 1,
         occurredAt: FIXED_NOW,
       });
     }
@@ -243,5 +248,64 @@ describe('Payment history', () => {
     history.length = 0;
 
     expect(payment.history).toHaveLength(1);
+  });
+});
+
+describe('Payment outcome details', () => {
+  it('keeps the failure reason through the release transition', () => {
+    const payment = makePayment('SENT_TO_BILLER');
+
+    payment.apply(PaymentTrigger.BILLER_REFUSED, {
+      failureReason: 'biller refused the account',
+    });
+    payment.apply(PaymentTrigger.HOLD_RELEASED);
+
+    expect(payment.status).toBe('REFUNDED');
+    expect(payment.failureReason).toBe('biller refused the account');
+  });
+
+  it('clears the failure reason and records the biller reference on success', () => {
+    const payment = makePayment('UNKNOWN');
+    payment.apply(PaymentTrigger.BILLER_LATER_REFUSED_OR_NOT_FOUND, {
+      failureReason: 'not found yet',
+    });
+
+    payment.apply(PaymentTrigger.HOLD_RELEASED);
+
+    const recovered = makePayment('UNKNOWN');
+    recovered.apply(PaymentTrigger.BILLER_LATER_CONFIRMED, {
+      billerReference: 'biller-ref-42',
+    });
+
+    expect(recovered.status).toBe('COMPLETED');
+    expect(recovered.failureReason).toBeNull();
+    expect(recovered.billerReference).toBe('biller-ref-42');
+    expect(payment.failureReason).toBe('not found yet');
+  });
+
+  it('round-trips settlement metadata through a snapshot', () => {
+    const payment = Payment.create(
+      {
+        ...props,
+        agentId: 'agent-1',
+        agentWalletId: 'wallet-agent-1',
+        billAccountRef: 'meter-42',
+        billerReference: 'biller-ref-1',
+      },
+      new FixedClock(FIXED_NOW),
+    );
+
+    const snapshot = payment.toSnapshot();
+
+    expect(snapshot).toMatchObject({
+      customerId: 'customer-1',
+      billerId: 'biller-1',
+      agentId: 'agent-1',
+      agentWalletId: 'wallet-agent-1',
+      billAccountRef: 'meter-42',
+      billerReference: 'biller-ref-1',
+      version: 0,
+      failureReason: null,
+    });
   });
 });

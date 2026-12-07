@@ -14,5 +14,7 @@ export interface PaymentHistoryEntry {
   readonly toStatus: PaymentStatus;
   readonly trigger: PaymentTrigger;
   readonly note?: string;
+  /** Payment version after the transition. Orders history deterministically. */
+  readonly version: number;
   readonly occurredAt: Date;
 }
