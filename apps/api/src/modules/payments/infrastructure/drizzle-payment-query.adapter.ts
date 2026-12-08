@@ -95,19 +95,17 @@ function toPaymentCoreView(
         metadata: {},
         persisted: false,
       },
-      ...history.map(
-        (entry): PaymentHistoryView => ({
-          id: entry.id,
-          fromStatus: entry.fromStatus as PaymentStatus,
-          toStatus: entry.toStatus as PaymentStatus,
-          event: entry.triggerEvent,
-          occurredAt: entry.occurredAt,
-          note: entry.note,
-          actorId: entry.actorId,
-          metadata: (entry.metadata as Record<string, unknown> | null) ?? {},
-          persisted: true,
-        }),
-      ),
+      ...history.map((entry): PaymentHistoryView => ({
+        id: entry.id,
+        fromStatus: entry.fromStatus as PaymentStatus,
+        toStatus: entry.toStatus as PaymentStatus,
+        event: entry.triggerEvent,
+        occurredAt: entry.occurredAt,
+        note: entry.note,
+        actorId: entry.actorId,
+        metadata: (entry.metadata as Record<string, unknown> | null) ?? {},
+        persisted: true,
+      })),
     ],
   };
 }
