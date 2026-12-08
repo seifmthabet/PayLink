@@ -2,6 +2,7 @@ export { BillerCatalogModule } from './biller-catalog.module.js';
 export {
   CATALOG_QUERY_PORT,
   type BillerDetailsView,
+  type BillerIdentityView,
   type BillerInputFieldView,
   type BillerListItem,
   type BillerServiceView,

@@ -26,6 +26,7 @@ import { SettingsModule } from './modules/settings/index.js';
 import { PaymentsModule } from './modules/payments/index.js';
 import { WalletsModule } from './modules/wallets/index.js';
 import { OutboxModule } from './modules/outbox/index.js';
+import { BillerIntegrationModule } from './modules/biller-integration/index.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -73,6 +74,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     PaymentsModule,
     WalletsModule,
     OutboxModule,
+    BillerIntegrationModule,
   ],
   controllers: [HealthController],
   providers: [

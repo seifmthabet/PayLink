@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Envelope } from '@repo/contracts';
-import { eq, sql } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import { DomainValidationError } from '../../../common/errors/domain.error.js';
 import {
   DATABASE_CONNECTION,
@@ -8,10 +8,12 @@ import {
   type DatabaseExecutor,
 } from '../../../database/index.js';
 import type {
+  OutboxPaymentEventReadPort,
   OutboxRecord,
   OutboxRelayStore,
   OutboxTransaction,
   OutboxWriter,
+  PaymentEventPublicationView,
 } from '../application/outbox.port.js';
 import { outboxMessages } from './outbox.schema.js';
 
@@ -37,7 +39,9 @@ function isDatabaseExecutor(value: unknown): value is DatabaseExecutor {
 }
 
 @Injectable()
-export class DrizzleOutboxStore implements OutboxWriter, OutboxRelayStore {
+export class DrizzleOutboxStore
+  implements OutboxWriter, OutboxRelayStore, OutboxPaymentEventReadPort
+{
   constructor(@Inject(DATABASE_CONNECTION) private readonly db: Database) {}
 
   async enqueue<T>(
@@ -114,6 +118,35 @@ export class DrizzleOutboxStore implements OutboxWriter, OutboxRelayStore {
         payload: row.payload,
       },
     }));
+  }
+
+  async listForPayment(
+    paymentId: string,
+  ): Promise<readonly PaymentEventPublicationView[]> {
+    const rows = await this.db
+      .select({
+        id: outboxMessages.id,
+        eventType: outboxMessages.type,
+        attempts: outboxMessages.attempts,
+        createdAt: outboxMessages.createdAt,
+        publishedAt: outboxMessages.publishedAt,
+        lastError: outboxMessages.lastError,
+      })
+      .from(outboxMessages)
+      .where(sql`${outboxMessages.payload} ->> 'paymentId' = ${paymentId}`)
+      .orderBy(asc(outboxMessages.createdAt), asc(outboxMessages.id));
+
+    return rows.map(
+      (row): PaymentEventPublicationView => ({
+        id: row.id,
+        eventType: row.eventType,
+        status: row.publishedAt === null ? 'pending' : 'published',
+        attempts: row.attempts,
+        createdAt: row.createdAt,
+        publishedAt: row.publishedAt,
+        lastPublishError: row.lastError,
+      }),
+    );
   }
 
   async markPublished(id: string): Promise<void> {

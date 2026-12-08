@@ -157,17 +157,23 @@ class InputField {
 class Payment {
   +UUID id
   +String reference
+  +String customerId
+  +String billerId
+  +String agentId
+  +UUID agentWalletId
   +String billAccountRef
   +String billerReference
   +Money amount
   +Money fee
+  +Money commission
   +Money total
   +PaymentStatus status
   +String failureReason
   +long version
   +Instant createdAt
   +Instant updatedAt
-  +apply(PaymentTrigger) void
+  +apply(PaymentTrigger, PaymentApplyOptions) PaymentTransitionResult
+  +toSnapshot() PaymentSnapshot
 }
 class PaymentStatus {
   <<enumeration>>
@@ -185,7 +191,39 @@ class PaymentHistoryEntry {
   +PaymentStatus toStatus
   +PaymentTrigger trigger
   +String note
-  +Instant at
+  +String actorId
+  +Map metadata
+  +long version
+  +Instant occurredAt
+}
+class GetPaymentByReferenceService {
+  <<ApplicationService>>
+  +execute(String reference, PaymentAccessScope scope) PaymentDetailView
+}
+class PaymentQueryPort {
+  <<interface>>
+  +findByReference(String reference, PaymentAccessScope scope) PaymentCoreView
+}
+class BillerOutcomeHandler {
+  +handleOutcome(PaymentOutcome) void
+  +applyBillerOutcome(PaymentOutcome) PaymentOutcomeResult
+}
+class PaymentOutcome {
+  +String paymentId
+  +String reference
+  +PaymentOutcomeStatus status
+  +String reason
+  +PaymentOutcomeSource source
+  +String actorId
+  +PaymentOutcomeMetadata metadata
+}
+class PaymentOutcomeResult {
+  +PaymentOutcomeDisposition disposition
+  +PaymentOutcomeReason reason
+  +PaymentStatus previousStatus
+  +PaymentStatus currentStatus
+  +long version
+  +int appliedTransitions
 }
 class IdempotencyRecord {
   +String key
@@ -337,6 +375,14 @@ Payment "1" --> "0..*" Refund
 Payment ..> FeeQuote : priced by
 Payment --> PaymentStatus
 Payment ..> Money
+BillerOutcomeHandler ..> Payment : locks and applies
+BillerOutcomeHandler ..> PaymentOutcome : converges
+BillerOutcomeHandler ..> PaymentOutcomeResult : returns
+GetPaymentByReferenceService ..> PaymentQueryPort : reads through
+GetPaymentByReferenceService ..> PaymentDetailView : returns
+PaymentQueryPort ..> Payment : reads by reference
+PaymentQueryPort ..> PaymentHistoryEntry : reads
+PaymentOutcome --> PaymentStatus : maps to transition
 BillerCallback "0..*" ..> "1" Payment : confirms
 Commission "0..*" --> "1" Agent : earned by
 Refund "0..*" --> "1" Wallet : credits

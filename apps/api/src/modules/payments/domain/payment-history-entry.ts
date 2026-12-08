@@ -14,5 +14,11 @@ export interface PaymentHistoryEntry {
   readonly toStatus: PaymentStatus;
   readonly trigger: PaymentTrigger;
   readonly note?: string;
+  /** Authenticated actor or system component that triggered the transition. */
+  readonly actorId?: string;
+  /** Small allowlisted transition context; never a raw biller payload. */
+  readonly metadata?: Readonly<Record<string, unknown>>;
+  /** Payment version after the transition. Orders history deterministically. */
+  readonly version: number;
   readonly occurredAt: Date;
 }
