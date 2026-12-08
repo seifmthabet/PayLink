@@ -3,6 +3,7 @@ import {
   bigint,
   check,
   index,
+  jsonb,
   numeric,
   pgSchema,
   text,
@@ -91,6 +92,18 @@ export const paymentHistory = paymentsSchema.table(
     toStatus: varchar('to_status', { length: 24 }).notNull(),
     triggerEvent: varchar('trigger_event', { length: 64 }).notNull(),
     note: text('note'),
+    /**
+     * Who triggered the transition: the authenticated actor id, or the system
+     * component id recorded by the outcome handler. Rows written before this
+     * column existed keep `NULL`.
+     */
+    actorId: varchar('actor_id', { length: 100 }),
+    /**
+     * Small, allowlisted context for the transition (for example the outcome
+     * source). Never a raw biller payload. Rows written before this column
+     * existed keep `{}`.
+     */
+    metadata: jsonb('metadata').notNull().default({}),
     occurredAt: timestamp('occurred_at', {
       withTimezone: true,
       mode: 'date',

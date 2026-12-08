@@ -222,6 +222,25 @@ describe('Payment history', () => {
     expect(payment.history).toHaveLength(1);
   });
 
+  it('records the actor and a frozen copy of the transition metadata', () => {
+    const payment = Payment.create(props, new FixedClock(FIXED_NOW));
+    const metadata: Record<string, unknown> = { source: 'CALLBACK' };
+
+    const result = payment.apply(
+      PaymentTrigger.FRAUD_CHECKS_PASSED_AND_FUNDS_AVAILABLE,
+      { actorId: '  callback-worker  ', metadata },
+    );
+    metadata.source = 'SYNC';
+
+    expect(result).toMatchObject({
+      applied: true,
+      historyEntry: {
+        actorId: 'callback-worker',
+        metadata: { source: 'CALLBACK' },
+      },
+    });
+  });
+
   it('does not write history for an illegal transition', () => {
     const payment = makePayment('INITIATED');
     const updatedAtBefore = payment.updatedAt;

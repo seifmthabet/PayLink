@@ -342,8 +342,38 @@ describe('BillerOutcomeHandler', () => {
     ]);
   });
 
-  it('recovers an UNKNOWN payment when the biller later refuses', async () => {
-    const { transactions, settlement, handler } = setup('UNKNOWN');
+  it('records the outcome actor and allowlisted metadata on each transition', async () => {
+    const { transactions, handler } = setup('SENT_TO_BILLER');
+
+    await handler.applyBillerOutcome(
+      outcome('FAILED', {
+        reason: 'biller refused',
+        source: 'CALLBACK',
+        actorId: 'callback-worker',
+        metadata: { billerReference: 'biller-ref-77', billAmount: '90.00' },
+      }),
+    );
+
+    const history =
+      transactions.repository.records.get('payment-1')?.history ?? [];
+
+    expect(history.slice(-2)).toMatchObject([
+      {
+        toStatus: 'FAILED',
+        actorId: 'callback-worker',
+        metadata: { source: 'CALLBACK', billerReference: 'biller-ref-77' },
+      },
+      {
+        toStatus: 'REFUNDED',
+        actorId: 'callback-worker',
+        metadata: { source: 'CALLBACK', billerReference: 'biller-ref-77' },
+      },
+    ]);
+    // Settlement amounts stay on the payment row, never in history metadata.
+    expect(history.at(-1)?.metadata).not.toHaveProperty('billAmount');
+  });
+
+  it('recovers an UNKNOWN payment when the biller later refuses', async () => {    const { transactions, settlement, handler } = setup('UNKNOWN');
 
     const result = await handler.applyBillerOutcome(outcome('FAILED'));
 

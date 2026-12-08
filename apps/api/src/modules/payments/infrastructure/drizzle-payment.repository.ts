@@ -111,6 +111,8 @@ export class DrizzlePaymentRepository implements PaymentOutcomeRepository {
           toStatus: entry.toStatus,
           triggerEvent: entry.trigger,
           note: entry.note ?? null,
+          actorId: entry.actorId ?? null,
+          metadata: entry.metadata ?? {},
           occurredAt: entry.occurredAt,
         })),
       )
@@ -175,6 +177,11 @@ function toSnapshot(
         toStatus: entry.toStatus as PaymentStatus,
         trigger: entry.triggerEvent as PaymentTrigger,
         ...(entry.note === null ? {} : { note: entry.note }),
+        ...(entry.actorId === null ? {} : { actorId: entry.actorId }),
+        ...(entry.metadata === null ||
+        Object.keys(entry.metadata as Record<string, unknown>).length === 0
+          ? {}
+          : { metadata: entry.metadata as Record<string, unknown> }),
         version: entry.paymentVersion,
         occurredAt: entry.occurredAt,
       }),
