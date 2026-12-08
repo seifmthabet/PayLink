@@ -36,6 +36,8 @@ import { OutboxRelay } from './infrastructure/outbox-relay.worker.js';
     {
       provide: PROCESSED_MESSAGE_STORE,
       useExisting: DrizzleProcessedMessageStore,
+    },
+    {
       provide: OUTBOX_PAYMENT_EVENT_READ_PORT,
       useExisting: DrizzleOutboxStore,
     },
