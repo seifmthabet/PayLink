@@ -3,6 +3,7 @@ import { and, asc, eq, inArray } from 'drizzle-orm';
 import { DATABASE_CONNECTION, type Database } from '../../../database/index.js';
 import type {
   BillerDetailsView,
+  BillerIdentityView,
   BillerInputFieldView,
   BillerListItem,
   BillerServiceView,
@@ -99,6 +100,23 @@ export class DrizzleCatalogQuery implements CatalogQueryPort {
     }));
 
     return { ...biller, services: serviceViews };
+  }
+
+  async findBillerById(id: string): Promise<BillerIdentityView | null> {
+    // No `is_active` filter on purpose: this backs historical payment reads,
+    // and a disabled biller must still be labelled on past payments.
+    const [biller] = await this.db
+      .select({
+        id: billers.id,
+        code: billers.code,
+        name: billers.name,
+        isActive: billers.isActive,
+      })
+      .from(billers)
+      .where(eq(billers.id, id))
+      .limit(1);
+
+    return biller ?? null;
   }
 
   async findActivePayableService(
