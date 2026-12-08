@@ -15,3 +15,4 @@
 | [0011](./0011-wallet-primitives-and-payment-orchestrator.md) | Wallet primitives first, payment lifecycle in the orchestrator | Accepted |
 | [0012](./0012-split-accounts-and-wallets-modules.md) | Split accounts and wallets into separate modules | Accepted |
 | [0013](./0013-biller-outcome-handler.md) | Biller outcome handler and minimal payment persistence | Accepted |
+| [0014](./0014-payment-reference-lookup.md) | Payment lookup by reference with complete history | Accepted |

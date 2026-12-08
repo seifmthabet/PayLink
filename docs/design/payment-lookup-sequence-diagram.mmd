@@ -1,0 +1,42 @@
+sequenceDiagram
+    autonumber
+    participant U as Customer / Agent / Support
+    participant G as JwtAuthProvider + RolesPolicy
+    participant C as Payment query controller
+    participant S as GetPaymentByReferenceService
+    participant P as PaymentQueryPort (payments)
+    participant L as PAYMENT_LEDGER_READ_PORT (wallets)
+    participant O as OUTBOX_PAYMENT_EVENT_READ_PORT (outbox)
+    participant B as CatalogQueryPort (biller-catalog)
+    participant DB as PostgreSQL
+
+    U->>G: GET /v1/payments/{reference} or /v1/support/payments/{reference}
+    G-->>C: authenticated user {id, role} or 401/403
+    C->>C: map role to PaymentAccessScope
+    C->>S: execute(reference, scope)
+    S->>P: findByReference(trim(reference), scope)
+
+    P->>DB: BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY
+    P->>DB: SELECT payment WHERE reference = $1 [AND customer_id = $2 | AND agent_id = $2]
+    alt no row
+        P->>DB: COMMIT
+        P-->>S: null
+        S-->>C: EntityNotFoundError PAYMENT_NOT_FOUND
+        C-->>U: 404 (identical for unknown and out-of-scope)
+    else row found
+        P->>DB: SELECT payment_history WHERE payment_id = $1 ORDER BY payment_version
+        P->>DB: COMMIT
+        P-->>S: PaymentCoreView with version-ordered history
+        par independent module reads
+            S->>L: listPaymentEntries(paymentId, ledgerScope)
+            S->>O: listForPayment(paymentId)
+            S->>B: findBillerById(billerId)
+        end
+        L-->>S: entries (own account / agent wallet / all)
+        O-->>S: publication rows (pending or published)
+        B-->>S: biller code, name, isActive or null
+        S->>S: assemble; currency from first ledger entry; notifications = []
+        S-->>C: PaymentDetailView
+        C->>C: toPaymentDetail(view, scope) applies the visibility matrix
+        C-->>U: 200 application/json
+    end

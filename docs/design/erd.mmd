@@ -120,6 +120,8 @@ erDiagram
         varchar to_status
         varchar trigger_event
         text note
+        varchar actor_id "nullable; actor or system component"
+        jsonb metadata "default {}"
         timestamp occurred_at
     }
     idempotency_record {
