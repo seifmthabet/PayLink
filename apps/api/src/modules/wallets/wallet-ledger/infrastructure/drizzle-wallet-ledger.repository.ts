@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { AuditTransactionFactory } from '../../../audit/index.js';
 import { AUDIT_TRANSACTION_FACTORY } from '../../../audit/index.js';
 import {
@@ -16,6 +16,9 @@ import type {
   CreateLedgerTransactionInput,
   LedgerEntryView,
   LedgerTransactionView,
+  PaymentLedgerEntryView,
+  PaymentLedgerReadPort,
+  PaymentLedgerScope,
   WalletLedgerPort,
   WalletView,
 } from '../application/wallet-ledger.port.js';
@@ -40,7 +43,11 @@ import { DrizzleSystemWalletRepository } from './drizzle-system-wallet.repositor
 
 @Injectable()
 export class DrizzleWalletLedgerRepository
-  implements WalletLedgerPort, WalletProvisioningPort, WalletHoldPort
+  implements
+    WalletLedgerPort,
+    WalletProvisioningPort,
+    WalletHoldPort,
+    PaymentLedgerReadPort
 {
   private readonly systemWallets = new DrizzleSystemWalletRepository();
 
@@ -122,6 +129,63 @@ export class DrizzleWalletLedgerRepository
       .from(ledgerEntries)
       .where(eq(ledgerEntries.walletId, walletId));
     return result ?? { available: '0.00', held: '0.00', total: '0.00' };
+  }
+
+  async listPaymentEntries(
+    paymentId: string,
+    scope: PaymentLedgerScope,
+  ): Promise<readonly PaymentLedgerEntryView[]> {
+    const predicates = [eq(ledgerEntries.paymentId, paymentId)];
+
+    if (scope.kind === 'account') {
+      predicates.push(eq(wallets.accountId, scope.accountId));
+    } else if (scope.kind === 'wallet') {
+      predicates.push(eq(wallets.id, scope.walletId));
+    }
+
+    // One query for the whole payment history: the wallet and ledger
+    // transaction rows are joined, never fetched per entry.
+    const rows = await this.db
+      .select({
+        id: ledgerEntries.id,
+        reference: ledgerTransactions.reference,
+        walletId: wallets.id,
+        accountId: wallets.accountId,
+        systemKey: wallets.systemKey,
+        walletType: wallets.walletType,
+        entryType: ledgerEntries.entryType,
+        bucket: ledgerEntries.bucket,
+        amount: ledgerEntries.amount,
+        currency: wallets.currency,
+        description: ledgerTransactions.description,
+        createdAt: ledgerEntries.createdAt,
+      })
+      .from(ledgerEntries)
+      .innerJoin(
+        ledgerTransactions,
+        eq(ledgerEntries.ledgerTransactionId, ledgerTransactions.id),
+      )
+      .innerJoin(wallets, eq(ledgerEntries.walletId, wallets.id))
+      .where(and(...predicates))
+      .orderBy(asc(ledgerEntries.createdAt), asc(ledgerEntries.id));
+
+    return rows.map(
+      (row): PaymentLedgerEntryView => ({
+        id: row.id,
+        reference: row.reference,
+        walletId: row.walletId,
+        accountId: row.accountId,
+        systemKey: row.systemKey,
+        walletType: row.walletType as WalletView['walletType'],
+        entryType: row.entryType,
+        bucket: row.bucket,
+        amount: row.amount,
+        direction: row.amount.startsWith('-') ? 'debit' : 'credit',
+        currency: row.currency,
+        description: row.description,
+        createdAt: row.createdAt,
+      }),
+    );
   }
 
   async holdFunds(input: HoldFundsInput): Promise<HoldView> {

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MessagingModule } from '../../messaging/index.js';
 import {
+  OUTBOX_PAYMENT_EVENT_READ_PORT,
   OUTBOX_RELAY_OPTIONS,
   OUTBOX_RELAY_STORE,
   OUTBOX_WRITER,
@@ -28,11 +29,15 @@ import { OutboxRelay } from './infrastructure/outbox-relay.worker.js';
       useExisting: DrizzleOutboxStore,
     },
     {
+      provide: OUTBOX_PAYMENT_EVENT_READ_PORT,
+      useExisting: DrizzleOutboxStore,
+    },
+    {
       provide: OUTBOX_RELAY_OPTIONS,
       useFactory: () => readOutboxRelayOptions(),
     },
     OutboxRelay,
   ],
-  exports: [OUTBOX_WRITER],
+  exports: [OUTBOX_WRITER, OUTBOX_PAYMENT_EVENT_READ_PORT],
 })
 export class OutboxModule {}

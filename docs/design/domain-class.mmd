@@ -191,8 +191,18 @@ class PaymentHistoryEntry {
   +PaymentStatus toStatus
   +PaymentTrigger trigger
   +String note
+  +String actorId
+  +Map metadata
   +long version
   +Instant occurredAt
+}
+class GetPaymentByReferenceService {
+  <<ApplicationService>>
+  +execute(String reference, PaymentAccessScope scope) PaymentDetailView
+}
+class PaymentQueryPort {
+  <<interface>>
+  +findByReference(String reference, PaymentAccessScope scope) PaymentCoreView
 }
 class BillerOutcomeHandler {
   +handleOutcome(PaymentOutcome) void
@@ -368,6 +378,10 @@ Payment ..> Money
 BillerOutcomeHandler ..> Payment : locks and applies
 BillerOutcomeHandler ..> PaymentOutcome : converges
 BillerOutcomeHandler ..> PaymentOutcomeResult : returns
+GetPaymentByReferenceService ..> PaymentQueryPort : reads through
+GetPaymentByReferenceService ..> PaymentDetailView : returns
+PaymentQueryPort ..> Payment : reads by reference
+PaymentQueryPort ..> PaymentHistoryEntry : reads
 PaymentOutcome --> PaymentStatus : maps to transition
 BillerCallback "0..*" ..> "1" Payment : confirms
 Commission "0..*" --> "1" Agent : earned by

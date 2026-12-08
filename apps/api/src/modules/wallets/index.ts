@@ -4,6 +4,12 @@ export { WalletHoldService } from './wallet-ledger/application/wallet-hold.servi
 export type { CaptureHoldInput, ReleaseHoldInput, WalletBalances, WalletHoldTransaction, WalletHoldPort, HoldFundsInput, HoldView, HoldStatus } from './wallet-ledger/index.js';
 export { WALLET_HOLD_PORT } from './wallet-ledger/index.js';
 export {
+  PAYMENT_LEDGER_READ_PORT,
+  type PaymentLedgerEntryView,
+  type PaymentLedgerReadPort,
+  type PaymentLedgerScope,
+} from './wallet-ledger/index.js';
+export {
   WALLET_PROVISIONING_PORT,
   type WalletProvisioningPort,
   type WalletProvisioningTransaction,

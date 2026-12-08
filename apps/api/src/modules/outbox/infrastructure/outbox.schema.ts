@@ -51,5 +51,10 @@ export const outboxMessages = messagingSchema.table(
     index('outbox_messages_pending_idx')
       .on(table.publishedAt, table.availableAt)
       .where(sql`${table.publishedAt} IS NULL`),
+    // Payment lookups correlate by the payment id inside the JSON payload. The
+    // predicate keeps the index small: only payment-related events carry it.
+    index('outbox_messages_payment_id_idx')
+      .on(sql`(${table.payload} ->> 'paymentId')`)
+      .where(sql`${table.payload} ? 'paymentId'`),
   ],
 );
