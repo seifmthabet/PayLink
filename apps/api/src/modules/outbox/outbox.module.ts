@@ -47,6 +47,10 @@ import { OutboxRelay } from './infrastructure/outbox-relay.worker.js';
     },
     OutboxRelay,
   ],
-  exports: [OUTBOX_WRITER, OUTBOX_PAYMENT_EVENT_READ_PORT, PROCESSED_MESSAGE_STORE],
+  exports: [
+    OUTBOX_WRITER,
+    OUTBOX_PAYMENT_EVENT_READ_PORT,
+    PROCESSED_MESSAGE_STORE,
+  ],
 })
 export class OutboxModule {}
