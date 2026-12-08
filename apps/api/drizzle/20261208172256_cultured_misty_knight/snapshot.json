@@ -1,0 +1,55 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "128b5e56-f9fe-425e-bc87-d1d38f6721fe",
+  "prevIds": [
+    "2aa51405-f16e-4a19-9ea4-bd176baa7c14"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "messaging",
+        "outbox_messages",
+        "outbox_messages_payment_id_idx"
+      ],
+      "writes": [
+        "s|idx|messaging.outbox_messages_payment_id_idx",
+        "n|idx|messaging.outbox_messages_payment_id_idx",
+        "e|idx|messaging.outbox_messages_payment_id_idx",
+        "n|rel|messaging.outbox_messages_payment_id_idx"
+      ],
+      "reads": [
+        "n|tbl|messaging.outbox_messages",
+        "n|sch|messaging"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "messaging",
+        "table": "outbox_messages",
+        "name": "outbox_messages_payment_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "(\"payload\" ->> 'paymentId')",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"payload\" ? 'paymentId'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

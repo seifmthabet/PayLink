@@ -54,6 +54,32 @@ export interface OutboxRelayStore {
  */
 export const OUTBOX_RELAY_OPTIONS = Symbol('OUTBOX_RELAY_OPTIONS');
 
+/**
+ * Read-only view of publication state for the events of one payment. This is
+ * outbox/RabbitMQ state: it says nothing about whether an end user received a
+ * notification.
+ */
+export const OUTBOX_PAYMENT_EVENT_READ_PORT = Symbol(
+  'OUTBOX_PAYMENT_EVENT_READ_PORT',
+);
+
+export interface PaymentEventPublicationView {
+  readonly id: string;
+  readonly eventType: string;
+  readonly status: 'pending' | 'published';
+  readonly attempts: number;
+  readonly createdAt: Date;
+  readonly publishedAt: Date | null;
+  readonly lastPublishError: string | null;
+}
+
+export interface OutboxPaymentEventReadPort {
+  /** Events whose payload carries this payment id, oldest first. */
+  listForPayment(
+    paymentId: string,
+  ): Promise<readonly PaymentEventPublicationView[]>;
+}
+
 export interface OutboxRelayOptions {
   readonly batchSize: number;
   readonly pollIntervalMs: number;
