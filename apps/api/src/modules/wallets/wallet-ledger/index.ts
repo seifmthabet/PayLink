@@ -18,5 +18,11 @@ export type {
   LedgerEntryInput,
   LedgerEntryView,
   LedgerTransactionView,
+  PaymentLedgerEntryView,
+  PaymentLedgerScope,
   WalletView,
+} from './application/wallet-ledger.port.js';
+export {
+  PAYMENT_LEDGER_READ_PORT,
+  type PaymentLedgerReadPort,
 } from './application/wallet-ledger.port.js';

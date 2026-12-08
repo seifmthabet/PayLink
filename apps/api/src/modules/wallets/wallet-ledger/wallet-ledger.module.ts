@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { WalletLedgerService } from './application/wallet-ledger.service.js';
 import {
+  PAYMENT_LEDGER_READ_PORT,
   WALLET_LEDGER_PORT,
   type WalletLedgerPort,
 } from './application/wallet-ledger.port.js';
@@ -24,6 +25,10 @@ import { AuditModule } from '../../audit/index.js';
     },
     { provide: WALLET_HOLD_PORT, useExisting: DrizzleWalletLedgerRepository },
     {
+      provide: PAYMENT_LEDGER_READ_PORT,
+      useExisting: DrizzleWalletLedgerRepository,
+    },
+    {
       provide: WalletLedgerService,
       useFactory: (ledger: WalletLedgerPort) => new WalletLedgerService(ledger),
       inject: [WALLET_LEDGER_PORT],
@@ -39,6 +44,7 @@ import { AuditModule } from '../../audit/index.js';
     WalletHoldService,
     WALLET_PROVISIONING_PORT,
     WALLET_HOLD_PORT,
+    PAYMENT_LEDGER_READ_PORT,
   ],
 })
 export class WalletLedgerModule {}
