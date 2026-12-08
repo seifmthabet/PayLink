@@ -12,3 +12,8 @@ export const JOB_SCHEDULER = Symbol('JOB_SCHEDULER');
  * Injection token for the messaging health port.
  */
 export const MESSAGING_HEALTH = Symbol('MESSAGING_HEALTH');
+
+/**
+ * Injection token for the `MessageConsumer` port implementation.
+ */
+export const MESSAGE_CONSUMER = Symbol('MESSAGE_CONSUMER');

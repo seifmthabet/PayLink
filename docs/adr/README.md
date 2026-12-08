@@ -16,3 +16,5 @@
 | [0012](./0012-split-accounts-and-wallets-modules.md) | Split accounts and wallets into separate modules | Accepted |
 | [0013](./0013-biller-outcome-handler.md) | Biller outcome handler and minimal payment persistence | Accepted |
 | [0014](./0014-payment-reference-lookup.md) | Payment lookup by reference with complete history | Accepted |
+| [0015](./0015-idempotent-rabbitmq-consumers.md) | Idempotent RabbitMQ consumers and dead-letter handling | Accepted |
+

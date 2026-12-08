@@ -152,8 +152,8 @@ The RabbitMQ integration in `apps/api/src/messaging` consists of:
   - Queues: `notification.payment` (bound to `paylink.events`) and `payment.requery` (bound to `paylink.jobs`)
   - Dead Letter Queues: `notification.payment.dlq` and `payment.requery.dlq` (bound to `paylink.dlx`)
   - Delayed Jobs: `RabbitMqJobScheduler` routes delayed jobs through per-delay TTL queues (`<queue>.delay.<delayMs>`) that dead-letter into `paylink.jobs` upon TTL expiration
-- **Driver Selection:** Uses `RabbitMqEventPublisher` and `RabbitMqJobScheduler` when `RABBITMQ_URL` is set, and falls back to `InMemoryEventPublisher` and `InMemoryJobScheduler` when `RABBITMQ_URL` is omitted
-- **Transactional Outbox:** `src/modules/outbox` persists domain events in `messaging.outbox_messages` inside the caller's database transaction (`OUTBOX_WRITER`) and relays committed rows through `EVENT_PUBLISHER` using `FOR UPDATE SKIP LOCKED` when RabbitMQ is enabled
+- **Driver Selection:** Uses `RabbitMqEventPublisher`, `RabbitMqJobScheduler`, and `RabbitMqMessageConsumer` when `RABBITMQ_URL` is set, and falls back to in-memory implementations when `RABBITMQ_URL` is omitted
+- **Transactional Outbox & Idempotent Consumers:** `src/modules/outbox` persists domain events in `messaging.outbox_messages` inside the caller's database transaction (`OUTBOX_WRITER`) and relays committed rows through `EVENT_PUBLISHER` using `FOR UPDATE SKIP LOCKED` when RabbitMQ is enabled. Consumers subscribe via `MESSAGE_CONSUMER` on dedicated consumer channels with `prefetch` (`RABBITMQ_PREFETCH`, default `10`) and manual ACKs, validate incoming `Envelope` payloads, atomically record `(consumer_name, message_id)` in `messaging.processed_messages` (`PROCESSED_MESSAGE_STORE`) within the same PostgreSQL transaction, apply bounded delayed retries (`<queue>.retry.delay.<ms>`), and route malformed or exhausted messages (`requeue=false`) to `.dlq` queues.
 
 ## How to Stop the Application
 

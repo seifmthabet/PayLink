@@ -8,6 +8,7 @@ import { ConfigService } from '@nestjs/config';
 import { EXCHANGES } from '@repo/contracts';
 import {
   connect,
+  type Channel,
   type ChannelModel,
   type ConfirmChannel,
   type Options,
@@ -17,12 +18,22 @@ import type { RabbitMqConfig } from '../config/rabbitmq.config.js';
 import type { HealthCheckStatus, MessagingHealth } from './messaging.health.js';
 import {
   assertDelayQueue,
+  assertRetryDelayQueue,
+  delayQueueName,
+  retryDelayQueueName,
   setupRabbitMqTopology,
 } from './rabbitmq.topology.js';
 
+export interface RabbitMqConsumerDefaults {
+  readonly prefetch: number;
+  readonly maxRetries: number;
+  readonly retryDelayMs: number;
+  readonly maxRetryDelayMs: number;
+}
+
 /**
- * Manages the AMQP connection, publisher confirm channel, topology setup,
- * and health probing when `RABBITMQ_URL` is configured.
+ * Manages the AMQP connection, publisher confirm channel, isolated consumer
+ * channels, topology setup, and health probing when `RABBITMQ_URL` is configured.
  */
 @Injectable()
 export class RabbitMqClient
@@ -30,7 +41,9 @@ export class RabbitMqClient
 {
   private readonly logger = new Logger(RabbitMqClient.name);
   private readonly url: string | undefined;
+  private readonly consumerDefaults: RabbitMqConsumerDefaults;
   private readonly assertedDelayQueues = new Set<string>();
+  private readonly assertedRetryDelayQueues = new Set<string>();
   private connection: ChannelModel | undefined;
   private channel: ConfirmChannel | undefined;
 
@@ -40,10 +53,20 @@ export class RabbitMqClient
       rmqConfig?.url ?? this.configService.get<string>('RABBITMQ_URL');
     const trimmed = rawUrl?.trim();
     this.url = trimmed && trimmed.length > 0 ? trimmed : undefined;
+    this.consumerDefaults = {
+      prefetch: rmqConfig?.prefetch ?? 10,
+      maxRetries: rmqConfig?.maxRetries ?? 3,
+      retryDelayMs: rmqConfig?.retryDelayMs ?? 1000,
+      maxRetryDelayMs: rmqConfig?.maxRetryDelayMs ?? 30_000,
+    };
   }
 
   isEnabled(): boolean {
     return this.url !== undefined;
+  }
+
+  getConsumerDefaults(): RabbitMqConsumerDefaults {
+    return this.consumerDefaults;
   }
 
   async onModuleInit(): Promise<void> {
@@ -62,6 +85,7 @@ export class RabbitMqClient
       this.connection = undefined;
       this.channel = undefined;
       this.assertedDelayQueues.clear();
+      this.assertedRetryDelayQueues.clear();
     });
 
     const channel = await connection.createConfirmChannel();
@@ -71,6 +95,7 @@ export class RabbitMqClient
     channel.on('close', () => {
       this.channel = undefined;
       this.assertedDelayQueues.clear();
+      this.assertedRetryDelayQueues.clear();
     });
 
     await setupRabbitMqTopology(channel);
@@ -80,10 +105,33 @@ export class RabbitMqClient
     this.logger.log('Connected to RabbitMQ and verified messaging topology');
   }
 
+  /**
+   * Opens a dedicated AMQP channel for a consumer, completely separate from
+   * the publisher confirm channel, and configures channel-level `prefetch`.
+   */
+  async createConsumerChannel(prefetch: number): Promise<Channel> {
+    if (!this.connection) {
+      throw new ExternalGatewayError(
+        'RabbitMQ connection is not established',
+        'MESSAGING_UNAVAILABLE',
+      );
+    }
+
+    const consumerChannel = await this.connection.createChannel();
+    consumerChannel.on('error', (error: Error) => {
+      this.logger.error(
+        'Unexpected RabbitMQ consumer channel error',
+        error.stack,
+      );
+    });
+    await consumerChannel.prefetch(prefetch);
+    return consumerChannel;
+  }
+
   async ensureDelayQueue(queue: string, delayMs: number): Promise<string> {
     const channel = this.requireChannel();
     const cacheKey = `${queue}:${delayMs}`;
-    const queueName = `${queue}.delay.${delayMs}`;
+    const queueName = delayQueueName(queue, delayMs);
 
     if (this.assertedDelayQueues.has(cacheKey)) {
       return queueName;
@@ -91,6 +139,20 @@ export class RabbitMqClient
 
     const asserted = await assertDelayQueue(channel, queue, delayMs);
     this.assertedDelayQueues.add(cacheKey);
+    return asserted;
+  }
+
+  async ensureRetryDelayQueue(queue: string, delayMs: number): Promise<string> {
+    const channel = this.requireChannel();
+    const cacheKey = `${queue}:${delayMs}`;
+    const queueName = retryDelayQueueName(queue, delayMs);
+
+    if (this.assertedRetryDelayQueues.has(cacheKey)) {
+      return queueName;
+    }
+
+    const asserted = await assertRetryDelayQueue(channel, queue, delayMs);
+    this.assertedRetryDelayQueues.add(cacheKey);
     return asserted;
   }
 
@@ -162,6 +224,7 @@ export class RabbitMqClient
     this.channel = undefined;
     this.connection = undefined;
     this.assertedDelayQueues.clear();
+    this.assertedRetryDelayQueues.clear();
 
     try {
       await channel?.close();
