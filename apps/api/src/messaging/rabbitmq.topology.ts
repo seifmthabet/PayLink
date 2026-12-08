@@ -12,6 +12,10 @@ export function delayQueueName(queue: string, delayMs: number): string {
   return `${queue}.delay.${delayMs}`;
 }
 
+export function retryDelayQueueName(queue: string, delayMs: number): string {
+  return `${queue}.retry.delay.${delayMs}`;
+}
+
 /**
  * Declares all PayLink exchanges, primary queues, bindings, and dead-letter
  * queues idempotently on the given AMQP channel.
@@ -71,6 +75,27 @@ export async function assertDelayQueue(
     arguments: {
       'x-message-ttl': delayMs,
       'x-dead-letter-exchange': EXCHANGES.jobs,
+      'x-dead-letter-routing-key': queue,
+    },
+  });
+  return name;
+}
+
+/**
+ * Declares a per-delay TTL queue for consumer retries whose expired messages
+ * dead-letter via the default AMQP exchange (`''`) directly back to `queue`.
+ */
+export async function assertRetryDelayQueue(
+  channel: Channel,
+  queue: string,
+  delayMs: number,
+): Promise<string> {
+  const name = retryDelayQueueName(queue, delayMs);
+  await channel.assertQueue(name, {
+    durable: true,
+    arguments: {
+      'x-message-ttl': delayMs,
+      'x-dead-letter-exchange': '',
       'x-dead-letter-routing-key': queue,
     },
   });
