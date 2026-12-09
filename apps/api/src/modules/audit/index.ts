@@ -1,4 +1,4 @@
-export { AuditModule } from './audit.module.js';
+export { AuditModule } from './audit.module.ts';
 export {
   AUDIT_ACTOR_TYPES,
   AUDIT_PORT,
@@ -8,4 +8,4 @@ export {
   type AuditPort,
   type AuditRecordOptions,
   type AuditTransactionFactory,
-} from './application/audit.port.js';
+} from './application/audit.port.ts';
