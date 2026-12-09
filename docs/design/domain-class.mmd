@@ -274,20 +274,56 @@ class ConfigurationEntry {
 }
 
 %% ================= Notifications =================
-class Notification {
+class NotificationRecord {
   +UUID id
-  +NotificationChannelType channel
+  +String recipientId
+  +UUID paymentId
+  +String eventType
+  +String messageId
   +String templateCode
+  +NotificationChannel channel
+  +String title
+  +String message
   +NotificationStatus status
   +int attempts
   +Instant lastAttemptAt
+  +Instant sentAt
 }
-class MessageTemplate {
-  +String code
-  +NotificationChannelType channel
-  +String language
-  +String body
-  +render(params) String
+class NotificationAttemptRecord {
+  +UUID id
+  +UUID notificationId
+  +int attemptNumber
+  +NotificationChannel channel
+  +NotificationAttemptStatus status
+  +String providerMessageId
+  +String errorCode
+  +String errorMessage
+  +Instant attemptedAt
+}
+class NotificationTemplate {
+  +String templateCode
+  +NotificationEventType eventType
+  +NotificationChannel channel
+  +render(payload) RenderedNotification
+}
+class SmsNotificationChannel {
+  <<interface>>
+  +send(SmsNotificationRequest) NotificationDeliveryResult
+}
+class EmailNotificationChannel {
+  <<interface>>
+  +send(EmailNotificationRequest) NotificationDeliveryResult
+}
+class PushNotificationChannel {
+  <<interface>>
+  +send(PushNotificationRequest) NotificationDeliveryResult
+}
+class NotificationRepository {
+  <<interface>>
+  +create(CreateNotificationInput) NotificationRecord
+  +recordAttempt(RecordNotificationAttemptInput) RecordedNotificationAttemptResult
+  +findById(UUID id) NotificationWithAttemptsRecord
+  +findByPaymentId(UUID paymentId) List~NotificationWithAttemptsRecord~
 }
 
 %% ================= Reconciliation =================
