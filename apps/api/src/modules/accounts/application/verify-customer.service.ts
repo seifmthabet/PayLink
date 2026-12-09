@@ -11,6 +11,7 @@ export interface VerifyCustomerInput {
   readonly accountId: string;
   readonly level: VerificationLevel;
   readonly actorId: string;
+  readonly reason?: string | null;
 }
 
 /**
@@ -53,6 +54,8 @@ export class VerifyCustomerService {
         entityType: 'account',
         entityId: account.id,
         actorId: input.actorId,
+        actorType: 'ADMIN',
+        reason: input.reason ?? null,
         details: {
           before: account.verificationLevel,
           after: updated.verificationLevel,

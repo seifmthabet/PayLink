@@ -108,9 +108,15 @@ domain errors handle invariant violations (422).
 
 ## Transactions and audit
 
-- Use the module's transaction port for any use case that writes and audits.
-  The audit row must commit or roll back with the change.
-- Catalog audit events are stored in `catalog.audit_events` (FR-25).
+- Use `AUDIT_TRANSACTION_FACTORY.forTransaction(tx)` from `modules/audit/index.js`
+  inside the module's transaction for any use case that mutates database state.
+  The audit row in `audit.audit_log` must commit or roll back with the change.
+- Do not create module-local audit tables or adapters; all feature modules
+  (accounts, wallets, payments, biller-catalog) share `audit.audit_log` through
+  `AuditPort`.
+- Failed security events that do not belong to a successful DB transaction
+  (e.g. failed login attempts) use `AUDIT_PORT` directly on the pooled
+  connection so they persist independently rather than rolling back.
 
 ## Transactional outbox
 

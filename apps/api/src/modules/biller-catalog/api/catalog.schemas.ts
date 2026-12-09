@@ -10,8 +10,6 @@ import {
  */
 
 const nothingToUpdate = 'Nothing to update';
-const hasAtLeastOneKey = (value: object): boolean =>
-  Object.keys(value).length > 0;
 
 /** Money is a string ("5.00"), never a JavaScript number. Up to 17 digits and 2 decimals = numeric(19,2). */
 const amount = z
@@ -40,6 +38,7 @@ const validRegex = z
   }, 'Must be a valid regular expression');
 
 const name = z.string().trim().min(1).max(200);
+const optionalReason = z.string().trim().min(1).max(500).optional();
 
 export const idSchema = z.uuid();
 
@@ -57,13 +56,17 @@ export const createBillerSchema = z.strictObject({
   code: billerCodeSchema,
   name,
   protocol: z.enum(BILLER_PROTOCOLS),
+  reason: optionalReason,
 });
 export type CreateBillerBody = z.infer<typeof createBillerSchema>;
 
 export const updateBillerSchema = z
-  .strictObject({ name, isActive: z.boolean() })
+  .strictObject({ name, isActive: z.boolean(), reason: optionalReason })
   .partial()
-  .refine(hasAtLeastOneKey, nothingToUpdate);
+  .refine(
+    (v) => v.name !== undefined || v.isActive !== undefined,
+    nothingToUpdate,
+  );
 export type UpdateBillerBody = z.infer<typeof updateBillerSchema>;
 
 // ---- Input fields ----
@@ -78,6 +81,7 @@ export const createInputFieldSchema = z.strictObject({
   label: z.string().trim().min(1).max(200),
   validationRegex: validRegex,
   isRequired: z.boolean().default(true),
+  reason: optionalReason,
 });
 export type CreateInputFieldBody = z.infer<typeof createInputFieldSchema>;
 
@@ -87,9 +91,17 @@ export const updateInputFieldSchema = z
     validationRegex: validRegex,
     isRequired: z.boolean(),
     isActive: z.boolean(),
+    reason: optionalReason,
   })
   .partial()
-  .refine(hasAtLeastOneKey, nothingToUpdate);
+  .refine(
+    (v) =>
+      v.label !== undefined ||
+      v.validationRegex !== undefined ||
+      v.isRequired !== undefined ||
+      v.isActive !== undefined,
+    nothingToUpdate,
+  );
 export type UpdateInputFieldBody = z.infer<typeof updateInputFieldSchema>;
 
 // ---- Services ----
@@ -105,6 +117,7 @@ export const createServiceSchema = z
   .strictObject({
     ...serviceShape,
     inputFields: z.array(createInputFieldSchema).max(20).default([]),
+    reason: optionalReason,
   })
   .refine(
     (v) =>
@@ -123,9 +136,17 @@ export const createServiceSchema = z
 export type CreateServiceBody = z.infer<typeof createServiceSchema>;
 
 export const updateServiceSchema = z
-  .strictObject({ ...serviceShape, isActive: z.boolean() })
+  .strictObject({ ...serviceShape, isActive: z.boolean(), reason: optionalReason })
   .partial()
-  .refine(hasAtLeastOneKey, nothingToUpdate)
+  .refine(
+    (v) =>
+      v.name !== undefined ||
+      v.category !== undefined ||
+      v.minAmount !== undefined ||
+      v.maxAmount !== undefined ||
+      v.isActive !== undefined,
+    nothingToUpdate,
+  )
   .refine(
     // If only one of the two limits is sent, the database CHECK constraint decides (422).
     (v) =>

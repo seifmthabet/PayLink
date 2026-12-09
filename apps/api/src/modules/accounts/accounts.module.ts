@@ -1,11 +1,12 @@
 import { Module } from '@nestjs/common';
 import { DATABASE_CONNECTION, type Database } from '../../database/index.js';
-import { AuditModule } from '../audit/index.js';
+import { AUDIT_PORT, AuditModule } from '../audit/index.js';
 import { LIMITS_PORT, SettingsModule } from '../settings/index.js';
 import { WalletsModule } from '../wallets/index.js';
 import { ACCOUNT_REPOSITORY_PORT } from './application/account.repository.port.js';
 import { ACCOUNT_TRANSACTION_PORT } from './application/account-transaction.port.js';
 import { PASSWORD_HASHER_PORT } from './application/password-hasher.port.js';
+import { SECURITY_AUDIT_LOGGER } from './application/security-audit-logger.port.js';
 import { TOKEN_ISSUER_PORT } from './application/token-issuer.port.js';
 import { CurrentAccountController } from './api/current-account.controller.js';
 import { LoginController } from './api/login.controller.js';
@@ -18,6 +19,7 @@ import { VerifyCustomerService } from './application/verify-customer.service.js'
 import { DrizzleAccountRepository } from './infrastructure/drizzle-account.repository.js';
 import { DrizzleAccountTransaction } from './infrastructure/drizzle-account-transaction.js';
 import { JwtTokenIssuerAdapter } from './infrastructure/jwt-token-issuer.adapter.js';
+import { NestSecurityAuditLogger } from './infrastructure/nest-security-audit.logger.js';
 import { ScryptPasswordHasherAdapter } from './infrastructure/scrypt-password-hasher.adapter.js';
 
 /**
@@ -45,6 +47,8 @@ import { ScryptPasswordHasherAdapter } from './infrastructure/scrypt-password-ha
     { provide: PASSWORD_HASHER_PORT, useExisting: ScryptPasswordHasherAdapter },
     JwtTokenIssuerAdapter,
     { provide: TOKEN_ISSUER_PORT, useExisting: JwtTokenIssuerAdapter },
+    NestSecurityAuditLogger,
+    { provide: SECURITY_AUDIT_LOGGER, useExisting: NestSecurityAuditLogger },
     {
       provide: RegisterCustomerService,
       useFactory: (
@@ -60,8 +64,23 @@ import { ScryptPasswordHasherAdapter } from './infrastructure/scrypt-password-ha
         accounts: ConstructorParameters<typeof LoginService>[0],
         passwordHasher: ConstructorParameters<typeof LoginService>[1],
         tokenIssuer: ConstructorParameters<typeof LoginService>[2],
-      ) => new LoginService(accounts, passwordHasher, tokenIssuer),
-      inject: [ACCOUNT_REPOSITORY_PORT, PASSWORD_HASHER_PORT, TOKEN_ISSUER_PORT],
+        audit: ConstructorParameters<typeof LoginService>[3],
+        securityLogger: ConstructorParameters<typeof LoginService>[4],
+      ) =>
+        new LoginService(
+          accounts,
+          passwordHasher,
+          tokenIssuer,
+          audit,
+          securityLogger,
+        ),
+      inject: [
+        ACCOUNT_REPOSITORY_PORT,
+        PASSWORD_HASHER_PORT,
+        TOKEN_ISSUER_PORT,
+        AUDIT_PORT,
+        SECURITY_AUDIT_LOGGER,
+      ],
     },
     {
       provide: VerifyCustomerService,

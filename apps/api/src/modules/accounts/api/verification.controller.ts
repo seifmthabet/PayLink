@@ -42,6 +42,7 @@ export class VerificationController {
       accountId: id,
       level: body.level,
       actorId: admin.id,
+      ...(body.reason !== undefined ? { reason: body.reason } : {}),
     });
   }
 }

@@ -60,7 +60,8 @@ export class BillerCatalogAdminController {
     @Body({ schema: createBillerSchema }) body: CreateBillerBody,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<Biller> {
-    return this.catalog.createBiller(body, user.id);
+    const { reason, ...input } = body;
+    return this.catalog.createBiller(input, user.id, reason);
   }
 
   /** E-10 */
@@ -70,7 +71,8 @@ export class BillerCatalogAdminController {
     @Body({ schema: updateBillerSchema }) body: UpdateBillerBody,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<Biller> {
-    return this.catalog.updateBiller(id, body, user.id);
+    const { reason, ...changes } = body;
+    return this.catalog.updateBiller(id, changes, user.id, reason);
   }
 
   /** E-11: a POST that creates nothing answers 200, not the default 201. */
@@ -90,7 +92,16 @@ export class BillerCatalogAdminController {
     @Body({ schema: createServiceSchema }) body: CreateServiceBody,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<BillerServiceWithFields> {
-    return this.catalog.addService(billerId, body, user.id);
+    const { reason, inputFields, ...serviceInput } = body;
+    return this.catalog.addService(
+      billerId,
+      {
+        ...serviceInput,
+        inputFields: inputFields.map(({ reason: _fieldReason, ...field }) => field),
+      },
+      user.id,
+      reason,
+    );
   }
 
   /** E-13: edit a service, or disable it with { "isActive": false }. */
@@ -100,7 +111,8 @@ export class BillerCatalogAdminController {
     @Body({ schema: updateServiceSchema }) body: UpdateServiceBody,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<BillerServiceItem> {
-    return this.catalog.updateService(id, body, user.id);
+    const { reason, ...changes } = body;
+    return this.catalog.updateService(id, changes, user.id, reason);
   }
 
   /** New endpoint (add it to the API sheet): add an input field to an existing service. */
@@ -110,7 +122,8 @@ export class BillerCatalogAdminController {
     @Body({ schema: createInputFieldSchema }) body: CreateInputFieldBody,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<InputField> {
-    return this.catalog.addInputField(serviceId, body, user.id);
+    const { reason, ...input } = body;
+    return this.catalog.addInputField(serviceId, input, user.id, reason);
   }
 
   /** New endpoint (add it to the API sheet): edit or disable an input field. */
@@ -120,6 +133,7 @@ export class BillerCatalogAdminController {
     @Body({ schema: updateInputFieldSchema }) body: UpdateInputFieldBody,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<InputField> {
-    return this.catalog.updateInputField(id, body, user.id);
+    const { reason, ...changes } = body;
+    return this.catalog.updateInputField(id, changes, user.id, reason);
   }
 }

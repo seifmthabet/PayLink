@@ -37,10 +37,11 @@ export class DrizzleAccountTransaction implements AccountTransactionPort {
       work({
         accounts: new DrizzleAccountRepository(transaction),
         walletProvisioning: {
-          createWalletForAccount: (accountId) =>
+          createWalletForAccount: (accountId, _tx, auditContext) =>
             this.walletProvisioning.createWalletForAccount(
               accountId,
               transaction,
+              auditContext,
             ),
         },
         audit: this.auditTransactionFactory.forTransaction(transaction),
