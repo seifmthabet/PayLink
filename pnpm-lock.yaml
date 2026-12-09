@@ -231,12 +231,12 @@ importers:
       '@repo/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      amqplib:
-        specifier: ^2.4.3
-        version: 2.4.3
       '@repo/shared-kernel':
         specifier: workspace:*
         version: link:../../packages/shared-kernel
+      amqplib:
+        specifier: ^2.4.3
+        version: 2.4.3
       class-transformer:
         specifier: ^0.5.1
         version: 0.5.1
@@ -294,7 +294,7 @@ importers:
         version: 7.2.1
       '@vitest/coverage-v8':
         specifier: ^4.1.2
-        version: 4.1.12(vitest@4.1.12)
+        version: 4.1.12(@types/node@24.19.2)(vite@8.3.8(@types/node@24.19.2)(yaml@2.9.1))(vitest@4.1.12)
       drizzle-kit:
         specifier: 1.0.0-rc.6
         version: 1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@types/pg@8.23.1)(pg@8.23.1)(zod@4.6.7))
@@ -336,13 +336,16 @@ importers:
       decimal.js:
         specifier: ^10.6.0
         version: 10.6.0
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
     devDependencies:
       '@repo/config':
         specifier: workspace:*
         version: link:../config
       '@vitest/coverage-v8':
         specifier: ^4.1.2
-        version: 4.1.12(vitest@4.1.12)
+        version: 4.1.12(@types/node@26.4.1)(vite@8.3.8(@types/node@26.4.1)(yaml@2.9.1))(vitest@4.1.12)
       vitest:
         specifier: ^4.1.2
         version: 4.1.12(@types/node@26.4.1)(@vitest/coverage-v8@4.1.12)(vite@8.3.8(@types/node@26.4.1)(yaml@2.9.1))
@@ -3113,6 +3116,7 @@ packages:
   typescript@7.0.2:
     resolution: {integrity: sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA==}
     engines: {node: '>=16.20.0'}
+    hasBin: true
 
   uid@2.0.2:
     resolution: {integrity: sha512-u3xV3X7uzvi5b1MncmZo3i2Aw222Zk1keqLA1YkHldREkAhAqi65wuPfe7lHx8H/Wzy+8CE7S7uS3jekIM5s8g==}
@@ -3307,7 +3311,7 @@ snapshots:
   '@angular-devkit/core@22.2.7(chokidar@5.0.0)':
     dependencies:
       ajv: 8.20.0
-      ajv-formats: 3.0.1(ajv@8.20.0)
+      ajv-formats: 3.0.1
       jsonc-parser: 3.3.1
       picomatch: 4.0.7
       rxjs: 7.8.2
@@ -4147,7 +4151,7 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
-  '@vitest/coverage-v8@4.1.12(vitest@4.1.12)':
+  '@vitest/coverage-v8@4.1.12(@types/node@24.19.2)(vite@8.3.8(@types/node@24.19.2)(yaml@2.9.1))(vitest@4.1.12)':
     dependencies:
       '@bcoe/v8-coverage': 1.0.2
       '@vitest/utils': 4.1.12
@@ -4160,6 +4164,26 @@ snapshots:
       std-env: 4.3.0
       tinyrainbow: 3.2.0
       vitest: 4.1.12(@types/node@24.19.2)(@vitest/coverage-v8@4.1.12)(vite@8.3.8(@types/node@24.19.2)(yaml@2.9.1))
+    transitivePeerDependencies:
+      - '@types/node'
+      - vite
+
+  '@vitest/coverage-v8@4.1.12(@types/node@26.4.1)(vite@8.3.8(@types/node@26.4.1)(yaml@2.9.1))(vitest@4.1.12)':
+    dependencies:
+      '@bcoe/v8-coverage': 1.0.2
+      '@vitest/utils': 4.1.12
+      ast-v8-to-istanbul: 1.0.8
+      istanbul-lib-coverage: 3.2.2
+      istanbul-lib-report: 3.0.1
+      istanbul-reports: 3.2.0
+      magicast: 0.5.5
+      obug: 2.1.4
+      std-env: 4.3.0
+      tinyrainbow: 3.2.0
+      vitest: 4.1.12(@types/node@26.4.1)(@vitest/coverage-v8@4.1.12)(vite@8.3.8(@types/node@26.4.1)(yaml@2.9.1))
+    transitivePeerDependencies:
+      - '@types/node'
+      - vite
 
   '@vitest/expect@4.1.12':
     dependencies:
@@ -4219,8 +4243,8 @@ snapshots:
       mime-types: 3.0.2
       negotiator: 1.1.0
 
-  ajv-formats@3.0.1(ajv@8.20.0):
-    optionalDependencies:
+  ajv-formats@3.0.1:
+    dependencies:
       ajv: 8.20.0
 
   ajv@8.20.0:
@@ -5844,7 +5868,7 @@ snapshots:
       why-is-node-running: 2.3.0
     optionalDependencies:
       '@types/node': 24.19.2
-      '@vitest/coverage-v8': 4.1.12(vitest@4.1.12)
+      '@vitest/coverage-v8': 4.1.12(@types/node@24.19.2)(vite@8.3.8(@types/node@24.19.2)(yaml@2.9.1))(vitest@4.1.12)
     transitivePeerDependencies:
       - msw
 
@@ -5872,7 +5896,7 @@ snapshots:
       why-is-node-running: 2.3.0
     optionalDependencies:
       '@types/node': 26.4.1
-      '@vitest/coverage-v8': 4.1.12(vitest@4.1.12)
+      '@vitest/coverage-v8': 4.1.12(@types/node@26.4.1)(vite@8.3.8(@types/node@26.4.1)(yaml@2.9.1))(vitest@4.1.12)
     transitivePeerDependencies:
       - msw
 
