@@ -30,6 +30,7 @@ import type {
 import type { CaptureHoldInput, HoldFundsInput, HoldView, ReleaseHoldInput } from '../domain/index.js';
 import { assertHoldReplayAmount, captureTransition, LedgerTransaction, releaseTransition, validateCaptureAmounts } from '../domain/index.js';
 import type {
+  WalletProvisioningAuditContext,
   WalletProvisioningPort,
   WalletProvisioningTransaction,
 } from '../application/wallet-provisioning.port.js';
@@ -60,36 +61,74 @@ export class DrizzleWalletLedgerRepository
    * Creates the account's wallet. The caller must already have inserted the
    * `accounts.account` row: the cross-schema foreign key enforces it, and the
    * accounts module owns the surrounding transaction.
+   *
+   * When no outer transaction is passed, the repository opens one so the
+   * wallet row and its `wallet.created` audit record commit or roll back
+   * together.
    */
   async createWalletForAccount(
     accountId: string,
     transaction?: WalletProvisioningTransaction,
+    auditContext?: WalletProvisioningAuditContext,
   ): Promise<WalletView> {
-    const executor = this.executor(transaction);
+    const auditFactory = this.auditFactory;
+    if (!auditFactory) {
+      throw new Error('Audit transaction factory is not configured.');
+    }
+
+    const isAuditContextOnly =
+      transaction !== undefined &&
+      !isDatabaseExecutor(transaction);
+    const resolvedTx = isAuditContextOnly ? undefined : transaction;
+    const resolvedAuditContext = isAuditContextOnly
+      ? (transaction as WalletProvisioningAuditContext)
+      : auditContext;
 
     try {
-      const [created] = await executor
-        .insert(wallets)
-        .values({ accountId })
-        .onConflictDoNothing({ target: wallets.accountId })
-        .returning();
+      return await this.runInTransaction(resolvedTx, async (tx) => {
+        const [created] = await tx
+          .insert(wallets)
+          .values({ accountId })
+          .onConflictDoNothing({ target: wallets.accountId })
+          .returning();
 
-      const [wallet] =
-        created === undefined
-          ? await executor
-              .select()
-              .from(wallets)
-              .where(eq(wallets.accountId, accountId))
-          : [created];
+        const [wallet] =
+          created === undefined
+            ? await tx
+                .select()
+                .from(wallets)
+                .where(eq(wallets.accountId, accountId))
+            : [created];
 
-      if (!wallet) {
-        throw new EntityNotFoundError(
-          `Wallet for account "${accountId}" could not be loaded.`,
-          'WALLET_NOT_FOUND',
-        );
-      }
+        if (!wallet) {
+          throw new EntityNotFoundError(
+            `Wallet for account "${accountId}" could not be loaded.`,
+            'WALLET_NOT_FOUND',
+          );
+        }
 
-      return toWalletView(wallet);
+        if (created !== undefined) {
+          const actorId = resolvedAuditContext?.actorId ?? null;
+          await auditFactory.forTransaction(tx).record({
+            action: 'wallet.created',
+            entityType: 'wallet',
+            entityId: created.id,
+            actorId,
+            actorType:
+              resolvedAuditContext?.actorType ??
+              (actorId ? 'USER' : 'SYSTEM'),
+            reason: resolvedAuditContext?.reason ?? null,
+            correlationId: resolvedAuditContext?.correlationId ?? null,
+            details: {
+              accountId: created.accountId,
+              walletType: created.walletType,
+              currency: created.currency,
+            },
+          });
+        }
+
+        return toWalletView(wallet);
+      });
     } catch (error) {
       throw mapWalletWriteError(error);
     }
@@ -98,10 +137,37 @@ export class DrizzleWalletLedgerRepository
   async createLedgerTransaction(
     input: CreateLedgerTransactionInput,
   ): Promise<LedgerTransactionView> {
+    const auditFactory = this.auditFactory;
+    if (!auditFactory) {
+      throw new Error('Audit transaction factory is not configured.');
+    }
+
     try {
       return await this.db.transaction(async (tx) => {
         await this.lockWallets(tx, input.entries.map((entry) => entry.walletId));
-        return this.insertLedgerTransaction(tx, input);
+        const created = await this.insertLedgerTransaction(tx, input);
+        const actorId = input.actorId ?? null;
+
+        await auditFactory.forTransaction(tx).record({
+          action: 'wallet.ledger_transaction.created',
+          entityType: 'ledger_transaction',
+          entityId: created.id,
+          actorId,
+          actorType:
+            input.actorType ?? (actorId ? 'USER' : 'SYSTEM'),
+          reason: input.reason ?? input.description ?? null,
+          correlationId: input.correlationId ?? null,
+          details: {
+            reference: created.reference,
+            description: created.description,
+            entries: created.entries.map((entry) => ({
+              walletId: entry.walletId,
+              amount: entry.amount,
+            })),
+          },
+        });
+
+        return created;
       });
     } catch (error) {
       throw mapLedgerWriteError(error);
@@ -234,8 +300,15 @@ export class DrizzleWalletLedgerRepository
           { ledgerTransactionId: transaction.id, walletId: input.walletId, amount: input.amount, bucket: 'HELD', entryType: 'HOLD', holdId: hold.id, paymentId: input.paymentId },
         ]);
         await this.auditFactory!.forTransaction(tx).record({
-          action: 'wallet.hold.succeeded', entityType: 'hold', entityId: hold.id,
+          action: 'wallet.hold.succeeded',
+          entityType: 'hold',
+          entityId: hold.id,
           actorId: input.actorId,
+          actorType:
+            input.actorType ??
+            (input.actorId.startsWith('system:') ? 'SYSTEM' : 'USER'),
+          reason: input.reason?.trim() || null,
+          correlationId: input.correlationId ?? input.paymentId,
           details: { paymentId: input.paymentId, walletId: input.walletId, amount: input.amount },
         });
         return toHoldView(hold);
@@ -331,8 +404,15 @@ export class DrizzleWalletLedgerRepository
     }).where(sql`${walletHolds.id} = ${hold.id} AND ${walletHolds.status} = 'ACTIVE'`).returning();
     if (!updated) throw new ConflictDomainError('The hold is no longer active.', 'HOLD_NOT_ACTIVE');
     await auditFactory.forTransaction(tx).record({
-      action: 'wallet.hold.captured', entityType: 'hold', entityId: hold.id,
+      action: 'wallet.hold.captured',
+      entityType: 'hold',
+      entityId: hold.id,
       actorId: input.actorId,
+      actorType:
+        input.actorType ??
+        (input.actorId.startsWith('system:') ? 'SYSTEM' : 'USER'),
+      reason: input.reason?.trim() || null,
+      correlationId: input.correlationId ?? input.paymentId,
       details: {
         paymentId: input.paymentId, walletId: hold.walletId, billerId: input.billerId,
         billAmount: confirmedAmounts.billAmount, fee: confirmedAmounts.fee,
@@ -373,8 +453,15 @@ export class DrizzleWalletLedgerRepository
     }).where(sql`${walletHolds.id} = ${hold.id} AND ${walletHolds.status} = 'ACTIVE'`).returning();
     if (!updated) throw new ConflictDomainError('The hold is no longer active.', 'HOLD_NOT_ACTIVE');
     await auditFactory.forTransaction(tx).record({
-      action: 'wallet.hold.released', entityType: 'hold', entityId: hold.id,
+      action: 'wallet.hold.released',
+      entityType: 'hold',
+      entityId: hold.id,
       actorId: input.actorId,
+      actorType:
+        input.actorType ??
+        (input.actorId.startsWith('system:') ? 'SYSTEM' : 'USER'),
+      reason: input.reason?.trim() || null,
+      correlationId: input.correlationId ?? input.paymentId,
       details: { paymentId: input.paymentId, walletId: hold.walletId, amount: hold.amount, reason: input.reason?.trim() || null },
     });
     return toHoldView(updated);
@@ -434,6 +521,15 @@ export class DrizzleWalletLedgerRepository
   ): DatabaseExecutor {
     return (transaction as DatabaseExecutor | undefined) ?? this.db;
   }
+}
+
+function isDatabaseExecutor(value: unknown): boolean {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { insert?: unknown }).insert === 'function' &&
+    typeof (value as { select?: unknown }).select === 'function'
+  );
 }
 
 function toHoldView(hold: typeof walletHolds.$inferSelect): HoldView {

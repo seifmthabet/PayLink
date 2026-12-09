@@ -1,12 +1,12 @@
+import type { AuditPort } from '../../../audit/index.js';
 import type { BillerCatalogRepositoryPort } from './biller-catalog.repository.port.js';
-import type { CatalogAuditPort } from './catalog-audit.port.js';
 
 export const CATALOG_TRANSACTION_PORT = Symbol('CATALOG_TRANSACTION_PORT');
 
 /** Adapters bound to one database transaction. */
 export interface CatalogTransactionContext {
   repository: BillerCatalogRepositoryPort;
-  audit: CatalogAuditPort;
+  audit: AuditPort;
 }
 
 /**

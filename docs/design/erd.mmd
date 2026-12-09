@@ -282,16 +282,17 @@ erDiagram
         uuid updated_by FK "logical"
         timestamp updated_at
     }
+    %% ================= schema: audit =================
     audit_log {
         uuid id PK
-        uuid actor_id FK "logical"
-        uuid entity_id
         varchar action
         varchar entity_type
-        varchar reason
-        decimal_18_2 amount "money involved, if any"
-        jsonb before_value
-        jsonb after_value
+        text entity_id
+        varchar actor_id
+        varchar actor_type "USER, ADMIN, SYSTEM"
+        text reason
+        jsonb details
+        varchar correlation_id
         timestamp created_at
     }
 

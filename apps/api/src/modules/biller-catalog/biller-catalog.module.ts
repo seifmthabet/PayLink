@@ -1,5 +1,10 @@
 import { Module } from '@nestjs/common';
 import { DATABASE_CONNECTION, type Database } from '../../database/index.js';
+import {
+  AUDIT_TRANSACTION_FACTORY,
+  AuditModule,
+  type AuditTransactionFactory,
+} from '../audit/index.js';
 import { BillerCatalogAdminController } from './api/biller-catalog-admin.controller.js';
 import { BillerCatalogController } from './api/biller-catalog.controller.js';
 import { BillerCatalogService } from './application/biller-catalog.service.js';
@@ -27,6 +32,7 @@ import { DrizzleCatalogTransaction } from './infrastructure/drizzle-catalog-tran
  * input-field validation that the payment flow calls.
  */
 @Module({
+  imports: [AuditModule],
   controllers: [BillerCatalogAdminController, BillerCatalogController],
   providers: [
     DrizzleCatalogQuery,
@@ -39,9 +45,12 @@ import { DrizzleCatalogTransaction } from './infrastructure/drizzle-catalog-tran
     },
     {
       provide: CATALOG_TRANSACTION_PORT,
-      useFactory: (db: Database): CatalogTransactionPort =>
-        new DrizzleCatalogTransaction(db),
-      inject: [DATABASE_CONNECTION],
+      useFactory: (
+        db: Database,
+        auditFactory: AuditTransactionFactory,
+      ): CatalogTransactionPort =>
+        new DrizzleCatalogTransaction(db, auditFactory),
+      inject: [DATABASE_CONNECTION, AUDIT_TRANSACTION_FACTORY],
     },
     {
       provide: BillerCatalogService,

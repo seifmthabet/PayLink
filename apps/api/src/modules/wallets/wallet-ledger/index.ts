@@ -7,9 +7,10 @@ export {
   type WalletHoldPort,
   type WalletHoldTransaction,
 } from './application/wallet-hold.port.js';
-export type { CaptureHoldInput, HoldFundsInput, HoldView, HoldStatus, ReleaseHoldInput } from './domain/index.js';
+export type { CaptureHoldInput, HoldFundsInput, HoldView, HoldStatus, ReleaseHoldInput, WalletActorType } from './domain/index.js';
 export {
   WALLET_PROVISIONING_PORT,
+  type WalletProvisioningAuditContext,
   type WalletProvisioningPort,
   type WalletProvisioningTransaction,
 } from './application/wallet-provisioning.port.js';

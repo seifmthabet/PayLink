@@ -10,7 +10,7 @@ import type {
   InputField,
 } from './catalog.types.js';
 import type { BillerCatalogRepositoryPort } from './ports/biller-catalog.repository.port.js';
-import type { CatalogAuditPort } from './ports/catalog-audit.port.js';
+import type { AuditPort } from '../../audit/index.js';
 import type { CatalogTransactionPort } from './ports/catalog-transaction.port.js';
 
 const biller: Biller = {
@@ -66,7 +66,7 @@ describe('BillerCatalogService', () => {
       run: (work) =>
         work({
           repository: repository as unknown as BillerCatalogRepositoryPort,
-          audit: audit as unknown as CatalogAuditPort,
+          audit: audit as unknown as AuditPort,
         }),
     };
     catalog = new BillerCatalogService(transaction);

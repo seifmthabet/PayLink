@@ -30,6 +30,7 @@ export type LoginBody = z.infer<typeof loginSchema>;
 
 export const verificationSchema = z.strictObject({
   level: z.enum(VERIFICATION_LEVELS),
+  reason: z.string().trim().min(1).max(500).optional(),
 });
 export type VerificationBody = z.infer<typeof verificationSchema>;
 

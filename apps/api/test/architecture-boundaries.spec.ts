@@ -510,3 +510,58 @@ describe('shared database infrastructure boundaries', () => {
     expect(violations, violations.join('\n')).toEqual([]);
   });
 });
+
+describe('shared audit module boundaries', () => {
+  const AUDIT_DIR = join(MODULES_DIR, 'audit');
+
+  it('keeps the Audit module independent of all other feature modules', () => {
+    const violations: string[] = [];
+
+    for (const filePath of listTypeScriptFiles(AUDIT_DIR)) {
+      for (const specifier of importSpecifiers(filePath)) {
+        if (!isRelativeSpecifier(specifier)) {
+          continue;
+        }
+
+        const targetPath = resolve(dirname(filePath), specifier);
+        if (!isInsideModules(targetPath)) {
+          continue;
+        }
+
+        const targetModule = moduleNameOf(targetPath);
+        if (targetModule && targetModule !== 'audit') {
+          violations.push(
+            describeViolation(
+              filePath,
+              `audit module must not import feature module "${targetModule}" (found "${specifier}")`,
+            ),
+          );
+        }
+      }
+    }
+
+    expect(violations, violations.join('\n')).toEqual([]);
+  });
+
+  it('prevents duplicate module-local audit tables outside audit/', () => {
+    const schemaFiles = listTypeScriptFiles(MODULES_DIR).filter(
+      (filePath) =>
+        filePath.endsWith('.schema.ts') && !isInsideDirectory(filePath, AUDIT_DIR),
+    );
+    const violations: string[] = [];
+
+    for (const filePath of schemaFiles) {
+      const source = readFileSync(filePath, 'utf8');
+      if (/\.table\(\s*['"]audit_(?:log|events)['"]/.test(source)) {
+        violations.push(
+          describeViolation(
+            filePath,
+            'feature modules must use shared audit.audit_log via AuditModule instead of creating separate audit tables',
+          ),
+        );
+      }
+    }
+
+    expect(violations, violations.join('\n')).toEqual([]);
+  });
+});

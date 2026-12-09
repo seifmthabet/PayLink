@@ -1,0 +1,293 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "52cc4d85-ece8-4151-a84e-81a3c941f0e9",
+  "prevIds": [
+    "a73aefb4-3808-4062-9259-cc2ebffb14d5",
+    "aab3dcbd-c9ae-4491-b4e0-0999e7791713"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "catalog",
+        "audit_events"
+      ],
+      "writes": [
+        "s|tbl|catalog.audit_events",
+        "n|tbl|catalog.audit_events",
+        "e|tbl|catalog.audit_events",
+        "n|rel|catalog.audit_events",
+        "n|type|catalog.audit_events"
+      ],
+      "reads": [
+        "n|sch|catalog"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "audit",
+        "audit_log",
+        "actor_type"
+      ],
+      "writes": [
+        "s|col|audit.audit_log.actor_type",
+        "n|col|audit.audit_log.actor_type",
+        "e|col|audit.audit_log.actor_type"
+      ],
+      "reads": [
+        "n|tbl|audit.audit_log",
+        "n|sch|audit"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "audit",
+        "audit_log",
+        "reason"
+      ],
+      "writes": [
+        "s|col|audit.audit_log.reason",
+        "n|col|audit.audit_log.reason",
+        "e|col|audit.audit_log.reason"
+      ],
+      "reads": [
+        "n|tbl|audit.audit_log",
+        "n|sch|audit"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "audit",
+        "audit_log",
+        "correlation_id"
+      ],
+      "writes": [
+        "s|col|audit.audit_log.correlation_id",
+        "n|col|audit.audit_log.correlation_id",
+        "e|col|audit.audit_log.correlation_id"
+      ],
+      "reads": [
+        "n|tbl|audit.audit_log",
+        "n|sch|audit"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "audit",
+        "audit_log",
+        "audit_log_actor_idx"
+      ],
+      "writes": [
+        "s|idx|audit.audit_log_actor_idx",
+        "n|idx|audit.audit_log_actor_idx",
+        "e|idx|audit.audit_log_actor_idx",
+        "n|rel|audit.audit_log_actor_idx"
+      ],
+      "reads": [
+        "n|tbl|audit.audit_log",
+        "n|sch|audit",
+        "n|col|audit.audit_log.actor_type",
+        "n|col|audit.audit_log.actor_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "audit",
+        "audit_log",
+        "audit_log_correlation_id_idx"
+      ],
+      "writes": [
+        "s|idx|audit.audit_log_correlation_id_idx",
+        "n|idx|audit.audit_log_correlation_id_idx",
+        "e|idx|audit.audit_log_correlation_id_idx",
+        "n|rel|audit.audit_log_correlation_id_idx"
+      ],
+      "reads": [
+        "n|tbl|audit.audit_log",
+        "n|sch|audit",
+        "n|col|audit.audit_log.correlation_id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "audit",
+        "audit_log"
+      ],
+      "writes": [
+        "s|ck|audit.audit_log.audit_log_actor_type_check",
+        "n|ck|audit.audit_log.audit_log_actor_type_check",
+        "e|ck|audit.audit_log.audit_log_actor_type_check",
+        "n|con|audit.audit_log.audit_log_actor_type_check"
+      ],
+      "reads": [
+        "n|tbl|audit.audit_log",
+        "n|sch|audit",
+        "n|col|audit.audit_log.actor_type"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "audit",
+        "table": "audit_log",
+        "name": "actor_type",
+        "type": "varchar(16)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'SYSTEM'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "audit",
+        "table": "audit_log",
+        "name": "reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "audit",
+        "table": "audit_log",
+        "name": "correlation_id",
+        "type": "varchar(128)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "audit",
+        "table": "audit_log",
+        "name": "audit_log_actor_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "actor_type",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "actor_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "audit",
+        "table": "audit_log",
+        "name": "audit_log_correlation_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "correlation_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"correlation_id\" IS NOT NULL",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "audit",
+        "table": "audit_log",
+        "name": "audit_log_actor_type_check",
+        "value": "\"actor_type\" IN ('USER', 'ADMIN', 'SYSTEM')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"catalog\",\"audit_events\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"catalog\",\"audit_events\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"catalog\",\"audit_events\",\"action\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"catalog\",\"audit_events\",\"entity_type\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"catalog\",\"audit_events\",\"entity_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"catalog\",\"audit_events\",\"actor_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"catalog\",\"audit_events\",\"details\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"catalog\",\"audit_events\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"catalog\",\"audit_events\",\"audit_events_pkey\"]"
+    }
+  ]
+}

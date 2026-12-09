@@ -1,5 +1,6 @@
 import type { CreateLedgerTransactionInput } from '../domain/index.js';
 import type { WalletType } from '../domain/index.js';
+import type { WalletProvisioningAuditContext } from './wallet-provisioning.port.js';
 
 export type {
   CreateLedgerTransactionInput,
@@ -77,7 +78,10 @@ export interface LedgerTransactionView {
 }
 
 export interface WalletLedgerPort {
-  createWalletForAccount(accountId: string): Promise<WalletView>;
+  createWalletForAccount(
+    accountId: string,
+    auditContext?: WalletProvisioningAuditContext,
+  ): Promise<WalletView>;
   createLedgerTransaction(
     input: CreateLedgerTransactionInput,
   ): Promise<LedgerTransactionView>;

@@ -7,6 +7,15 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 import { Role } from './../src/common/auth/roles.enum.js';
+import type { DatabaseExecutor } from './../src/database/index.js';
+import {
+  AUDIT_TRANSACTION_FACTORY,
+  type AuditEvent,
+  type AuditPort,
+  type AuditRecordOptions,
+  type AuditTransactionFactory,
+} from './../src/modules/audit/index.js';
+import { DrizzleAudit } from './../src/modules/audit/infrastructure/drizzle-audit.adapter.js';
 import {
   startPostgresTestDatabase,
   type StartedPostgresTestDatabase,
@@ -21,9 +30,28 @@ describe('Biller catalog admin API (e2e)', () => {
   let testDb: StartedPostgresTestDatabase;
   let previousDatabaseUrl: string | undefined;
 
+  let auditFails = false;
+
+  const auditFactory: AuditTransactionFactory = {
+    forTransaction(transaction: unknown): AuditPort {
+      const real = new DrizzleAudit(transaction as DatabaseExecutor);
+      return {
+        async record(
+          event: AuditEvent,
+          options?: AuditRecordOptions,
+        ): Promise<void> {
+          if (auditFails) {
+            throw new Error('audit store unavailable');
+          }
+          await real.record(event, options);
+        },
+      };
+    },
+  };
+
   const auditActions = async (): Promise<string[]> => {
     const { rows } = await testDb.pool.query(
-      'SELECT action FROM catalog.audit_events ORDER BY created_at',
+      "SELECT action FROM audit.audit_log WHERE action LIKE 'catalog.%' ORDER BY created_at",
     );
     return rows.map((row: { action: string }) => row.action);
   };
@@ -52,7 +80,10 @@ describe('Biller catalog admin API (e2e)', () => {
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(AUDIT_TRANSACTION_FACTORY)
+      .useValue(auditFactory)
+      .compile();
 
     app = moduleFixture.createNestApplication();
     app.enableShutdownHooks();
@@ -116,7 +147,7 @@ describe('Biller catalog admin API (e2e)', () => {
       billerId = res.body.id;
 
       const { rows } = await testDb.pool.query(
-        'SELECT action, entity_id, actor_id FROM catalog.audit_events WHERE action = $1',
+        'SELECT action, entity_id, actor_id, actor_type FROM audit.audit_log WHERE action = $1',
         ['catalog.biller.created'],
       );
       expect(rows).toEqual([
@@ -124,6 +155,7 @@ describe('Biller catalog admin API (e2e)', () => {
           action: 'catalog.biller.created',
           entity_id: billerId,
           actor_id: 'admin-e2e',
+          actor_type: 'ADMIN',
         },
       ]);
     });
@@ -445,18 +477,13 @@ describe('Biller catalog admin API (e2e)', () => {
     it('never audits a failed request', async () => {
       // The duplicate-code request (409) and the invalid bodies (400) must not have written an event.
       const { rows } = await testDb.pool.query(
-        "SELECT count(*)::int AS n FROM catalog.audit_events WHERE action = 'catalog.biller.created'",
+        "SELECT count(*)::int AS n FROM audit.audit_log WHERE action = 'catalog.biller.created'",
       );
       expect(rows[0].n).toBe(1); // the 409 duplicate and the 400s did not add one
     });
 
     it('rolls the mutation back when the audit write fails', async () => {
-      await testDb.pool.query(
-        'CREATE OR REPLACE FUNCTION catalog.fail_audit() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION \'audit down\'; END; $$ LANGUAGE plpgsql',
-      );
-      await testDb.pool.query(
-        'CREATE TRIGGER fail_audit_insert BEFORE INSERT ON catalog.audit_events FOR EACH ROW EXECUTE FUNCTION catalog.fail_audit()',
-      );
+      auditFails = true;
 
       try {
         await http()
@@ -470,10 +497,7 @@ describe('Biller catalog admin API (e2e)', () => {
         );
         expect(rows).toEqual([{ name: 'ElectroCo Egypt' }]);
       } finally {
-        await testDb.pool.query(
-          'DROP TRIGGER IF EXISTS fail_audit_insert ON catalog.audit_events',
-        );
-        await testDb.pool.query('DROP FUNCTION IF EXISTS catalog.fail_audit()');
+        auditFails = false;
       }
     });
   });

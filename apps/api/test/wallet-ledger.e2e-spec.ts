@@ -3,6 +3,10 @@ import { resolve } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import type { DatabaseExecutor } from '../src/database/index.js';
+import type { AuditTransactionFactory } from '../src/modules/audit/index.js';
+import { DrizzleAudit } from '../src/modules/audit/infrastructure/drizzle-audit.adapter.js';
+import { DrizzleAuditTransactionFactory } from '../src/modules/audit/infrastructure/drizzle-audit-transaction.factory.js';
 import { DrizzleWalletLedgerRepository } from '../src/modules/wallets/wallet-ledger/infrastructure/drizzle-wallet-ledger.repository.js';
 import {
   ledgerEntries,
@@ -44,13 +48,29 @@ async function expectPostgresError(
 describe('wallet ledger (PostgreSQL)', () => {
   let testDb: StartedPostgresTestDatabase;
   let ledger: WalletLedgerService;
+  let auditFails = false;
+
+  const passingAuditFactory = new DrizzleAuditTransactionFactory();
+  const controllableAuditFactory: AuditTransactionFactory = {
+    forTransaction(transaction: unknown) {
+      const real = new DrizzleAudit(transaction as DatabaseExecutor);
+      return {
+        async record(event, options) {
+          if (auditFails) {
+            throw new Error('audit store unavailable');
+          }
+          await real.record(event, options);
+        },
+      };
+    },
+  };
 
   beforeAll(async () => {
     testDb = await startPostgresTestDatabase({
       migrationsFolder: resolve(import.meta.dirname, '../drizzle'),
     });
     ledger = new WalletLedgerService(
-      new DrizzleWalletLedgerRepository(testDb.db),
+      new DrizzleWalletLedgerRepository(testDb.db, controllableAuditFactory),
     );
   });
 
@@ -69,11 +89,79 @@ describe('wallet ledger (PostgreSQL)', () => {
   }
 
   it('refuses to create a wallet for an account that does not exist', async () => {
-    const repository = new DrizzleWalletLedgerRepository(testDb.db);
+    const repository = new DrizzleWalletLedgerRepository(
+      testDb.db,
+      passingAuditFactory,
+    );
 
     await expect(
       repository.createWalletForAccount(randomUUID()),
     ).rejects.toMatchObject({ code: 'ACCOUNT_NOT_FOUND' });
+  });
+
+  it('audits wallet creation and ledger transactions in the same transaction and rolls back on audit failure', async () => {
+    const accountId = randomUUID();
+    await testDb.pool.query(
+      `INSERT INTO accounts.account (id, role, name, email) VALUES ($1, 'customer', 'Audit Customer', $2)`,
+      [accountId, `${accountId}@example.test`],
+    );
+
+    auditFails = true;
+    try {
+      await expect(ledger.createWalletForAccount(accountId)).rejects.toThrow(
+        'audit store unavailable',
+      );
+    } finally {
+      auditFails = false;
+    }
+
+    const rolledBackWallets = await testDb.pool.query(
+      'SELECT id FROM wallet.wallets WHERE account_id = $1',
+      [accountId],
+    );
+    expect(rolledBackWallets.rows).toHaveLength(0);
+
+    const wallet = await ledger.createWalletForAccount(accountId, {
+      actorId: accountId,
+      actorType: 'USER',
+      correlationId: accountId,
+    });
+    const counterpartyId = await createWallet();
+
+    const walletAudit = await testDb.pool.query(
+      `SELECT action, actor_id, actor_type, correlation_id FROM audit.audit_log WHERE entity_type = 'wallet' AND entity_id = $1`,
+      [wallet.id],
+    );
+    expect(walletAudit.rows).toEqual([
+      {
+        action: 'wallet.created',
+        actor_id: accountId,
+        actor_type: 'USER',
+        correlation_id: accountId,
+      },
+    ]);
+
+    const failingRef = randomUUID();
+    auditFails = true;
+    try {
+      await expect(
+        ledger.createLedgerTransaction({
+          reference: failingRef,
+          entries: [
+            { walletId: wallet.id, amount: '10.00' },
+            { walletId: counterpartyId, amount: '-10.00' },
+          ],
+        }),
+      ).rejects.toThrow('audit store unavailable');
+    } finally {
+      auditFails = false;
+    }
+
+    const rolledBackTx = await testDb.pool.query(
+      'SELECT id FROM wallet.ledger_transactions WHERE reference = $1',
+      [failingRef],
+    );
+    expect(rolledBackTx.rows).toHaveLength(0);
   });
 
   it('creates a zero-sum transaction whose entries may be inserted separately', async () => {
@@ -211,7 +299,10 @@ describe('wallet ledger (PostgreSQL)', () => {
   it('keeps the deferred zero-sum trigger as defence in depth', async () => {
     const walletId = await createWallet();
     const reference = randomUUID();
-    const repository = new DrizzleWalletLedgerRepository(testDb.db);
+    const repository = new DrizzleWalletLedgerRepository(
+      testDb.db,
+      passingAuditFactory,
+    );
 
     await expect(
       repository.createLedgerTransaction({

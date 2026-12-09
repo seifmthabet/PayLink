@@ -34,7 +34,11 @@ import type { CatalogTransactionPort } from './ports/catalog-transaction.port.js
 export class BillerCatalogService {
   constructor(private readonly transaction: CatalogTransactionPort) {}
 
-  createBiller(input: NewBiller, actorId: string | null): Promise<Biller> {
+  createBiller(
+    input: NewBiller,
+    actorId: string | null,
+    reason?: string | null,
+  ): Promise<Biller> {
     const validated = BillerEntity.validateNew(input);
 
     return this.transaction.run(async ({ repository, audit }) => {
@@ -44,6 +48,8 @@ export class BillerCatalogService {
         entityType: 'biller',
         entityId: biller.id,
         actorId,
+        actorType: actorId ? 'ADMIN' : 'SYSTEM',
+        reason: reason ?? null,
         details: { ...validated },
       });
       return biller;
@@ -54,6 +60,7 @@ export class BillerCatalogService {
     id: string,
     changes: BillerChanges,
     actorId: string | null,
+    reason?: string | null,
   ): Promise<Biller> {
     const validated = BillerEntity.validateChanges(changes);
 
@@ -65,6 +72,8 @@ export class BillerCatalogService {
         entityType: 'biller',
         entityId: biller.id,
         actorId,
+        actorType: actorId ? 'ADMIN' : 'SYSTEM',
+        reason: reason ?? null,
         details: { ...validated },
       });
       return biller;
@@ -72,7 +81,11 @@ export class BillerCatalogService {
   }
 
   /** Safe to call twice: disabling a disabled biller changes nothing. */
-  disableBiller(id: string, actorId: string | null): Promise<Biller> {
+  disableBiller(
+    id: string,
+    actorId: string | null,
+    reason?: string | null,
+  ): Promise<Biller> {
     return this.transaction.run(async ({ repository, audit }) => {
       const biller = await repository.updateBiller(id, { isActive: false });
       if (!biller) throw notFoundBiller(id);
@@ -81,6 +94,8 @@ export class BillerCatalogService {
         entityType: 'biller',
         entityId: biller.id,
         actorId,
+        actorType: actorId ? 'ADMIN' : 'SYSTEM',
+        reason: reason ?? null,
         details: {},
       });
       return biller;
@@ -91,6 +106,7 @@ export class BillerCatalogService {
     billerId: string,
     input: NewService,
     actorId: string | null,
+    reason?: string | null,
   ): Promise<BillerServiceWithFields> {
     const validated = BillerServiceEntity.validateNew(input);
 
@@ -102,6 +118,8 @@ export class BillerCatalogService {
         entityType: 'biller_service',
         entityId: service.id,
         actorId,
+        actorType: actorId ? 'ADMIN' : 'SYSTEM',
+        reason: reason ?? null,
         details: { billerId, ...validated },
       });
       return service;
@@ -112,6 +130,7 @@ export class BillerCatalogService {
     id: string,
     changes: ServiceChanges,
     actorId: string | null,
+    reason?: string | null,
   ): Promise<BillerServiceItem> {
     return this.transaction.run(async ({ repository, audit }) => {
       const current = await repository.findServiceById(id);
@@ -125,6 +144,8 @@ export class BillerCatalogService {
         entityType: 'biller_service',
         entityId: service.id,
         actorId,
+        actorType: actorId ? 'ADMIN' : 'SYSTEM',
+        reason: reason ?? null,
         details: { ...validated },
       });
       return service;
@@ -135,6 +156,7 @@ export class BillerCatalogService {
     serviceId: string,
     input: NewInputField,
     actorId: string | null,
+    reason?: string | null,
   ): Promise<InputField> {
     const validated = InputFieldEntity.validateNew(input);
 
@@ -146,6 +168,8 @@ export class BillerCatalogService {
         entityType: 'input_field',
         entityId: field.id,
         actorId,
+        actorType: actorId ? 'ADMIN' : 'SYSTEM',
+        reason: reason ?? null,
         details: { serviceId, ...validated },
       });
       return field;
@@ -156,6 +180,7 @@ export class BillerCatalogService {
     id: string,
     changes: InputFieldChanges,
     actorId: string | null,
+    reason?: string | null,
   ): Promise<InputField> {
     const validated = InputFieldEntity.validateChanges(changes);
 
@@ -173,6 +198,8 @@ export class BillerCatalogService {
         entityType: 'input_field',
         entityId: field.id,
         actorId,
+        actorType: actorId ? 'ADMIN' : 'SYSTEM',
+        reason: reason ?? null,
         details: { ...validated },
       });
       return field;
