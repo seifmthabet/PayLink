@@ -66,6 +66,24 @@ services:
       timeout: 5s
       retries: 10
 
+  mock-billers:
+    build:
+      context: .
+      dockerfile: apps/mock-billers/Dockerfile
+    ports:
+      - "4001:4001" # ElectroCo
+      - "4002:4002" # AquaCo
+      - "4003:4003" # TopUpNet
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "Promise.all([4001,4002,4003].map((p)=>fetch('http://127.0.0.1:'+p+'/health').then((r)=>{if(!r.ok)throw new Error(String(p))}))).catch(()=>process.exit(1))"
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
 volumes:
   db-data:
   rabbitmq-data:

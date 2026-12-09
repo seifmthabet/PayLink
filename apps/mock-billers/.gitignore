@@ -1,0 +1,13 @@
+# compiled output
+/dist
+/node_modules
+
+# TypeScript build cache
+*.tsbuildinfo
+
+# Logs
+*.log
+
+# dotenv environment variable files
+.env
+.env.*
