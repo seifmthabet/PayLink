@@ -1,4 +1,4 @@
-import type { AuditTransactionFactory } from '../../../audit/index.js';
+import type { AuditTransactionFactory } from '../../audit/index.js';
 import type { Database } from '../../../database/index.js';
 import type {
   CatalogTransactionContext,
