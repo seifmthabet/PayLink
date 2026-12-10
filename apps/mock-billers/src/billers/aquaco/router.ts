@@ -1,10 +1,12 @@
 import { Router, type Response } from 'express';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { beforeEffect, afterEffect } from '../../core/behavior-effects.js';
+import { isValidBusinessDate } from '../../core/cairo-time.js';
 import { formatPounds, parsePounds } from '../../core/money.js';
 import { asyncHandler } from '../../core/http.js';
 import type { Context } from '../../core/types.js';
 import { getPayment } from '../../db/repositories.js';
+import { buildSettlement } from '../../settlement/builder.js';
 import { PaymentService } from '../payment-service.js';
 
 const parser = new XMLParser({
@@ -103,6 +105,40 @@ export function createAquaCoRouter(ctx: Context): Router {
     }),
   );
 
+  router.get(
+    '/settlements',
+    asyncHandler(async (req, res) => {
+      const date = req.query.date;
+      const behavior = ctx.behaviors.match({
+        biller: 'AQUACO',
+        operation: 'settlement',
+      });
+      res.locals.behaviorId = behavior?.id;
+      const error = (_code: string, message: string) =>
+        soapFault('AQ-201', message);
+      if (!(await beforeEffect(ctx, behavior, req, res, error))) return;
+      if (typeof date !== 'string' || !isValidBusinessDate(date)) {
+        if (!(await afterEffect(ctx, behavior, req, res, error))) return;
+        res.status(400).json({
+          errorCode: 'INVALID_DATE',
+          message: 'date must be a valid YYYY-MM-DD date',
+        });
+        return;
+      }
+      if (behavior?.failWith) {
+        if (!(await afterEffect(ctx, behavior, req, res, error))) return;
+        res.status(503).json({
+          errorCode: behavior.failWith,
+          message: behavior.failWith,
+        });
+        return;
+      }
+      if (!(await afterEffect(ctx, behavior, req, res, error))) return;
+      const csv = buildSettlement(ctx.db, 'AQUACO', date);
+      res.locals.responseBody = csv;
+      res.type('text/csv').send(csv);
+    }),
+  );
   return router;
 }
 

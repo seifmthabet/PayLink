@@ -1,25 +1,94 @@
-import { createMockBillers } from './app.js';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { ConfigError, loadConfig } from './config.js';
+import { openDatabase } from './db/connection.js';
+import { seedIfEmpty } from './seed.js';
+
+type WorkerRole = 'control' | 'electroco' | 'aquaco' | 'topupnet' | 'netco';
 
 async function main(): Promise<void> {
-  const instance = await createMockBillers();
-  process.stdout.write(
-    `${JSON.stringify({ event: 'mock-billers-started', ports: instance.ports })}\n`,
-  );
-  let closing: Promise<void> | undefined;
-  const shutdown = (): void => {
-    closing ??= instance.close();
-    void closing.catch((error: unknown) => {
+  const config = loadConfig();
+  if (config.dbPath === ':memory:') {
+    throw new Error(
+      'DB_PATH=:memory: cannot be shared across biller processes; use a file-backed SQLite path',
+    );
+  }
+
+  const db = openDatabase(config.dbPath);
+  try {
+    seedIfEmpty(db, config.seedOnStart);
+  } finally {
+    db.close();
+  }
+
+  const roles: WorkerRole[] = [
+    'control',
+    'electroco',
+    'aquaco',
+    'topupnet',
+    ...(config.netcoPort === null ? [] : ['netco' as const]),
+  ];
+  const workerPath = fileURLToPath(new URL('./worker.js', import.meta.url));
+  const children: ChildProcess[] = [];
+  let shuttingDown = false;
+
+  const shutdown = (signal: string): void => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    process.stdout.write(
+      `${JSON.stringify({ event: 'mock-billers-stopping', signal })}\n`,
+    );
+    for (const child of children) child.kill('SIGTERM');
+    const forceTimer = setTimeout(() => {
+      for (const child of children) {
+        if (child.exitCode === null) child.kill('SIGKILL');
+      }
+    }, 5000);
+    forceTimer.unref();
+  };
+
+  process.once('SIGINT', () => shutdown('SIGINT'));
+  process.once('SIGTERM', () => shutdown('SIGTERM'));
+
+  for (const role of roles) {
+    const child = spawn(process.execPath, [workerPath], {
+      env: { ...process.env, MOCK_BILLER_ROLE: role },
+      stdio: 'inherit',
+    });
+    children.push(child);
+    child.on('error', (error) => {
       process.stderr.write(
         `${JSON.stringify({
           level: 'error',
-          message: error instanceof Error ? error.message : String(error),
+          event: 'mock-biller-worker-error',
+          role,
+          message: error.message,
         })}\n`,
       );
       process.exitCode = 1;
     });
-  };
-  process.once('SIGINT', shutdown);
-  process.once('SIGTERM', shutdown);
+    child.on('exit', (code, signal) => {
+      if (shuttingDown) return;
+      process.exitCode = 1;
+      process.stderr.write(
+        `${JSON.stringify({
+          level: 'error',
+          event: 'mock-biller-worker-exited',
+          role,
+          code,
+          signal,
+        })}\n`,
+      );
+    });
+  }
+
+  process.stdout.write(
+    `${JSON.stringify({
+      event: 'mock-billers-supervisor-started',
+      pid: process.pid,
+      workers: roles,
+    })}\n`,
+  );
 }
 
 void main().catch((error: unknown) => {
@@ -27,6 +96,7 @@ void main().catch((error: unknown) => {
     `${JSON.stringify({
       level: 'error',
       message: error instanceof Error ? error.message : String(error),
+      ...(error instanceof ConfigError ? { problems: error.problems } : {}),
     })}\n`,
   );
   process.exitCode = 1;

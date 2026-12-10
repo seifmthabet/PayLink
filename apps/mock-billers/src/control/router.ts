@@ -8,6 +8,7 @@ import {
 } from '../core/biller-code.js';
 import { isValidBusinessDate } from '../core/cairo-time.js';
 import { parsePounds } from '../core/money.js';
+import { processBatches } from '../billers/netco/service.js';
 import type { Context } from '../core/types.js';
 import { seedBills } from '../seed.js';
 
@@ -295,6 +296,11 @@ export function createControlRouter(ctx: Context): Router {
       return;
     }
     res.json(ctx.clock.state());
+  });
+
+  router.post('/__control/netco/process', (_req, res) => {
+    processBatches(ctx.db, ctx.clock.nowIso());
+    res.json({ status: 'ok' });
   });
 
   return router;

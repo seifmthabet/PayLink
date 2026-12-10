@@ -12,6 +12,7 @@ export async function beforeEffect(
 ): Promise<boolean> {
   if (behavior === undefined || behavior.delayMode !== 'before') return true;
   await delay(ctx, behavior);
+  blockEventLoop(behavior.blockEventLoopMs);
   if (isClientGone(req, res)) return false;
   if (behavior.closeConnection) {
     destroySocket(res);
@@ -35,6 +36,7 @@ export async function afterEffect(
 ): Promise<boolean> {
   if (behavior === undefined || behavior.delayMode !== 'after') return true;
   await delay(ctx, behavior);
+  blockEventLoop(behavior.blockEventLoopMs);
   if (behavior.closeConnection) {
     destroySocket(res);
     return false;
@@ -46,6 +48,12 @@ export async function afterEffect(
     return false;
   }
   return !isClientGone(req, res);
+}
+
+function blockEventLoop(milliseconds: number): void {
+  if (milliseconds > 0) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+  }
 }
 
 async function delay(ctx: Context, behavior: Behavior): Promise<void> {

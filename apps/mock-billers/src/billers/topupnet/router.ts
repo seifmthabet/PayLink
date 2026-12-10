@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
 import { Router, type Response } from 'express';
 import { beforeEffect, afterEffect } from '../../core/behavior-effects.js';
+import { isValidBusinessDate } from '../../core/cairo-time.js';
 import { formatPounds, parsePounds } from '../../core/money.js';
 import { asyncHandler } from '../../core/http.js';
 import type { Context, Payment } from '../../core/types.js';
 import { getPayment, insertPayment } from '../../db/repositories.js';
+import { buildSettlement } from '../../settlement/builder.js';
 
 const MSISDN_PATTERN = /^01[0125]\d{8}$/;
 const FAILURE_CODE = 'OPERATOR_REJECTED';
@@ -177,6 +179,36 @@ export function createTopUpNetRouter(ctx: Context): Router {
     }),
   );
 
+  router.get(
+    '/v1/settlements',
+    asyncHandler(async (req, res) => {
+      const date = req.query.date;
+      const behavior = ctx.behaviors.match({
+        biller: 'TOPUPNET',
+        operation: 'settlement',
+      });
+      res.locals.behaviorId = behavior?.id;
+      if (!(await beforeEffect(ctx, behavior, req, res, topupError))) return;
+      if (typeof date !== 'string' || !isValidBusinessDate(date)) {
+        if (!(await afterEffect(ctx, behavior, req, res, topupError))) return;
+        res
+          .status(400)
+          .json(
+            topupError('INVALID_DATE', 'date must be a valid YYYY-MM-DD date'),
+          );
+        return;
+      }
+      if (behavior?.failWith) {
+        if (!(await afterEffect(ctx, behavior, req, res, topupError))) return;
+        res.status(503).json(topupError(behavior.failWith, behavior.failWith));
+        return;
+      }
+      const csv = buildSettlement(ctx.db, 'TOPUPNET', date);
+      if (!(await afterEffect(ctx, behavior, req, res, topupError))) return;
+      res.locals.responseBody = csv;
+      res.type('text/csv').send(csv);
+    }),
+  );
   return router;
 }
 

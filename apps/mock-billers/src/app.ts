@@ -1,5 +1,5 @@
 import type { Server } from 'node:http';
-import { Router, type Express } from 'express';
+import type { Express } from 'express';
 import { loadConfig, type Config } from './config.js';
 import { createBillerApp, createControlApp } from './core/app.js';
 import { Clock } from './core/clock.js';
@@ -9,9 +9,10 @@ import { openDatabase, type Db } from './db/connection.js';
 import { seedIfEmpty } from './seed.js';
 import { BehaviorEngine } from './behaviors/engine.js';
 import { CallbackScheduler } from './callbacks/scheduler.js';
-import { createElectroCoRouter } from './billers/electroco/v1-router.js';
+import { createElectroCoRouter } from './billers/electroco/router.js';
 import { createAquaCoRouter } from './billers/aquaco/router.js';
 import { createTopUpNetRouter } from './billers/topupnet/router.js';
+import { createNetCoRouter } from './billers/netco/router.js';
 import { createControlRouter } from './control/router.js';
 import { closeServer, listen } from './core/server.js';
 
@@ -63,7 +64,7 @@ export async function createMockBillers(
       entries.push([
         'netco',
         cfg.netcoPort,
-        createBillerApp(ctx, 'NETCO', Router()),
+        createBillerApp(ctx, 'NETCO', createNetCoRouter(ctx)),
       ]);
     }
 
@@ -74,6 +75,7 @@ export async function createMockBillers(
       ports[name] = actualPort;
     }
     callbackScheduler.start();
+
     return {
       db,
       ports,
@@ -88,11 +90,8 @@ export async function createMockBillers(
     };
   } catch (error) {
     await scheduler?.stop();
-    try {
-      await Promise.all(servers.map(closeServer));
-    } finally {
-      db.close();
-    }
+    await Promise.all(servers.map(closeServer));
+    db.close();
     throw error;
   }
 }
