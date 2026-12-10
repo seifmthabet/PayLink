@@ -192,6 +192,31 @@ export function createControlRouter(ctx: Context): Router {
     res.json(rows);
   });
 
+  router.post('/__control/callbacks/fire', async (req, res) => {
+    const body = req.body as Record<string, unknown> | undefined;
+    if (
+      typeof body?.reference !== 'string' ||
+      (body.status !== 'SUCCESS' && body.status !== 'FAILED') ||
+      (body.times !== undefined &&
+        (!Number.isInteger(body.times) ||
+          Number(body.times) < 1 ||
+          Number(body.times) > 10))
+    ) {
+      res.status(400).json({ error: 'INVALID_CALLBACK' });
+      return;
+    }
+    const fired = await ctx.scheduler.fire(
+      body.reference,
+      body.status,
+      Number(body.times ?? 1),
+    );
+    if (!fired) {
+      res.status(404).json({ error: 'TOPUP_NOT_FOUND' });
+      return;
+    }
+    res.json({ status: 'ok' });
+  });
+
   router.post('/__control/settlement-overrides', (req, res) => {
     const body = req.body as Record<string, unknown> | undefined;
     if (
