@@ -9,8 +9,7 @@ let instance: MockBillersInstance;
 let callbackServer: Server;
 let callbackPort: number;
 let resolveCallback:
-  | ((result: { body: string; signature: string }) => void)
-  | undefined;
+  ((result: { body: string; signature: string }) => void) | undefined;
 
 function url(listener: string, path: string): string {
   return `http://127.0.0.1:${instance.ports[listener]}${path}`;
