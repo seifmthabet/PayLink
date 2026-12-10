@@ -1,0 +1,369 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "35752186-911e-4847-8785-e6969f19efec",
+  "prevIds": [
+    "52cc4d85-ece8-4151-a84e-81a3c941f0e9",
+    "e662b3ac-5133-471b-a897-f3332769c507"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_schema",
+      "statementTarget": [
+        "schema",
+        "fees"
+      ],
+      "writes": [
+        "s|sch|fees",
+        "n|sch|fees",
+        "e|sch|fees"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "fees",
+        "fee_policies"
+      ],
+      "writes": [
+        "s|tbl|fees.fee_policies",
+        "n|tbl|fees.fee_policies",
+        "e|tbl|fees.fee_policies",
+        "n|rel|fees.fee_policies",
+        "n|type|fees.fee_policies",
+        "n|rel|fees.fee_policies_pkey"
+      ],
+      "reads": [
+        "n|sch|fees"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "fees",
+        "fee_promotions"
+      ],
+      "writes": [
+        "s|tbl|fees.fee_promotions",
+        "n|tbl|fees.fee_promotions",
+        "e|tbl|fees.fee_promotions",
+        "n|rel|fees.fee_promotions",
+        "n|type|fees.fee_promotions",
+        "n|rel|fees.fee_promotions_pkey"
+      ],
+      "reads": [
+        "n|sch|fees"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "name": "fees",
+        "entityType": "schemas"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fees",
+        "name": "fee_policies",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fees",
+        "name": "fee_promotions",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fees",
+        "table": "fee_policies",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fees",
+        "table": "fee_policies",
+        "name": "biller_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fees",
+        "table": "fee_policies",
+        "name": "category",
+        "type": "varchar(20)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fees",
+        "table": "fee_policies",
+        "name": "strategy_type",
+        "type": "varchar(20)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fees",
+        "table": "fee_policies",
+        "name": "config",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fees",
+        "table": "fee_policies",
+        "name": "is_active",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fees",
+        "table": "fee_policies",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fees",
+        "table": "fee_policies",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fees",
+        "table": "fee_promotions",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fees",
+        "table": "fee_promotions",
+        "name": "biller_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fees",
+        "table": "fee_promotions",
+        "name": "start_date",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fees",
+        "table": "fee_promotions",
+        "name": "end_date",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fees",
+        "table": "fee_promotions",
+        "name": "is_active",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fees",
+        "table": "fee_promotions",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fees",
+        "table": "fee_policies",
+        "name": "fee_policies_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fees",
+        "table": "fee_promotions",
+        "name": "fee_promotions_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fees",
+        "table": "fee_policies",
+        "name": "fees_policy_target_ck",
+        "value": "(\"biller_id\" IS NOT NULL AND \"category\" IS NULL) OR (\"biller_id\" IS NULL AND \"category\" IS NOT NULL)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fees",
+        "table": "fee_policies",
+        "name": "fees_policy_strategy_ck",
+        "value": "\"strategy_type\" IN ('FIXED', 'PERCENTAGE', 'TIERED')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fees",
+        "table": "fee_promotions",
+        "name": "fees_promotion_interval_ck",
+        "value": "\"start_date\" < \"end_date\"",
+        "entityType": "checks"
+      }
+    }
+  ]
+}
