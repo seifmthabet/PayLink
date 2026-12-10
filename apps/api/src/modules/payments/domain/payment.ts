@@ -34,6 +34,10 @@ export interface PaymentApplyOptions {
   readonly note?: string;
   readonly failureReason?: string;
   readonly billerReference?: string;
+  /** Authenticated actor or system component that triggered the transition. */
+  readonly actorId?: string;
+  /** Small allowlisted transition context; never a raw biller payload. */
+  readonly metadata?: Readonly<Record<string, unknown>>;
 }
 
 export type PaymentTransitionResult =
@@ -210,12 +214,22 @@ export class Payment {
     const occurredAt = this.#clock.now();
     this.#status = toStatus;
     this.#version += 1;
+    const actorId =
+      options.actorId === undefined
+        ? undefined
+        : normalizeOptionalText(options.actorId);
+    const metadata =
+      options.metadata === undefined
+        ? undefined
+        : Object.freeze({ ...options.metadata });
     const historyEntry: PaymentHistoryEntry = Object.freeze({
       paymentId: this.id,
       fromStatus,
       toStatus,
       trigger,
       ...(options.note === undefined ? {} : { note: options.note }),
+      ...(actorId === undefined ? {} : { actorId }),
+      ...(metadata === undefined ? {} : { metadata }),
       version: this.#version,
       occurredAt: new Date(occurredAt),
     });

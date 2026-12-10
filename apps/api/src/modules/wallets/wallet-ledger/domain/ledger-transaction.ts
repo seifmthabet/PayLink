@@ -1,4 +1,5 @@
 import { DomainValidationError } from '../../../../common/errors/domain.error.js';
+import type { WalletActorType } from './hold.js';
 import { LedgerAmount } from './ledger-amount.js';
 import { LedgerEntry, type LedgerEntryInput } from './ledger-entry.js';
 
@@ -9,12 +10,20 @@ export interface CreateLedgerTransactionInput {
   readonly reference: string;
   readonly description?: string;
   readonly entries: readonly LedgerEntryInput[];
+  readonly actorId?: string | null;
+  readonly actorType?: WalletActorType;
+  readonly reason?: string | null;
+  readonly correlationId?: string | null;
 }
 
 export interface NormalizedLedgerTransaction {
   readonly reference: string;
   readonly description?: string;
   readonly entries: readonly LedgerEntryInput[];
+  readonly actorId?: string | null;
+  readonly actorType?: WalletActorType;
+  readonly reason?: string | null;
+  readonly correlationId?: string | null;
 }
 
 /**
@@ -30,6 +39,12 @@ export class LedgerTransaction {
     readonly reference: string,
     readonly description: string | undefined,
     readonly entries: readonly LedgerEntry[],
+    readonly metadata: {
+      readonly actorId?: string | null;
+      readonly actorType?: WalletActorType;
+      readonly reason?: string | null;
+      readonly correlationId?: string | null;
+    },
   ) {}
 
   static create(input: CreateLedgerTransactionInput): LedgerTransaction {
@@ -75,6 +90,14 @@ export class LedgerTransaction {
       reference,
       description && description.length > 0 ? description : undefined,
       entries,
+      {
+        ...(input.actorId !== undefined ? { actorId: input.actorId } : {}),
+        ...(input.actorType !== undefined ? { actorType: input.actorType } : {}),
+        ...(input.reason !== undefined ? { reason: input.reason } : {}),
+        ...(input.correlationId !== undefined
+          ? { correlationId: input.correlationId }
+          : {}),
+      },
     );
   }
 
@@ -83,6 +106,7 @@ export class LedgerTransaction {
       reference: this.reference,
       ...(this.description ? { description: this.description } : {}),
       entries: this.entries.map((entry) => entry.toInput()),
+      ...this.metadata,
     };
   }
 }

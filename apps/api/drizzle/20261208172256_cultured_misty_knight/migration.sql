@@ -1,0 +1,1 @@
+CREATE INDEX "outbox_messages_payment_id_idx" ON "messaging"."outbox_messages" (("payload" ->> 'paymentId')) WHERE "payload" ? 'paymentId';

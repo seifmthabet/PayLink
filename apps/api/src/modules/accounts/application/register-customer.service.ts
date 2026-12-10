@@ -41,6 +41,12 @@ export class RegisterCustomerService {
 
       const wallet = await walletProvisioning.createWalletForAccount(
         account.id,
+        undefined,
+        {
+          actorId: account.id,
+          actorType: 'USER',
+          correlationId: account.id,
+        },
       );
 
       await audit.record({
@@ -48,6 +54,8 @@ export class RegisterCustomerService {
         entityType: 'account',
         entityId: account.id,
         actorId: account.id,
+        actorType: 'USER',
+        correlationId: account.id,
         details: {
           walletId: wallet.id,
           verificationLevel: account.verificationLevel,

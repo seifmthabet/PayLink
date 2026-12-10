@@ -1,75 +1,71 @@
 # 0006. Shared append-only audit log and AuditPort
 
-- Status: Accepted
+- Status: Accepted (Amended for General-Purpose Audit Logging on 2026-12-09)
 - Date: 2026-12-06
 
 ## Context
 
-#33 requires registration and verification to be audited. #34 and #35 require holds, captures and releases to be audited. #36 is the dedicated audit issue, but it depends on those money movements existing.
+#33 requires registration and verification to be audited. #34 and #35 require holds, captures and releases to be audited. #36 completes the shared Audit module as a **general-purpose, cross-cutting audit log** covering identity/registration, authentication security events, wallet and payment money movements, and administrative catalog configuration changes across the entire application.
 
-If #33 invents a wallet-local `wallet.audit_events` table now, #34/#35 will either reuse a throwaway table or create a second audit implementation. Both are wrong: FR-25 needs one durable, append-only trail that always commits with the change it describes.
+If modules invent local tables (like the early `catalog.audit_events` or a wallet-local `wallet.audit_events`), the audit trail fragments and each module duplicates append-only guarantees, envelope validation, and secret protection. FR-25 needs one durable, append-only trail shared across all feature categories.
 
 ## Decision
 
-### 1. One shared audit module
+### 1. One shared audit module and table (`audit.audit_log`)
 
-Create `src/modules/audit` owning the `audit` PostgreSQL schema and `audit.audit_log`.
+`src/modules/audit` owns the `audit` PostgreSQL schema and `audit.audit_log`:
 
-Minimum surface for #33:
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid PK` | Generated UUID |
+| `action` | `varchar(100) NOT NULL` | Stable namespaced identifier, e.g. `account.customer.registered` |
+| `entity_type` | `varchar(50) NOT NULL` | Affected entity type |
+| `entity_id` | `text NOT NULL` | Affected entity identifier as text |
+| `actor_id` | `varchar(200)` | Authenticated principal id, or `NULL` for system/unauthenticated actions |
+| `actor_type` | `varchar(16) NOT NULL DEFAULT 'SYSTEM'` | `USER`, `ADMIN`, or `SYSTEM` (enforced by CHECK constraint) |
+| `reason` | `text` | Optional general reason; mandatory validation supported via `requireReason` |
+| `details` | `jsonb NOT NULL DEFAULT '{}'` | Structured event metadata; validated against secrets/unsafe values |
+| `correlation_id` | `varchar(128)` | Optional identifier correlating related events across modules |
+| `created_at` | `timestamptz NOT NULL DEFAULT now()` | Immutable creation timestamp |
 
-| Column | Type |
-|---|---|
-| `id` | `uuid PK` |
-| `actor_id` | `text` |
-| `action` | `varchar(100)` |
-| `entity_type` | `varchar(50)` |
-| `entity_id` | `text` |
-| `details` | `jsonb NOT NULL DEFAULT '{}'` |
-| `created_at` | `timestamptz NOT NULL DEFAULT now()` |
+The table has an append-only trigger (`audit_log_immutable`, `SQLSTATE 55000`) rejecting all `UPDATE` and `DELETE` statements.
 
-`entity_id` is `text` because account ids are text. The table has an append-only trigger from day one, following the ledger's `55000` pattern.
+The earlier `catalog.audit_events` table is consolidated into `audit.audit_log` (with existing rows backfilled before dropping `catalog.audit_events`), so `biller-catalog` uses the exact same `AuditPort` and `AuditTransactionFactory` as `accounts`, `wallets`, and `payments`.
 
-### 2. The port runs inside the caller's transaction
+### 2. Envelope validation and sensitive-data protection
 
-```text
-AuditPort.record(event: AuditEvent, tx: AuditTransaction): Promise<void>
-```
+`AuditModule` validates the common envelope in `domain/audit-event.ts` before any insert:
 
-`AuditTransaction` is an opaque `unknown`, following the outbox port pattern. The Drizzle adapter casts it to a `DatabaseExecutor` and writes the row. If no transaction is passed, it uses the injected connection.
+- `action`, `entityType`, and `entityId` must be non-empty bounded text;
+- `actorType` must be `USER`, `ADMIN`, or `SYSTEM`, and `USER`/`ADMIN` events require a non-null `actorId`;
+- `reason` cannot be blank whitespace and is mandatory when `AuditRecordOptions.requireReason` is `true`;
+- `details` must be a bounded, JSON-serializable plain object and is rejected if it contains sensitive keys (`password`, `passwordHash`, `secret`, `token`, `accessToken`, `refreshToken`, `apiKey`, `privateKey`, `authorization`, `cvv`, `pin`, `cardNumber`, etc.) or credential patterns (`$scrypt$`, PEM keys, raw Bearer JWTs).
 
-This guarantees:
+Owning feature modules retain business-specific validation and decide which operations require a mandatory justification.
 
-- a failed audit rolls the business change back;
-- a rolled-back change never leaves an audit row;
-- no caller needs to import Drizzle into its application layer.
+### 3. Transaction policy: state changes vs. independent security events
 
-### 3. #33 is minimal; #36 completes the issue
+The Audit module **never opens or owns** a caller's database transaction. Two explicit modes distinguish transactional business mutations from security failures:
 
-#33 writes:
+1. **Transactional state changes (`AUDIT_TRANSACTION_FACTORY`)**
+   - Callers bind an `AuditPort` to their active unit of work via `AuditTransactionFactory.forTransaction(tx)`.
+   - Used for all database state changes: customer registration (`account.customer.registered`), verification changes (`account.verification.changed`), wallet creation (`wallet.created`), ledger transactions (`wallet.ledger_transaction.created`), holds (`wallet.hold.succeeded`), captures (`wallet.hold.captured`), releases (`wallet.hold.released`), payment outcomes (`payment.outcome.applied`), and catalog admin actions (`catalog.*`).
+   - Guarantees: a failed audit write rolls back the business mutation, and a rolled-back business mutation never leaves an orphan audit row.
 
-- `account.customer.registered`;
-- `account.verification.changed`.
+2. **Independent security events (`AUDIT_PORT`)**
+   - Failed security attempts that do not belong to a successful state-changing database transaction — such as failed login attempts (`account.login.failed` for `INVALID_CREDENTIALS` or `ACCOUNT_BLOCKED`) — **must not** be written inside a transaction that rolls back when the request is rejected with `401` or `403`.
+   - Instead, they call `AUDIT_PORT` directly (backed by the pooled database connection, independent of any caller transaction), committing the security record immediately before returning the authentication/authorization rejection.
+   - Infrastructure write failures on security-event logging are logged without masking the `401`/`403` rejection (and never issue a token), while envelope validation errors still fail loudly.
 
-#34 writes `wallet.hold.succeeded`; #35 writes `wallet.hold.captured` and `wallet.hold.released`. #38 will write `wallet.topup.succeeded`.
+### 4. Architectural boundary
 
-#36 then adds:
-
-- the 100%-coverage test over money movements;
-- any typed columns it needs (`amount`, `reason`, before/after snapshots);
-- the query/read surface if one is required.
-
-No `wallet.audit_events` table is created.
+- `AuditModule` never depends on `accounts`, `wallets`, `payments`, `biller-catalog`, or any other feature module.
+- All feature modules depend on `AuditModule` strictly through `modules/audit/index.js`.
+- Actor identity always originates from trusted application/authentication context (`@CurrentUser()` or authenticated principal), never from untrusted request payloads.
 
 ## Consequences
 
-- One audit implementation serves every module.
-- Audit rows commit or roll back with their business transaction.
-- #36 becomes a completion issue rather than a from-scratch implementation.
-- The minimal table may need an additive migration in #36; that is cheaper than replacing a wallet-local table.
-- Cross-module callers import only `audit/index.js`.
-
-## Alternatives considered
-
-- **`wallet.audit_events` in #33** — rejected: duplicates the future shared table and splits the trail.
-- **Defer all audit to #36** — rejected: #33 fails its own Done-when.
-- **Write audit after commit** — rejected: a crash between commit and audit loses the trail.
+- One append-only `audit.audit_log` table and one `AuditPort` contract serve every feature category.
+- State-changing mutations and their audit records are atomic via `AuditTransactionFactory.forTransaction(tx)`.
+- Security failures persist reliably via `AUDIT_PORT` without being lost to transaction rollbacks.
+- Secrets and credentials are blocked at the audit boundary regardless of caller module.

@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "aab3dcbd-c9ae-4491-b4e0-0999e7791713",
+  "prevIds": [
+    "128b5e56-f9fe-425e-bc87-d1d38f6721fe"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "payments",
+        "payment_history",
+        "actor_id"
+      ],
+      "writes": [
+        "s|col|payments.payment_history.actor_id",
+        "n|col|payments.payment_history.actor_id",
+        "e|col|payments.payment_history.actor_id"
+      ],
+      "reads": [
+        "n|tbl|payments.payment_history",
+        "n|sch|payments"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "payments",
+        "payment_history",
+        "metadata"
+      ],
+      "writes": [
+        "s|col|payments.payment_history.metadata",
+        "n|col|payments.payment_history.metadata",
+        "e|col|payments.payment_history.metadata"
+      ],
+      "reads": [
+        "n|tbl|payments.payment_history",
+        "n|sch|payments"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment_history",
+        "name": "actor_id",
+        "type": "varchar(100)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment_history",
+        "name": "metadata",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

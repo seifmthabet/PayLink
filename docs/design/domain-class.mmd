@@ -191,8 +191,18 @@ class PaymentHistoryEntry {
   +PaymentStatus toStatus
   +PaymentTrigger trigger
   +String note
+  +String actorId
+  +Map metadata
   +long version
   +Instant occurredAt
+}
+class GetPaymentByReferenceService {
+  <<ApplicationService>>
+  +execute(String reference, PaymentAccessScope scope) PaymentDetailView
+}
+class PaymentQueryPort {
+  <<interface>>
+  +findByReference(String reference, PaymentAccessScope scope) PaymentCoreView
 }
 class BillerOutcomeHandler {
   +handleOutcome(PaymentOutcome) void
@@ -264,20 +274,56 @@ class ConfigurationEntry {
 }
 
 %% ================= Notifications =================
-class Notification {
+class NotificationRecord {
   +UUID id
-  +NotificationChannelType channel
+  +String recipientId
+  +UUID paymentId
+  +String eventType
+  +String messageId
   +String templateCode
+  +NotificationChannel channel
+  +String title
+  +String message
   +NotificationStatus status
   +int attempts
   +Instant lastAttemptAt
+  +Instant sentAt
 }
-class MessageTemplate {
-  +String code
-  +NotificationChannelType channel
-  +String language
-  +String body
-  +render(params) String
+class NotificationAttemptRecord {
+  +UUID id
+  +UUID notificationId
+  +int attemptNumber
+  +NotificationChannel channel
+  +NotificationAttemptStatus status
+  +String providerMessageId
+  +String errorCode
+  +String errorMessage
+  +Instant attemptedAt
+}
+class NotificationTemplate {
+  +String templateCode
+  +NotificationEventType eventType
+  +NotificationChannel channel
+  +render(payload) RenderedNotification
+}
+class SmsNotificationChannel {
+  <<interface>>
+  +send(SmsNotificationRequest) NotificationDeliveryResult
+}
+class EmailNotificationChannel {
+  <<interface>>
+  +send(EmailNotificationRequest) NotificationDeliveryResult
+}
+class PushNotificationChannel {
+  <<interface>>
+  +send(PushNotificationRequest) NotificationDeliveryResult
+}
+class NotificationRepository {
+  <<interface>>
+  +create(CreateNotificationInput) NotificationRecord
+  +recordAttempt(RecordNotificationAttemptInput) RecordedNotificationAttemptResult
+  +findById(UUID id) NotificationWithAttemptsRecord
+  +findByPaymentId(UUID paymentId) List~NotificationWithAttemptsRecord~
 }
 
 %% ================= Reconciliation =================
@@ -368,6 +414,10 @@ Payment ..> Money
 BillerOutcomeHandler ..> Payment : locks and applies
 BillerOutcomeHandler ..> PaymentOutcome : converges
 BillerOutcomeHandler ..> PaymentOutcomeResult : returns
+GetPaymentByReferenceService ..> PaymentQueryPort : reads through
+GetPaymentByReferenceService ..> PaymentDetailView : returns
+PaymentQueryPort ..> Payment : reads by reference
+PaymentQueryPort ..> PaymentHistoryEntry : reads
 PaymentOutcome --> PaymentStatus : maps to transition
 BillerCallback "0..*" ..> "1" Payment : confirms
 Commission "0..*" --> "1" Agent : earned by

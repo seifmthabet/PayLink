@@ -1,0 +1,22 @@
+flowchart TD
+    A[Incoming payment lookup] --> B{Bearer token valid?}
+    B -- no --> E401[401 Unauthenticated]
+    B -- yes --> C{Route role policy satisfied?}
+    C -- no --> E403[403 Forbidden]
+    C -- yes --> D{Which route?}
+    D -- "GET /v1/payments/:reference" --> F{user.role}
+    D -- "GET /v1/support/payments/:reference" --> I["scope = support"]
+    F -- customer --> G["scope = customer, accountId = user.id"]
+    F -- agent --> H["scope = agent, agentId = user.id"]
+    G --> Q
+    H --> Q
+    I --> Q
+    Q["SQL predicate: reference AND customer_id / reference AND agent_id / reference only"] --> R{Row found?}
+    R -- no --> E404["404 PAYMENT_NOT_FOUND (same body for unknown and out-of-scope)"]
+    R -- yes --> S{scope.role}
+    S -- customer --> T["no customerId, no commission, no agentWalletId,<br/>ledger entries on the owned wallet only, publish error redacted"]
+    S -- agent --> V["no customerId, commission and agentWalletId shown,<br/>ledger entries on the agent wallet only"]
+    S -- support --> W["customerId, agentWalletId, commission,<br/>every ledger entry including system wallets, publish error shown"]
+    T --> X[200]
+    V --> X
+    W --> X

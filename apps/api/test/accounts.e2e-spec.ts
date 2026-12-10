@@ -163,17 +163,39 @@ describe('Accounts and authentication (e2e)', () => {
       const audit = await testDb.pool.query<{
         action: string;
         actor_id: string;
+        actor_type: string;
+        correlation_id: string;
         details: { walletId: string; verificationLevel: string };
       }>(
-        'SELECT action, actor_id, details FROM audit.audit_log WHERE entity_id = $1',
+        'SELECT action, actor_id, actor_type, correlation_id, details FROM audit.audit_log WHERE entity_id = $1',
         [userId],
       );
       expect(audit.rows).toHaveLength(1);
       expect(audit.rows[0]).toMatchObject({
         action: 'account.customer.registered',
         actor_id: userId,
+        actor_type: 'USER',
+        correlation_id: userId,
         details: { walletId, verificationLevel: 'basic' },
       });
+
+      const walletAudit = await testDb.pool.query<{
+        action: string;
+        actor_id: string;
+        actor_type: string;
+        correlation_id: string;
+      }>(
+        "SELECT action, actor_id, actor_type, correlation_id FROM audit.audit_log WHERE entity_type = 'wallet' AND entity_id = $1",
+        [walletId],
+      );
+      expect(walletAudit.rows).toEqual([
+        {
+          action: 'wallet.created',
+          actor_id: userId,
+          actor_type: 'USER',
+          correlation_id: userId,
+        },
+      ]);
     });
 
     it('links the wallet to the account through account_id and not a legacy user_id', async () => {
@@ -296,7 +318,7 @@ describe('Accounts and authentication (e2e)', () => {
       });
     });
 
-    it('returns INVALID_CREDENTIALS for a wrong password or an unknown identifier', async () => {
+    it('returns INVALID_CREDENTIALS for a wrong password or an unknown identifier and records independent security audit events', async () => {
       const wrong = await request(app.getHttpServer())
         .post('/v1/auth/login')
         .send({ identifier: payload.identifier, password: 'wrong-password' })
@@ -308,9 +330,33 @@ describe('Accounts and authentication (e2e)', () => {
         .send({ identifier: 'missing-account', password: 'wrong-password' })
         .expect(401);
       expect(unknown.body.code).toBe('INVALID_CREDENTIALS');
+
+      const securityRows = await testDb.pool.query<{
+        action: string;
+        actor_id: string | null;
+        actor_type: string;
+        reason: string | null;
+        details: Record<string, unknown>;
+      }>(
+        "SELECT action, actor_id, actor_type, reason, details FROM audit.audit_log WHERE action = 'account.login.failed' ORDER BY created_at DESC LIMIT 2",
+      );
+      expect(securityRows.rows).toHaveLength(2);
+      expect(securityRows.rows).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            action: 'account.login.failed',
+            actor_id: null,
+            actor_type: 'SYSTEM',
+            reason: 'INVALID_CREDENTIALS',
+            details: expect.objectContaining({
+              errorCode: 'INVALID_CREDENTIALS',
+            }),
+          }),
+        ]),
+      );
     });
 
-    it('returns ACCOUNT_BLOCKED for a blocked account with the right password', async () => {
+    it('returns ACCOUNT_BLOCKED for a blocked account with the right password and records a security audit event', async () => {
       await testDb.pool.query(
         `UPDATE accounts.account SET status = 'blocked' WHERE identifier = $1`,
         [payload.identifier],
@@ -321,6 +367,21 @@ describe('Accounts and authentication (e2e)', () => {
         .send({ identifier: payload.identifier, password: payload.password })
         .expect(403);
       expect(response.body.code).toBe('ACCOUNT_BLOCKED');
+
+      const blockedAudit = await testDb.pool.query<{
+        actor_id: string | null;
+        actor_type: string;
+        reason: string | null;
+      }>(
+        "SELECT actor_id, actor_type, reason FROM audit.audit_log WHERE action = 'account.login.failed' AND reason = 'ACCOUNT_BLOCKED'",
+      );
+      expect(blockedAudit.rows).toEqual([
+        {
+          actor_id: null,
+          actor_type: 'SYSTEM',
+          reason: 'ACCOUNT_BLOCKED',
+        },
+      ]);
     });
   });
 

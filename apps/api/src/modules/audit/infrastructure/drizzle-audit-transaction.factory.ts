@@ -13,6 +13,9 @@ export class DrizzleAuditTransactionFactory
   implements AuditTransactionFactory
 {
   forTransaction(transaction: unknown): AuditPort {
+    if (!transaction || typeof transaction !== 'object') {
+      throw new Error('A valid database transaction is required for audit logging.');
+    }
     return new DrizzleAudit(transaction as DatabaseExecutor);
   }
 }

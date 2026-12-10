@@ -2,14 +2,18 @@ import { Global, Module } from '@nestjs/common';
 import type { EventPublisher, JobScheduler } from '@repo/contracts';
 import { InMemoryEventPublisher } from './in-memory-event-publisher.js';
 import { InMemoryJobScheduler } from './in-memory-job-scheduler.js';
+import { InMemoryMessageConsumer } from './in-memory-message-consumer.js';
+import type { MessageConsumer } from './message-consumer.port.js';
 import {
   EVENT_PUBLISHER,
   JOB_SCHEDULER,
+  MESSAGE_CONSUMER,
   MESSAGING_HEALTH,
 } from './messaging.tokens.js';
 import { RabbitMqClient } from './rabbitmq.client.js';
 import { RabbitMqEventPublisher } from './rabbitmq-event-publisher.js';
 import { RabbitMqJobScheduler } from './rabbitmq-job-scheduler.js';
+import { RabbitMqMessageConsumer } from './rabbitmq-message-consumer.js';
 
 @Global()
 @Module({
@@ -17,8 +21,10 @@ import { RabbitMqJobScheduler } from './rabbitmq-job-scheduler.js';
     RabbitMqClient,
     InMemoryEventPublisher,
     InMemoryJobScheduler,
+    InMemoryMessageConsumer,
     RabbitMqEventPublisher,
     RabbitMqJobScheduler,
+    RabbitMqMessageConsumer,
     {
       provide: MESSAGING_HEALTH,
       useExisting: RabbitMqClient,
@@ -43,7 +49,21 @@ import { RabbitMqJobScheduler } from './rabbitmq-job-scheduler.js';
       ): JobScheduler =>
         client.isEnabled() ? rabbitScheduler : inMemoryScheduler,
     },
+    {
+      provide: MESSAGE_CONSUMER,
+      inject: [
+        RabbitMqClient,
+        RabbitMqMessageConsumer,
+        InMemoryMessageConsumer,
+      ],
+      useFactory: (
+        client: RabbitMqClient,
+        rabbitConsumer: RabbitMqMessageConsumer,
+        inMemoryConsumer: InMemoryMessageConsumer,
+      ): MessageConsumer =>
+        client.isEnabled() ? rabbitConsumer : inMemoryConsumer,
+    },
   ],
-  exports: [EVENT_PUBLISHER, JOB_SCHEDULER, MESSAGING_HEALTH],
+  exports: [EVENT_PUBLISHER, JOB_SCHEDULER, MESSAGE_CONSUMER, MESSAGING_HEALTH],
 })
 export class MessagingModule {}

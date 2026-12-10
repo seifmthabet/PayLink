@@ -4,6 +4,8 @@ import { LedgerAmount } from './ledger-amount.js';
 
 export type HoldStatus = 'ACTIVE' | 'CAPTURED' | 'RELEASED';
 
+export type WalletActorType = 'USER' | 'ADMIN' | 'SYSTEM';
+
 export function captureTransition(status: HoldStatus): 'APPLY' | 'REPLAY' {
   if (status === 'CAPTURED') return 'REPLAY';
   if (status === 'RELEASED') {
@@ -25,6 +27,9 @@ export interface HoldFundsInput {
   readonly walletId: string;
   readonly amount: string;
   readonly actorId: string;
+  readonly actorType?: WalletActorType;
+  readonly reason?: string;
+  readonly correlationId?: string;
 }
 
 export interface HoldView {
@@ -47,12 +52,17 @@ export interface CaptureHoldInput {
   readonly billerId: string;
   readonly agentWalletId?: string;
   readonly actorId: string;
+  readonly actorType?: WalletActorType;
+  readonly reason?: string;
+  readonly correlationId?: string;
 }
 
 export interface ReleaseHoldInput {
   readonly paymentId: string;
   readonly actorId: string;
+  readonly actorType?: WalletActorType;
   readonly reason?: string;
+  readonly correlationId?: string;
 }
 
 export interface CaptureAmounts {

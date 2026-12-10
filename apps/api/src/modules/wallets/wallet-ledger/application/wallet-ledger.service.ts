@@ -5,6 +5,7 @@ import {
   type CreateLedgerTransactionInput,
 } from '../domain/index.js';
 import type { WalletLedgerPort } from './wallet-ledger.port.js';
+import type { WalletProvisioningAuditContext } from './wallet-provisioning.port.js';
 
 /**
  * Use cases for the wallet ledger. All invariants live in `domain/`; this
@@ -14,10 +15,13 @@ import type { WalletLedgerPort } from './wallet-ledger.port.js';
 export class WalletLedgerService {
   constructor(private readonly ledger: WalletLedgerPort) {}
 
-  createWalletForAccount(accountId: string) {
+  createWalletForAccount(
+    accountId: string,
+    auditContext?: WalletProvisioningAuditContext,
+  ) {
     assertAccountId(accountId);
 
-    return this.ledger.createWalletForAccount(accountId);
+    return this.ledger.createWalletForAccount(accountId, auditContext);
   }
 
   createLedgerTransaction(input: CreateLedgerTransactionInput) {

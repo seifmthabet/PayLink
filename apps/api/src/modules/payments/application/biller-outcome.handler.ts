@@ -152,6 +152,8 @@ export class BillerOutcomeHandler implements PaymentOutcomePort {
         ? { failureReason: outcome.reason }
         : {}),
       ...(billerReference === undefined ? {} : { billerReference }),
+      actorId: actorIdOf(outcome),
+      metadata: transitionMetadata(outcome),
     });
 
     if (!transition.applied) {
@@ -167,7 +169,11 @@ export class BillerOutcomeHandler implements PaymentOutcomePort {
     if (outcome.status === 'FAILED') {
       const released = payment.apply(
         PaymentTrigger.HOLD_RELEASED,
-        outcome.reason === undefined ? {} : { note: outcome.reason },
+        {
+          ...(outcome.reason === undefined ? {} : { note: outcome.reason }),
+          actorId: actorIdOf(outcome),
+          metadata: transitionMetadata(outcome),
+        },
       );
 
       if (!released.applied) {
@@ -199,7 +205,9 @@ export class BillerOutcomeHandler implements PaymentOutcomePort {
         {
           paymentId: payment.id,
           actorId: actorIdOf(outcome),
+          actorType: actorTypeOf(outcome),
           reason: outcome.reason?.trim() || 'Biller outcome failed',
+          correlationId: payment.id,
         },
         { transaction: tx.transaction },
       );
@@ -213,7 +221,10 @@ export class BillerOutcomeHandler implements PaymentOutcomePort {
       action: 'payment.outcome.applied',
       entityType: 'payment',
       entityId: payment.id,
-      actorId: outcome.actorId ?? null,
+      actorId: outcome.actorId?.trim() || null,
+      actorType: actorTypeOf(outcome),
+      reason: outcome.reason?.trim() || null,
+      correlationId: payment.id,
       details: {
         outcomeStatus: outcome.status,
         source: outcome.source ?? 'SYNC',
@@ -249,6 +260,9 @@ export class BillerOutcomeHandler implements PaymentOutcomePort {
       billerId: metadata?.billerId ?? payment.billerId,
       ...(agentWalletId === undefined ? {} : { agentWalletId }),
       actorId: actorIdOf(outcome),
+      actorType: actorTypeOf(outcome),
+      ...(outcome.reason?.trim() ? { reason: outcome.reason.trim() } : {}),
+      correlationId: payment.id,
     };
   }
 
@@ -345,6 +359,31 @@ function isDuplicateFinal(
 function actorIdOf(outcome: PaymentOutcome): string {
   const actorId = outcome.actorId?.trim();
   return actorId ? actorId : SYSTEM_ACTOR;
+}
+
+function actorTypeOf(outcome: PaymentOutcome): 'USER' | 'SYSTEM' {
+  return outcome.actorId?.trim() ? 'USER' : 'SYSTEM';
+}
+
+/**
+ * The allowlisted transition context stored on the history row. Settlement
+ * amounts and raw biller payloads stay out of it: the payment row already
+ * carries its money, and biller payloads are untrusted input.
+ */
+function transitionMetadata(
+  outcome: PaymentOutcome,
+): Readonly<Record<string, unknown>> {
+  const metadata: Record<string, unknown> = {};
+
+  if (outcome.source !== undefined) {
+    metadata.source = outcome.source;
+  }
+
+  if (outcome.metadata?.billerReference !== undefined) {
+    metadata.billerReference = outcome.metadata.billerReference;
+  }
+
+  return metadata;
 }
 
 function isSettlementConflict(error: unknown): boolean {

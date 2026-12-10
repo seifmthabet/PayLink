@@ -120,6 +120,8 @@ erDiagram
         varchar to_status
         varchar trigger_event
         text note
+        varchar actor_id "nullable; actor or system component"
+        jsonb metadata "default {}"
         timestamp occurred_at
     }
     idempotency_record {
@@ -189,23 +191,34 @@ erDiagram
     }
 
     %% ================= schema: notifications =================
-    message_template {
-        varchar template_code PK
-        varchar channel "SMS, EMAIL, PUSH"
-        varchar language
-        text body
-    }
-    notification {
+    notifications {
         uuid id PK
-        varchar template_code FK
-        uuid recipient_id FK "logical"
+        text recipient_id FK "logical"
         uuid payment_id FK "logical"
-        varchar channel
-        varchar status "PENDING, SENT, RETRYING, UNDELIVERED"
-        int attempts
+        varchar event_type
+        text message_id
+        varchar template_code
+        varchar channel "sms, email, push"
+        text title
+        text message
         jsonb params
+        varchar status "pending, sent, failed, undelivered"
+        int attempts
         timestamp last_attempt_at
+        timestamp sent_at
         timestamp created_at
+        timestamp updated_at
+    }
+    notification_attempts {
+        uuid id PK
+        uuid notification_id FK
+        int attempt_number
+        varchar channel "sms, email, push"
+        varchar status "sent, failed"
+        text provider_message_id
+        varchar error_code
+        text error_message
+        timestamp attempted_at
     }
 
     %% ================= schema: fraud =================
@@ -280,16 +293,17 @@ erDiagram
         uuid updated_by FK "logical"
         timestamp updated_at
     }
+    %% ================= schema: audit =================
     audit_log {
         uuid id PK
-        uuid actor_id FK "logical"
-        uuid entity_id
         varchar action
         varchar entity_type
-        varchar reason
-        decimal_18_2 amount "money involved, if any"
-        jsonb before_value
-        jsonb after_value
+        text entity_id
+        varchar actor_id
+        varchar actor_type "USER, ADMIN, SYSTEM"
+        text reason
+        jsonb details
+        varchar correlation_id
         timestamp created_at
     }
 
@@ -330,9 +344,9 @@ erDiagram
     payment ||--o{ biller_callback : "confirmed by"
 
     %% ---------- notifications ----------
-    message_template ||--o{ notification : "renders"
-    account ||--o{ notification : "receives"
-    payment |o--o{ notification : "about"
+    notifications ||--o{ notification_attempts : "tracks"
+    account ||--o{ notifications : "receives"
+    payment |o--o{ notifications : "about"
 
     %% ---------- fraud ----------
     account ||--o{ daily_spend : "spends"

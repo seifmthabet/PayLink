@@ -44,14 +44,20 @@ src/modules/<feature>/
 rules:
 
 - Consumers import only `src/messaging/index.js`. Concrete adapters such as
-  `RabbitMqClient`, `RabbitMqEventPublisher` and `RabbitMqJobScheduler` stay
-  private to the module.
-- Use the `EVENT_PUBLISHER`, `JOB_SCHEDULER` and `MESSAGING_HEALTH` tokens.
-  Controllers must inject `MESSAGING_HEALTH`, never a concrete RabbitMQ class.
+  `RabbitMqClient`, `RabbitMqEventPublisher`, `RabbitMqJobScheduler` and
+  `RabbitMqMessageConsumer` stay private to the module.
+- Use the `EVENT_PUBLISHER`, `JOB_SCHEDULER`, `MESSAGE_CONSUMER` and
+  `MESSAGING_HEALTH` tokens. Controllers must inject `MESSAGING_HEALTH`, never a
+  concrete RabbitMQ class.
 - Transport failures are mapped to the framework-free errors in
   `src/common/errors/domain.error.ts`.
 - `MessagingModule` exports only ports, not adapters, so callers cannot
   accidentally bypass the abstraction.
+- RabbitMQ consumers use dedicated consumer channels separate from the
+  publisher confirm channel, configure `prefetch`, validate incoming `Envelope`
+  payloads, acknowledge manually (`noAck: false`) only after DB commit, use
+  bounded delayed retries (`<queue>.retry.delay.<ms>`), and reject malformed or
+  exhausted messages with `requeue = false` (`nack(..., false, false)`) to DLQ.
 
 ## Dependency direction
 
@@ -102,22 +108,33 @@ domain errors handle invariant violations (422).
 
 ## Transactions and audit
 
-- Use the module's transaction port for any use case that writes and audits.
-  The audit row must commit or roll back with the change.
-- Catalog audit events are stored in `catalog.audit_events` (FR-25).
+- Use `AUDIT_TRANSACTION_FACTORY.forTransaction(tx)` from `modules/audit/index.js`
+  inside the module's transaction for any use case that mutates database state.
+  The audit row in `audit.audit_log` must commit or roll back with the change.
+- Do not create module-local audit tables or adapters; all feature modules
+  (accounts, wallets, payments, biller-catalog) share `audit.audit_log` through
+  `AuditPort`.
+- Failed security events that do not belong to a successful DB transaction
+  (e.g. failed login attempts) use `AUDIT_PORT` directly on the pooled
+  connection so they persist independently rather than rolling back.
 
 ## Transactional outbox
 
-- `src/modules/outbox` owns the `messaging.outbox_messages` table and the
-  `OutboxRelay` background worker.
+- `src/modules/outbox` owns the `messaging` PostgreSQL schema:
+  `messaging.outbox_messages` (with the `OutboxRelay` background worker) and
+  `messaging.processed_messages` (consumer deduplication).
 - Producers inject `OUTBOX_WRITER` from `modules/outbox/index.js` and call
   `enqueue(envelope, tx)` inside their active database transaction; `tx` is
   typed as opaque `OutboxTransaction` so `application/` ports remain decoupled
   from Drizzle.
+- Consumers inject `PROCESSED_MESSAGE_STORE` from `modules/outbox/index.js`
+  and pass it to `MESSAGE_CONSUMER.consume(...)` so `(consumer_name, message_id)`
+  is claimed atomically in the same PostgreSQL transaction as business writes.
 - `OutboxRelay` claims batches with `FOR UPDATE SKIP LOCKED`, publishes through
   `EVENT_PUBLISHER`, and retries failures with exponential backoff. It skips
   polling when `MESSAGING_HEALTH.isEnabled()` is false (in-memory mode).
-- Consumers must deduplicate on `Envelope.messageId` for at-least-once delivery.
+- Consumers must deduplicate on `(consumer_name, Envelope.messageId)` for
+  at-least-once delivery.
 
 ## Wallet ledger
 

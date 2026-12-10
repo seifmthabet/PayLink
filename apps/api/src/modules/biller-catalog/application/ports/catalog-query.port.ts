@@ -10,6 +10,19 @@ export interface BillerListItem {
   isActive: boolean;
 }
 
+/**
+ * Read model for one biller label, used by historical reads such as the
+ * payment lookup. Unlike {@link BillerListItem} it deliberately includes
+ * inactive billers: a payment must still show the biller it was made against
+ * after that biller is disabled.
+ */
+export interface BillerIdentityView {
+  id: string;
+  code: string;
+  name: string;
+  isActive: boolean;
+}
+
 /** Read model for a required customer input. */
 export interface BillerInputFieldView {
   name: string;
@@ -59,6 +72,11 @@ export interface PayableServiceView {
 export interface CatalogQueryPort {
   listActiveBillers(): Promise<BillerListItem[]>;
   findActiveBillerByCode(code: string): Promise<BillerDetailsView | null>;
+  /**
+   * Historical read: the biller's current identity, including disabled
+   * billers. Returns `null` only when the id does not resolve at all.
+   */
+  findBillerById(id: string): Promise<BillerIdentityView | null>;
   /**
    * A service that can take new payments: the service AND its biller are
    * active. Returns `null` for an unknown, disabled or hidden service.
