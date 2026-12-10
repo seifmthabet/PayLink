@@ -2,6 +2,9 @@
 /dist
 /node_modules
 
+# SQLite file of the mock billers (see DB_PATH)
+/data
+
 # TypeScript build cache
 *.tsbuildinfo
 
