@@ -1,0 +1,68 @@
+.design-section {
+  margin-block-end: 44px;
+}
+
+.design-section__title {
+  margin-block-end: 16px;
+  padding-block-end: 8px;
+  border-block-end: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.design-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.design-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.design-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.design-note {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.design-money {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-subtle);
+}
+
+.design-money__label {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.design-money__amount {
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.design-money__currency {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.design-money__amount .money {
+  margin-inline-end: 4px;
+}

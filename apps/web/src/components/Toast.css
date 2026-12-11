@@ -1,0 +1,38 @@
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--bg-subtle);
+}
+
+.toast--success {
+  border-inline-start-color: var(--success);
+}
+
+.toast--danger {
+  border-inline-start-color: var(--danger);
+}
+
+.toast__message {
+  flex: 1;
+  font-size: 14px;
+}
+
+.toast__close {
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+.toast__close:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}

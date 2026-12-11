@@ -1,0 +1,55 @@
+/**
+ * Design tokens. This is the only file allowed to contain raw colour values.
+ * Dark mode uses the same token names so components never branch on theme.
+ */
+:root {
+  color-scheme: light dark;
+
+  --bg: #ffffff;
+  --bg-subtle: #f7f6f3;
+  --bg-hover: #efeeeb;
+  --text: #37352f;
+  --text-muted: #787774;
+  --border: #e9e9e7;
+
+  --accent: #2383e2;
+  --danger: #e03e3e;
+  --success: #0f7b6c;
+  --warning: #cb912f;
+
+  --tag-gray-bg: #e3e2e0;
+  --tag-green-bg: #dbeddb;
+  --tag-red-bg: #ffe2dd;
+  --tag-yellow-bg: #fdecc8;
+  --tag-blue-bg: #d3e5ef;
+
+  --radius-sm: 4px;
+  --radius: 6px;
+  --content-width: 760px;
+  --sidebar-width: 240px;
+  --font-sans:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    'Noto Sans', sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #191919;
+    --bg-subtle: #1f1f1f;
+    --bg-hover: #262626;
+    --text: #e6e6e4;
+    --text-muted: #9b9a97;
+    --border: #2f2f2f;
+
+    --accent: #4f9fe8;
+    --danger: #e66767;
+    --success: #4db6a3;
+    --warning: #d9a441;
+
+    --tag-gray-bg: #373737;
+    --tag-green-bg: #1f3a33;
+    --tag-red-bg: #4a2626;
+    --tag-yellow-bg: #46381f;
+    --tag-blue-bg: #1e3446;
+  }
+}

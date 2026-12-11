@@ -1,0 +1,22 @@
+.empty-state {
+  padding: 40px 24px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  text-align: center;
+}
+
+.empty-state__title {
+  font-weight: 600;
+}
+
+.empty-state__description {
+  margin-block-start: 4px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.empty-state__action {
+  display: flex;
+  justify-content: center;
+  margin-block-start: 16px;
+}

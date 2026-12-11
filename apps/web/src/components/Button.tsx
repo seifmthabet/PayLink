@@ -1,0 +1,42 @@
+import type { ButtonHTMLAttributes } from 'react'
+import { Spinner } from './Spinner'
+import './Button.css'
+
+export type ButtonVariant = 'primary' | 'ghost' | 'danger'
+
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: ButtonVariant
+  loading?: boolean
+}
+
+export function Button({
+  variant = 'primary',
+  loading = false,
+  disabled,
+  className,
+  type = 'button',
+  children,
+  ...rest
+}: ButtonProps) {
+  const classes = [
+    'btn',
+    `btn--${variant}`,
+    loading ? 'btn--loading' : '',
+    className,
+  ]
+    .filter(Boolean)
+    .join(' ')
+
+  return (
+    <button
+      {...rest}
+      type={type}
+      className={classes}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+    >
+      {loading ? <Spinner size="sm" decorative /> : null}
+      {children}
+    </button>
+  )
+}
