@@ -12,6 +12,7 @@
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "lint": "oxlint --type-aware src/ test/",
     "test": "vitest run",
+    "check:isolation": "node scripts/check-isolation.mjs",
     "test:watch": "vitest"
   },
   "dependencies": {

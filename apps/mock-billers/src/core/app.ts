@@ -170,18 +170,16 @@ function errorHandler(biller: BillerCode): ErrorRequestHandler {
       res.status(500).type('text/xml').send(body);
       return;
     }
-    res
-      .status(500)
-      .json(
-        biller === 'ELECTROCO' && req.path.startsWith('/v2/')
-          ? {
-              error: {
-                code: 'INTERNAL_ERROR',
-                message: 'Unexpected biller error',
-              },
-            }
-          : { errorCode: 'INTERNAL_ERROR', message: 'Unexpected biller error' },
-      );
+    res.status(500).json(
+      biller === 'ELECTROCO' && req.path.startsWith('/v2/')
+        ? {
+            error: {
+              code: 'INTERNAL_ERROR',
+              message: 'Unexpected biller error',
+            },
+          }
+        : { errorCode: 'INTERNAL_ERROR', message: 'Unexpected biller error' },
+    );
   };
 }
 

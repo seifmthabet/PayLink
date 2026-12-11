@@ -332,7 +332,8 @@ export function resolveListeners(
 
   return definitions.map((definition) => {
     const raw = env[definition.portEnvVar];
-    const port = raw === undefined || raw === '' ? definition.defaultPort : parsePort(raw);
+    const port =
+      raw === undefined || raw === '' ? definition.defaultPort : parsePort(raw);
 
     if (port === undefined) {
       throw new Error(
