@@ -127,6 +127,20 @@ button:disabled {
   gap: 18px;
 }
 
+.form-error {
+  padding: 8px 10px;
+  border: 1px solid var(--tag-red-bg);
+  border-radius: var(--radius);
+  background: var(--tag-red-bg);
+  color: var(--on-tag-red-bg);
+  font-size: 13px;
+  line-height: 19.5px;
+}
+
+.page-actions {
+  margin-block-start: 16px;
+}
+
 .page-note {
   margin-block-start: 16px;
   color: var(--text-muted);

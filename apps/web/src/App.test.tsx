@@ -1,32 +1,12 @@
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { App } from './App'
+import { loginRequest } from './features/auth/api'
+import { saveToken } from './features/auth/session'
+import { renderApp } from './test/render'
 
 describe('App routing', () => {
-  it('redirects the root to the wallet page', () => {
-    window.history.pushState({}, '', '/')
-    render(<App />)
-
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Wallet' }),
-    ).toBeInTheDocument()
-  })
-
-  it('renders the design page inside the app shell', () => {
-    window.history.pushState({}, '', '/design')
-    render(<App />)
-
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Design system' }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('navigation', { name: 'Main' }),
-    ).toBeInTheDocument()
-  })
-
-  it('renders auth pages without the sidebar', () => {
-    window.history.pushState({}, '', '/login')
-    render(<App />)
+  it('redirects an anonymous root to the login page', () => {
+    renderApp(['/'])
 
     expect(
       screen.getByRole('heading', { level: 1, name: 'Sign in' }),
@@ -34,5 +14,30 @@ describe('App routing', () => {
     expect(
       screen.queryByRole('navigation', { name: 'Main' }),
     ).not.toBeInTheDocument()
+  })
+
+  it('redirects unknown paths to the role home', () => {
+    renderApp(['/not-a-page'])
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Sign in' }),
+    ).toBeInTheDocument()
+  })
+
+  it('renders a protected page inside the app shell for a signed-in user', async () => {
+    const auth = await loginRequest({
+      identifier: 'customer@example.com',
+      password: 'password123',
+    })
+    saveToken(auth.accessToken ?? '')
+
+    renderApp(['/design'])
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Design system' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('navigation', { name: 'Main' }),
+    ).toBeInTheDocument()
   })
 })

@@ -2,15 +2,25 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Sidebar } from './Sidebar'
 import type { SidebarItem } from './Sidebar'
+import type { User } from '../api/types'
 import { en } from '../i18n/en'
 import './Layout.css'
 
 interface LayoutProps {
   sidebarItems: SidebarItem[]
+  user?: User | null
+  onLogout?: () => void
+  homePath?: string
   children: ReactNode
 }
 
-export function Layout({ sidebarItems, children }: LayoutProps) {
+export function Layout({
+  sidebarItems,
+  user,
+  onLogout,
+  homePath,
+  children,
+}: LayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
   const restoreFocusRef = useRef(false)
@@ -92,7 +102,13 @@ export function Layout({ sidebarItems, children }: LayoutProps) {
         >
           ×
         </button>
-        <Sidebar items={sidebarItems} onNavigate={closeSidebar} />
+        <Sidebar
+          items={sidebarItems}
+          user={user}
+          onLogout={onLogout}
+          homePath={homePath}
+          onNavigate={closeSidebar}
+        />
       </aside>
 
       {sidebarOpen ? (

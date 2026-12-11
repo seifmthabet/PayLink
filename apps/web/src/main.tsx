@@ -4,14 +4,25 @@ import './styles/tokens.css'
 import './styles/base.css'
 import { App } from './App'
 
-const rootElement = document.getElementById('root')
+const rootContainer = document.getElementById('root')
 
-if (!rootElement) {
+if (!rootContainer) {
   throw new Error('Root element not found')
 }
 
-createRoot(rootElement).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+const root = rootContainer
+
+async function bootstrap() {
+  if (import.meta.env.VITE_USE_MOCKS === 'true') {
+    const { worker } = await import('./mocks/browser')
+    await worker.start({ onUnhandledFrame: 'bypass' })
+  }
+
+  createRoot(root).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+}
+
+void bootstrap()

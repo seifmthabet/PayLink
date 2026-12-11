@@ -69,3 +69,90 @@
   color: var(--text-muted);
   font-size: 12px;
 }
+
+.sidebar__account {
+  margin-block-start: auto;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--border);
+}
+
+.sidebar__user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  text-align: start;
+}
+
+.sidebar__user:hover {
+  background: var(--bg-hover);
+}
+
+.sidebar__avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--tag-blue-bg);
+  color: var(--on-tag-blue-bg);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sidebar__userText {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.sidebar__userName {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar__userRole {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.sidebar__menu {
+  margin-block-start: 4px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.sidebar__menuEmail {
+  padding: 4px 6px;
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.sidebar__logout {
+  width: 100%;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  text-align: start;
+}
+
+.sidebar__logout:hover {
+  background: var(--bg-hover);
+}

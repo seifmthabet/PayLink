@@ -86,3 +86,90 @@ Task 2: establish the API layer — resolve the OpenAPI source (convert
 behind `VITE_USE_MOCKS`, `src/lib/money.ts` with validation/formatting tests, and
 wire the first read paths (wallet and login) with loading, empty and error
 states.
+
+## Task 2 — API client, mocks and authentication (done)
+
+### Done
+
+- `openapi/openapi.json` is a mechanical JSON conversion of the repository's
+  real `docs/openapi.yaml` (35 paths, 49 schemas). It is **not** an invented
+  stand-in. `pnpm codegen` writes `src/api/schema.d.ts` with
+  `openapi-typescript`; the generated file is git-ignored, and `dev`, `build`
+  and `test` run codegen first.
+- `src/api/client.ts`: `openapi-fetch` with `VITE_API_URL`, a 15s timeout,
+  UUID `X-Request-Id`, and `Authorization: Bearer <token>` when a token exists.
+- `src/api/errors.ts`: `AppError {status, code, message, requestId, details}`,
+  `NetworkError` with `NETWORK_ERROR` / `NETWORK_TIMEOUT`, `normalizeError`,
+  `appErrorFromResponse`, `callApi`, and `userMessage` with i18n copy.
+- A 401 on a request that carried a token clears the session immediately and
+  the provider redirects to `/login`.
+- `src/mocks`: in-memory users, wallets, transactions, billers with input
+  fields, and payments; MSW browser worker behind `VITE_USE_MOCKS=true` and a
+  Node server in every test. Seed users are customer/agent/support/admin
+  `@example.com`, password `password123` (mocks only).
+- Auth: `AuthProvider` (token in memory + `sessionStorage`, session restored
+  with `GET /v1/auth/me`), `useAuth`, `RequireAuth`, `RequireRole`,
+  `AnonymousOnly`, role-aware redirects, login/register forms with validation,
+  and logout in the sidebar account menu.
+- Role navigation: customer/agent see Wallet, Pay a bill, Payments; support
+  sees Support; admin sees Admin. `/design` stays available to signed-in users
+  but is not in the sidebar.
+- TanStack Query provider: no retry on 4xx, one retry otherwise, no
+  refetch-on-focus.
+- `src/test/render.tsx` renders the real route tree in a `MemoryRouter`; tests
+  cover login success/failure, register validation and success, anonymous
+  redirects, cross-role denial, 401 session clearing, logout, role sidebars,
+  API error mapping and network/timeout mapping.
+
+### Verification
+
+- `pnpm --filter @paylink/web lint` — pass.
+- `pnpm --filter @paylink/web test` — pass (17 files, 42 tests).
+- `pnpm --filter @paylink/web build` — pass (codegen + `tsc --noEmit` + Vite).
+- Manual browser run with `VITE_USE_MOCKS=true` at 1280×900 and 360×800:
+  customer/agent/support/admin login, role sidebars, logout, registration and
+  the mobile drawer work. No application console errors; the only console line
+  is the browser's expected `401 (Unauthorized)` resource entry after an
+  intentional wrong-password attempt.
+- No `parseFloat`, `Number()` or `toFixed` on amounts; no `any`; tokens are
+  never logged.
+
+### Assumptions
+
+- `openapi.json` is generated from the real `docs/openapi.yaml`; there was no
+  separate `openapi.json` supplied. Re-convert it if the YAML changes.
+- MSW 3 renamed the unhandled-request option to `onUnhandledFrame`; the code
+  uses the installed v3 API.
+- `VITE_API_URL` defaults to `http://localhost:3000` when unset, matching the
+  spec's local server block.
+- Generated types are intentionally not committed. A fresh checkout should run
+  `pnpm codegen` (the npm pre-scripts already do this for dev/build/test).
+- The mocks cover auth, wallet reads, biller catalog reads and payment reads.
+  Inquiry, payment creation, top-ups, admin mutations and notifications are not
+  mocked yet.
+- `/wallet`, `/pay`, `/payments` and their detail/support/admin pages are still
+  placeholders; the client, mocks and guards around them are real.
+- Role changes are not live: an already-issued token keeps its role until the
+  next login or `/auth/me` refresh, matching the backend ADR.
+
+### Known gaps
+
+- The wallet, payments and biller pages do not consume the API yet, and
+  `src/lib/money.ts` is still absent.
+- No refresh token, revocation or server-side logout; logout is client-side
+  disposal, as in the backend ADR.
+- The 15s timeout path is implemented but only unit-tested through
+  `normalizeError`; no fake-timer integration test.
+- `X-Request-Id` is sent and echoed by mocks but not shown in the UI.
+- Mock passwords are plaintext by design and must never be copied into a real
+  backend.
+- Error `details` are kept on `AppError` but no form maps server field errors
+  back onto fields yet.
+- `/design` has no sidebar entry, so it is only reachable by typing the URL.
+
+### Next step
+
+Task 3: add `src/lib/money.ts` with validation/formatting tests, then wire the
+wallet page (balance, transactions, loading/empty/error) and the payment
+history page to TanStack Query hooks over the generated client. After that,
+connect the biller catalog and inquiry/payment flow and add the missing mocks.
