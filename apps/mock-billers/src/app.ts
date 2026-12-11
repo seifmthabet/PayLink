@@ -8,7 +8,10 @@ import type { Context } from './core/types.js';
 import { openDatabase, type Db } from './db/connection.js';
 import { seedIfEmpty } from './seed.js';
 import { BehaviorEngine } from './behaviors/engine.js';
+import { CallbackScheduler } from './callbacks/scheduler.js';
 import { createElectroCoRouter } from './billers/electroco/v1-router.js';
+import { createAquaCoRouter } from './billers/aquaco/router.js';
+import { createTopUpNetRouter } from './billers/topupnet/router.js';
 import { createControlRouter } from './control/router.js';
 import { closeServer, listen } from './core/server.js';
 
@@ -23,16 +26,20 @@ export async function createMockBillers(
 ): Promise<MockBillersInstance> {
   const db = openDatabase(cfg.dbPath);
   const servers: Server[] = [];
+  let scheduler: CallbackScheduler | undefined;
   try {
     seedIfEmpty(db, cfg.seedOnStart);
     const clock = new Clock(db);
     const behaviors = new BehaviorEngine(db, () => clock.nowIso());
+    const callbackScheduler = new CallbackScheduler(db, cfg, clock);
+    scheduler = callbackScheduler;
     const ctx: Context = {
       cfg,
       db,
       clock,
       rng: seeded(cfg.randomSeed),
       behaviors,
+      scheduler: callbackScheduler,
     };
     const entries: Array<[string, number, Express]> = [
       ['control', cfg.controlPort, createControlApp(createControlRouter(ctx))],
@@ -44,12 +51,12 @@ export async function createMockBillers(
       [
         'aquaco',
         cfg.aquacoPort,
-        createBillerApp(ctx, 'AQUACO', Router()),
+        createBillerApp(ctx, 'AQUACO', createAquaCoRouter(ctx)),
       ],
       [
         'topupnet',
         cfg.topupnetPort,
-        createBillerApp(ctx, 'TOPUPNET', Router()),
+        createBillerApp(ctx, 'TOPUPNET', createTopUpNetRouter(ctx)),
       ],
     ];
     if (cfg.netcoPort !== null) {
@@ -66,17 +73,26 @@ export async function createMockBillers(
       servers.push(server);
       ports[name] = actualPort;
     }
+    callbackScheduler.start();
     return {
       db,
       ports,
       close: async () => {
-        await Promise.all(servers.map(closeServer));
-        db.close();
+        await scheduler?.stop();
+        try {
+          await Promise.all(servers.map(closeServer));
+        } finally {
+          db.close();
+        }
       },
     };
   } catch (error) {
-    await Promise.all(servers.map(closeServer));
-    db.close();
+    await scheduler?.stop();
+    try {
+      await Promise.all(servers.map(closeServer));
+    } finally {
+      db.close();
+    }
     throw error;
   }
 }

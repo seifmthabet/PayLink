@@ -3,6 +3,7 @@ import type { Clock } from './clock.js';
 import type { Rng } from './rng.js';
 import type { Db } from '../db/connection.js';
 import type { BehaviorEngine } from '../behaviors/engine.js';
+import type { CallbackScheduler } from '../callbacks/scheduler.js';
 
 export interface Context {
   cfg: Config;
@@ -10,6 +11,7 @@ export interface Context {
   clock: Clock;
   rng: Rng;
   behaviors: BehaviorEngine;
+  scheduler: CallbackScheduler;
 }
 
 export type PaymentStatus = 'PAID' | 'REFUSED' | 'PENDING' | 'FAILED';
