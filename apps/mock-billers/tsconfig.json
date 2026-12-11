@@ -1,0 +1,9 @@
+{
+  "extends": "@repo/config/base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": ".",
+    "declaration": false,
+    "types": ["vitest/globals", "node"]
+  }
+}
