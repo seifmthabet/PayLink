@@ -1,4 +1,4 @@
-FROM node:24-slim
+FROM node:22-slim
 
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
@@ -18,11 +18,13 @@ COPY apps/mock-billers ./apps/mock-billers
 RUN pnpm --filter mock-billers build
 
 ENV NODE_ENV=production
+ENV DB_PATH=/data/mock-billers.sqlite
 WORKDIR /app/apps/mock-billers
+RUN mkdir -p /data && chown node:node /data
 
-# One listener per biller: ElectroCo 4001, AquaCo 4002, TopUpNet 4003.
-# Override with MOCK_ELECTROCO_PORT, MOCK_AQUACO_PORT and MOCK_TOPUPNET_PORT.
-EXPOSE 4001 4002 4003
+EXPOSE 4000 4001 4002 4003 4004
+HEALTHCHECK --interval=10s --timeout=3s --retries=5 \
+  CMD node -e "const ports=[4001,4002,4003];if(process.env.NETCO_PORT!=='off')ports.push(4004);const checks=ports.map((p)=>fetch('http://127.0.0.1:'+p+'/health').then((r)=>{if(!r.ok)throw new Error(String(p))}));checks.push(fetch('http://127.0.0.1:4000/__control/health').then((r)=>{if(!r.ok)throw new Error('control')}));Promise.all(checks).catch(()=>process.exit(1))"
 
 USER node
 CMD ["node", "dist/main.js"]

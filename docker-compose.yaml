@@ -8,6 +8,7 @@ services:
     environment:
       DATABASE_URL: postgres://postgres:dev@db:5432/paylink
       RABBITMQ_URL: amqp://paylink:dev@rabbitmq:5672
+      ELECTROCO_BASE_URL: http://mock-billers:4001
     ports:
       - "3000:3000"
     depends_on:
@@ -17,6 +18,8 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+      mock-billers:
+        condition: service_healthy
   
   migrate:
     build:
@@ -71,15 +74,23 @@ services:
       context: .
       dockerfile: apps/mock-billers/Dockerfile
     ports:
+      - "127.0.0.1:4000:4000" # Control API is host-only.
       - "4001:4001" # ElectroCo
       - "4002:4002" # AquaCo
       - "4003:4003" # TopUpNet
+      - "4004:4004" # NetCo
+    environment:
+      DB_PATH: /data/mock-billers.sqlite
+      NETCO_PORT: "4004"
+      TOPUPNET_CALLBACK_DELAY_MS: "5000"
+    volumes:
+      - "mockdata:/data"
     healthcheck:
       test:
         - CMD
         - node
         - -e
-        - "Promise.all([4001,4002,4003].map((p)=>fetch('http://127.0.0.1:'+p+'/health').then((r)=>{if(!r.ok)throw new Error(String(p))}))).catch(()=>process.exit(1))"
+        - "const ports=[4001,4002,4003];if(process.env.NETCO_PORT!=='off')ports.push(4004);const checks=ports.map((p)=>fetch('http://127.0.0.1:'+p+'/health').then((r)=>{if(!r.ok)throw new Error(String(p))}));checks.push(fetch('http://127.0.0.1:4000/__control/health').then((r)=>{if(!r.ok)throw new Error('control')}));Promise.all(checks).catch(()=>process.exit(1))"
       interval: 5s
       timeout: 5s
       retries: 10
@@ -87,3 +98,4 @@ services:
 volumes:
   db-data:
   rabbitmq-data:
+  mockdata:

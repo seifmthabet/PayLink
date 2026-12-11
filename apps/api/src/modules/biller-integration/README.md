@@ -42,9 +42,9 @@ describeBillerAdapterContract('ElectroCo v1', async () => {
   // Start or reset the mock biller, build the adapter with a short timeout.
   return {
     adapter,
-    knownAccountInputs: { meterNumber: '12345678' },
+    knownAccountInputs: { meterNumber: '10000001' },
     unknownAccountInputs: { meterNumber: '00000000' },
-    acceptedAmount: new Money('200.00', 'EGP'),
+    acceptedAmount: new Money('350.00', 'EGP'),
     arrange: async (scenario) => {
       /* ACCEPT, REFUSE, NO_ANSWER, UNREACHABLE */
     },
@@ -57,3 +57,30 @@ describeBillerAdapterContract('ElectroCo v1', async () => {
 
 No other module changes. `test/contracts/fake-biller.adapter.ts` is a complete
 example in one small class.
+
+## Implemented adapters
+
+| Biller | Class | Protocol | Status |
+|---|---|---|---|
+| ElectroCo v1 | `infrastructure/electroco/electroco-v1.adapter.ts` | REST, JSON | done (P2-30) |
+| AquaCo | | SOAP-style XML | P2-31 |
+| TopUpNet | | REST, JSON, async | P2-32 |
+
+### ElectroCo v1
+
+The wire contract is in `docs/design/electroco-v1-contract.md`. Settings come from
+the environment and are checked at startup:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ELECTROCO_BASE_URL` | `http://localhost:4001` | Where ElectroCo is. Compose sets `http://mock-billers:4001`. |
+| `ELECTROCO_TIMEOUT_MS` | `10000` | How long to wait before the answer is `TIMEOUT` (FR-13). |
+
+The adapter spec runs the shared contract suite against an in-process stub on every
+test run. To run the same suite against the real mock in `apps/mock-billers`:
+
+```powershell
+docker compose up -d mock-billers
+$env:ELECTROCO_MOCK_URL = "http://localhost:4001"
+pnpm exec vitest run --config ./vitest.config.e2e.ts test/electroco-mock.e2e-spec.ts
+```

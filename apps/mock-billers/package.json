@@ -1,24 +1,27 @@
 {
   "name": "mock-billers",
   "version": "0.0.1",
-  "description": "Mock biller servers for PayLink (ElectroCo, AquaCo, TopUpNet) with failure controls",
+  "description": "Mock biller servers for PayLink (ElectroCo, AquaCo, TopUpNet, NetCo) with a control API",
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node scripts/copy-assets.mjs",
     "start": "node dist/main.js",
-    "dev": "tsc -p tsconfig.build.json && node dist/main.js",
+    "dev": "pnpm run build && node dist/main.js",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "lint": "oxlint --type-aware src/ test/",
     "test": "vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {
-    "express": "^5.1.0"
+    "better-sqlite3": "^12.2.0",
+    "express": "^5.1.0",
+    "fast-xml-parser": "^5.12.1"
   },
   "devDependencies": {
     "@repo/config": "workspace:*",
+    "@types/better-sqlite3": "^7.6.13",
     "@types/express": "^5.0.0",
     "@types/node": "^24.0.0",
     "@types/supertest": "^7.0.0",
