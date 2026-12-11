@@ -21,6 +21,11 @@ export type {
   LedgerTransactionView,
   PaymentLedgerEntryView,
   PaymentLedgerScope,
+  WalletBalancesView,
+  AgentCashTopUpInput,
+  TopUpView,
+  WalletHistoryItemView,
+  WalletHistoryPageView,
   WalletView,
 } from './application/wallet-ledger.port.js';
 export {
