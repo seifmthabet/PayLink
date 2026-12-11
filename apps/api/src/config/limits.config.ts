@@ -23,12 +23,12 @@ export const limitsConfig = registerAs(
     basic: {
       singlePaymentLimit:
         process.env.LIMITS_BASIC_SINGLE_PAYMENT ?? '5000.00',
-      dailyLimit: process.env.LIMITS_BASIC_DAILY ?? '20000.00',
+      dailyLimit: process.env.LIMITS_BASIC_DAILY ?? '5000.00',
     },
     verified: {
       singlePaymentLimit:
         process.env.LIMITS_VERIFIED_SINGLE_PAYMENT ?? '50000.00',
-      dailyLimit: process.env.LIMITS_VERIFIED_DAILY ?? '200000.00',
+      dailyLimit: process.env.LIMITS_VERIFIED_DAILY ?? '30000.00',
     },
   }),
 );
