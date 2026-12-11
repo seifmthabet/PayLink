@@ -1372,7 +1372,7 @@ components:
           enum: [card, agent_cash]
         cardToken:
           type: string
-          description: Simulated payment token; required for card method
+          description: Reserved for an external card confirmation integration; currently rejected by the API
 
     TopUp:
       type: object

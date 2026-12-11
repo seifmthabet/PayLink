@@ -10,9 +10,11 @@ import { DrizzleWalletLedgerRepository } from './infrastructure/drizzle-wallet-l
 import { WalletHoldService } from './application/wallet-hold.service.js';
 import { WALLET_HOLD_PORT, type WalletHoldPort } from './application/wallet-hold.port.js';
 import { AuditModule } from '../../audit/index.js';
+import { WalletController } from '../api/wallet.controller.js';
 
 @Module({
   imports: [AuditModule],
+  controllers: [WalletController],
   providers: [
     DrizzleWalletLedgerRepository,
     {

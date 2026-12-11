@@ -8,6 +8,7 @@ describe('WalletLedgerService', () => {
     createWalletForAccount: vi.fn(),
     createLedgerTransaction: vi.fn(),
     getWalletBalance: vi.fn(),
+    topUpWithAgentCash: vi.fn(),
   };
   const ledger: WalletLedgerPort = ledgerMock;
   let service: WalletLedgerService;
@@ -116,5 +117,58 @@ describe('WalletLedgerService', () => {
 
     expect(ledgerMock.createWalletForAccount).not.toHaveBeenCalled();
     expect(ledgerMock.getWalletBalance).not.toHaveBeenCalled();
+  });
+
+  it('rejects card top-ups until a trusted provider is configured', () => {
+    expect(() => service.rejectCardTopUp()).toThrow(
+      expect.objectContaining({ code: 'TOPUP_PROVIDER_NOT_CONFIGURED' }),
+    );
+  });
+
+  it('normalizes an agent-cash top-up amount', async () => {
+    ledgerMock.topUpWithAgentCash.mockResolvedValue({
+      id: 'topup-1',
+      reference: 'topup:test',
+      amount: '500.00',
+      currency: 'EGP',
+      status: 'completed',
+      createdAt: new Date(0),
+    });
+
+    await service.topUpWithAgentCash({
+      accountId: 'customer-1',
+      amount: '500',
+      actorId: 'agent-1',
+      idempotencyKey: 'cash-1',
+    });
+
+    expect(ledgerMock.topUpWithAgentCash).toHaveBeenCalledWith({
+      accountId: 'customer-1',
+      amount: '500.00',
+      actorId: 'agent-1',
+      idempotencyKey: 'cash-1',
+    });
+  });
+
+  it('rejects negative and missing actor top-ups', () => {
+    expect(() =>
+      service.topUpWithAgentCash({
+        accountId: 'customer-1',
+        amount: '-1.00',
+        actorId: 'agent-1',
+        idempotencyKey: 'cash-1',
+      }),
+    ).toThrow(DomainValidationError);
+
+    expect(() =>
+      service.topUpWithAgentCash({
+        accountId: 'customer-1',
+        amount: '1.00',
+        actorId: '',
+        idempotencyKey: 'cash-1',
+      }),
+    ).toThrow(
+      expect.objectContaining({ code: 'TOPUP_ACTOR_REQUIRED' }),
+    );
   });
 });
