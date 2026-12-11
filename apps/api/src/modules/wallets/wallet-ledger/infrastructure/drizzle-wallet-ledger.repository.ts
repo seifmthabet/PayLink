@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { AuditTransactionFactory } from '../../../audit/index.js';
 import { AUDIT_TRANSACTION_FACTORY } from '../../../audit/index.js';
 import {
@@ -19,6 +19,11 @@ import type {
   PaymentLedgerEntryView,
   PaymentLedgerReadPort,
   PaymentLedgerScope,
+  AgentCashTopUpInput,
+  TopUpView,
+  WalletBalancesView,
+  WalletHistoryItemView,
+  WalletHistoryPageView,
   WalletLedgerPort,
   WalletView,
 } from '../application/wallet-ledger.port.js';
@@ -195,6 +200,256 @@ export class DrizzleWalletLedgerRepository
       .from(ledgerEntries)
       .where(eq(ledgerEntries.walletId, walletId));
     return result ?? { available: '0.00', held: '0.00', total: '0.00' };
+  }
+
+  async getWalletByAccount(accountId: string): Promise<WalletView> {
+    const [wallet] = await this.db
+      .select()
+      .from(wallets)
+      .where(eq(wallets.accountId, accountId))
+      .limit(1);
+    if (!wallet) {
+      throw new EntityNotFoundError(
+        'Wallet not found.',
+        'WALLET_NOT_FOUND',
+        { accountId },
+      );
+    }
+    return toWalletView(wallet);
+  }
+
+  async getWalletBalancesByAccount(
+    accountId: string,
+  ): Promise<WalletBalancesView> {
+    const wallet = await this.getWalletByAccount(accountId);
+    const [result] = await this.db
+      .select({
+        available: sql<string>`coalesce(sum(${ledgerEntries.amount}) FILTER (WHERE ${ledgerEntries.bucket} = 'AVAILABLE'), 0)::numeric(19, 2)`,
+        held: sql<string>`coalesce(sum(${ledgerEntries.amount}) FILTER (WHERE ${ledgerEntries.bucket} = 'HELD'), 0)::numeric(19, 2)`,
+        total: sql<string>`coalesce(sum(${ledgerEntries.amount}), 0)::numeric(19, 2)`,
+        updatedAt: sql<Date>`coalesce(max(${ledgerEntries.createdAt}), ${wallet.createdAt})`,
+      })
+      .from(ledgerEntries)
+      .where(eq(ledgerEntries.walletId, wallet.id));
+
+    return {
+      available: result?.available ?? '0.00',
+      held: result?.held ?? '0.00',
+      total: result?.total ?? '0.00',
+      currency: wallet.currency,
+      updatedAt: result?.updatedAt ?? wallet.createdAt,
+    };
+  }
+
+  async topUpWithAgentCash(input: AgentCashTopUpInput): Promise<TopUpView> {
+    if (!this.auditFactory) {
+      throw new Error('Audit transaction factory is not configured.');
+    }
+    const reference = `topup:agent:${input.actorId}:${input.accountId}:${input.idempotencyKey}`;
+
+    try {
+      return await this.db.transaction(async (tx) => {
+      const [customerWallet] = await tx
+        .select()
+        .from(wallets)
+        .where(eq(wallets.accountId, input.accountId))
+        .limit(1);
+      if (!customerWallet) {
+        throw new EntityNotFoundError(
+          'Customer wallet not found.',
+          'WALLET_NOT_FOUND',
+          { accountId: input.accountId },
+        );
+      }
+
+      const clearing = await this.systemWallets.ensure(
+        tx,
+        'BILLER_CLEARING',
+        'cash-in:clearing',
+      );
+
+      await this.lockWallets(tx, [customerWallet.id, clearing.id]);
+
+      const [existing] = await tx
+        .select()
+        .from(ledgerTransactions)
+        .where(eq(ledgerTransactions.reference, reference))
+        .limit(1);
+
+      if (existing) {
+        const entries = await tx
+          .select()
+          .from(ledgerEntries)
+          .where(eq(ledgerEntries.ledgerTransactionId, existing.id));
+        const customerEntry = entries.find(
+          (entry) => entry.walletId === customerWallet.id && entry.entryType === 'TOPUP',
+        );
+        if (!customerEntry || customerEntry.amount !== input.amount) {
+          throw new ConflictDomainError(
+            'The idempotency key was reused with a different top-up.',
+            'TOPUP_IDEMPOTENCY_KEY_REUSED',
+            { idempotencyKey: input.idempotencyKey },
+          );
+        }
+        return {
+          id: existing.id,
+          reference: existing.reference,
+          amount: input.amount,
+          currency: 'EGP',
+          status: 'completed',
+          createdAt: existing.createdAt,
+        };
+      }
+
+      const transactionInput = LedgerTransaction.create({
+        reference,
+        description: input.reason?.trim() || 'Wallet top-up through PayLink agent',
+        entries: [
+          {
+            walletId: clearing.id,
+            amount: `-${input.amount}`,
+            bucket: 'AVAILABLE',
+            entryType: 'TOPUP',
+          },
+          {
+            walletId: customerWallet.id,
+            amount: input.amount,
+            bucket: 'AVAILABLE',
+            entryType: 'TOPUP',
+          },
+        ],
+        actorId: input.actorId,
+        actorType: 'USER',
+        reason: input.reason?.trim() || 'Agent cash top-up',
+        correlationId: reference,
+      }).toInput();
+
+      const created = await this.insertLedgerTransaction(tx, transactionInput);
+      await this.auditFactory!.forTransaction(tx).record({
+        action: 'wallet.topup.succeeded',
+        entityType: 'ledger_transaction',
+        entityId: created.id,
+        actorId: input.actorId,
+        actorType: 'USER',
+        reason: input.reason?.trim() || 'Agent cash top-up',
+        correlationId: reference,
+        details: {
+          method: 'agent_cash',
+          customerAccountId: input.accountId,
+          walletId: customerWallet.id,
+          clearingWalletId: clearing.id,
+          amount: input.amount,
+          currency: 'EGP',
+          idempotencyKey: input.idempotencyKey,
+        },
+      });
+
+      return {
+        id: created.id,
+        reference: created.reference,
+        amount: input.amount,
+        currency: 'EGP',
+        status: 'completed',
+        createdAt: created.createdAt,
+      };
+      });
+    } catch (error) {
+      const postgresError = findPostgresError(error);
+      if (
+        postgresError?.code === '23505' &&
+        postgresError.constraint === 'ledger_transactions_reference_uq'
+      ) {
+        const [existing] = await this.db
+          .select()
+          .from(ledgerTransactions)
+          .where(eq(ledgerTransactions.reference, reference))
+          .limit(1);
+        if (existing) {
+          const entries = await this.db
+            .select()
+            .from(ledgerEntries)
+            .where(eq(ledgerEntries.ledgerTransactionId, existing.id));
+          const customerEntry = entries.find(
+            (entry) => entry.entryType === 'TOPUP' && entry.amount === input.amount,
+          );
+          if (customerEntry) {
+            return {
+              id: existing.id,
+              reference: existing.reference,
+              amount: input.amount,
+              currency: 'EGP',
+              status: 'completed',
+              createdAt: existing.createdAt,
+            };
+          }
+        }
+      }
+      throw mapLedgerWriteError(error);
+    }
+  }
+
+  async listWalletHistory(
+    accountId: string,
+    page: number,
+    limit: number,
+  ): Promise<WalletHistoryPageView> {
+    const predicates = [eq(wallets.accountId, accountId)];
+    const base = this.db
+      .select({ id: count() })
+      .from(ledgerEntries)
+      .innerJoin(
+        ledgerTransactions,
+        eq(ledgerEntries.ledgerTransactionId, ledgerTransactions.id),
+      )
+      .innerJoin(wallets, eq(ledgerEntries.walletId, wallets.id))
+      .where(and(...predicates));
+    const [countRow] = await base;
+    const totalItems = Number(countRow?.id ?? 0);
+
+    const rows = await this.db
+      .select({
+        id: ledgerEntries.id,
+        transactionId: ledgerTransactions.id,
+        entryType: ledgerEntries.entryType,
+        amount: ledgerEntries.amount,
+        currency: wallets.currency,
+        reference: ledgerTransactions.reference,
+        reason: ledgerTransactions.description,
+        createdAt: ledgerEntries.createdAt,
+      })
+      .from(ledgerEntries)
+      .innerJoin(
+        ledgerTransactions,
+        eq(ledgerEntries.ledgerTransactionId, ledgerTransactions.id),
+      )
+      .innerJoin(wallets, eq(ledgerEntries.walletId, wallets.id))
+      .where(and(...predicates))
+      .orderBy(desc(ledgerEntries.createdAt), desc(ledgerEntries.id))
+      .limit(limit)
+      .offset((page - 1) * limit);
+
+    const items = rows.map(
+      (row): WalletHistoryItemView => ({
+        id: row.id,
+        transactionId: row.transactionId,
+        type: historyType(row.entryType),
+        amount: row.amount.replace(/^-/, ''),
+        currency: row.currency,
+        direction: row.amount.startsWith('-') ? 'debit' : 'credit',
+        reference: row.reference,
+        reason: row.reason?.trim() || historyReason(row.entryType),
+        status: 'posted',
+        createdAt: row.createdAt,
+      }),
+    );
+
+    return {
+      items,
+      page,
+      limit,
+      totalItems,
+      totalPages: totalItems === 0 ? 0 : Math.ceil(totalItems / limit),
+    };
   }
 
   async listPaymentEntries(
@@ -556,6 +811,28 @@ function toEntryView(
     amount: entry.amount,
     createdAt: entry.createdAt,
   };
+}
+
+function historyType(
+  entryType: string,
+): WalletHistoryItemView['type'] {
+  if (entryType === 'TOPUP') return 'top_up';
+  if (entryType === 'HOLD' || entryType === 'CHARGE') return 'payment';
+  if (entryType === 'REFUND' || entryType === 'HOLD_RELEASE') return 'refund';
+  if (entryType === 'COMMISSION') return 'commission';
+  if (entryType === 'FEE_INCOME') return 'fee';
+  return 'adjustment';
+}
+
+function historyReason(entryType: string): string {
+  if (entryType === 'TOPUP') return 'Wallet top-up';
+  if (entryType === 'HOLD') return 'Funds held for payment';
+  if (entryType === 'HOLD_RELEASE') return 'Held funds released';
+  if (entryType === 'CHARGE') return 'Payment charge';
+  if (entryType === 'REFUND') return 'Payment refund';
+  if (entryType === 'COMMISSION') return 'Agent commission';
+  if (entryType === 'FEE_INCOME') return 'Platform fee';
+  return 'Ledger adjustment';
 }
 
 function mapWalletWriteError(error: unknown): unknown {

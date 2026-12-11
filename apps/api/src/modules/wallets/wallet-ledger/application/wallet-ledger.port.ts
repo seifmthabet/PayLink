@@ -77,6 +77,52 @@ export interface LedgerTransactionView {
   readonly entries: readonly LedgerEntryView[];
 }
 
+export interface WalletBalancesView {
+  readonly available: string;
+  readonly held: string;
+  readonly total: string;
+  readonly currency: string;
+  readonly updatedAt: Date;
+}
+
+export interface AgentCashTopUpInput {
+  readonly accountId: string;
+  readonly amount: string;
+  readonly actorId: string;
+  readonly idempotencyKey: string;
+  readonly reason?: string;
+}
+
+export interface TopUpView {
+  readonly id: string;
+  readonly reference: string;
+  readonly amount: string;
+  readonly currency: 'EGP';
+  readonly status: 'completed';
+  readonly createdAt: Date;
+}
+
+export interface WalletHistoryItemView {
+  readonly id: string;
+  readonly transactionId: string;
+  readonly type: 'top_up' | 'payment' | 'refund' | 'commission' | 'fee' | 'adjustment';
+  readonly amount: string;
+  readonly currency: string;
+  readonly direction: 'debit' | 'credit';
+  readonly reference: string;
+  readonly reason: string;
+  readonly status: 'posted';
+  readonly createdAt: Date;
+}
+
+export interface WalletHistoryPageView {
+  readonly items: readonly WalletHistoryItemView[];
+  readonly page: number;
+  readonly limit: number;
+  readonly totalItems: number;
+  readonly totalPages: number;
+}
+
 export interface WalletLedgerPort {
   createWalletForAccount(
     accountId: string,
@@ -86,4 +132,12 @@ export interface WalletLedgerPort {
     input: CreateLedgerTransactionInput,
   ): Promise<LedgerTransactionView>;
   getWalletBalance(walletId: string): Promise<string>;
+  getWalletByAccount(accountId: string): Promise<WalletView>;
+  getWalletBalancesByAccount(accountId: string): Promise<WalletBalancesView>;
+  topUpWithAgentCash(input: AgentCashTopUpInput): Promise<TopUpView>;
+  listWalletHistory(
+    accountId: string,
+    page: number,
+    limit: number,
+  ): Promise<WalletHistoryPageView>;
 }
