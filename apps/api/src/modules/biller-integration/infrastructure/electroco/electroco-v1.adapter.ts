@@ -11,17 +11,21 @@ import type {
   RefusalReason,
 } from '../../application/biller-adapter.types.js';
 import type { BillerAdapter } from '../../application/ports/biller-adapter.port.js';
-import { readElectroCoConfig, type ElectroCoConfig } from './electroco.config.js';
+import {
+  readElectroCoConfig,
+  type ElectroCoConfig,
+} from './electroco.config.js';
 
 export const ELECTROCO_CODE = 'ELECTROCO';
 
 /** ElectroCo's own refusal codes, translated once, here, and nowhere else. */
-const REFUSAL_REASON_BY_ERROR_CODE: ReadonlyMap<string, RefusalReason> = new Map([
-  ['METER_NOT_FOUND', 'INVALID_ACCOUNT'],
-  ['AMOUNT_MISMATCH', 'AMOUNT_NOT_ACCEPTED'],
-  ['BILL_ALREADY_PAID', 'BILL_ALREADY_PAID'],
-  ['AMOUNT_EXCEEDS_BILL', 'AMOUNT_NOT_ACCEPTED'],
-]);
+const REFUSAL_REASON_BY_ERROR_CODE: ReadonlyMap<string, RefusalReason> =
+  new Map([
+    ['METER_NOT_FOUND', 'INVALID_ACCOUNT'],
+    ['AMOUNT_MISMATCH', 'AMOUNT_NOT_ACCEPTED'],
+    ['BILL_ALREADY_PAID', 'BILL_ALREADY_PAID'],
+    ['AMOUNT_EXCEEDS_BILL', 'AMOUNT_NOT_ACCEPTED'],
+  ]);
 
 /**
  * What the customer-facing flow may say. Fixed texts, so nothing ElectroCo
@@ -50,7 +54,11 @@ const NOT_SENT_ERROR_CODES: ReadonlySet<string> = new Set([
 
 /** What happened on the wire, before anyone interprets the answer. */
 type HttpOutcome =
-  | { readonly kind: 'RESPONSE'; readonly status: number; readonly body: unknown }
+  | {
+      readonly kind: 'RESPONSE';
+      readonly status: number;
+      readonly body: unknown;
+    }
   | { readonly kind: 'NOT_SENT' }
   | { readonly kind: 'UNKNOWN' };
 
@@ -84,7 +92,9 @@ export class ElectroCoV1Adapter implements BillerAdapter {
    * No decorators on purpose: Nest creates the class with no arguments, so the
    * registry stays a single line. Tests pass their own settings.
    */
-  constructor(private readonly config: ElectroCoConfig = readElectroCoConfig()) {}
+  constructor(
+    private readonly config: ElectroCoConfig = readElectroCoConfig(),
+  ) {}
 
   async inquire(request: BillInquiryRequest): Promise<BillInquiryResult> {
     const meterNumber = requireMeterNumber(request.inputs);
@@ -102,7 +112,10 @@ export class ElectroCoV1Adapter implements BillerAdapter {
       return readBill(outcome.body) ?? { status: 'UNAVAILABLE' };
     }
 
-    if (outcome.status === 404 && errorCodeOf(outcome.body) === 'METER_NOT_FOUND') {
+    if (
+      outcome.status === 404 &&
+      errorCodeOf(outcome.body) === 'METER_NOT_FOUND'
+    ) {
       return { status: 'NOT_FOUND' };
     }
 
@@ -133,7 +146,10 @@ export class ElectroCoV1Adapter implements BillerAdapter {
       return readPaid(body) ?? { status: 'TIMEOUT' };
     }
 
-    if (status === 422 || (status === 404 && errorCodeOf(body) === 'METER_NOT_FOUND')) {
+    if (
+      status === 422 ||
+      (status === 404 && errorCodeOf(body) === 'METER_NOT_FOUND')
+    ) {
       return readRefusal(body) ?? { status: 'TIMEOUT' };
     }
 
@@ -184,8 +200,11 @@ export class ElectroCoV1Adapter implements BillerAdapter {
         headers:
           body === undefined
             ? { Accept: 'application/json' }
-            : { Accept: 'application/json', 'Content-Type': 'application/json' },
-        body: body === undefined ? undefined : JSON.stringify(body),
+            : {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+              },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         // The timeout covers connecting, waiting and reading the whole answer.
         signal: AbortSignal.timeout(this.config.timeoutMs),
         // Never follow a redirect: replaying a payment somewhere else is not safe.
@@ -285,7 +304,8 @@ function readPaid(body: unknown): BillerPaymentResult | undefined {
   if (
     isRecord(body) &&
     body.status === 'PAID' &&
-    (typeof body.electroRef === 'string' || typeof body.receiptNo === 'string') &&
+    (typeof body.electroRef === 'string' ||
+      typeof body.receiptNo === 'string') &&
     String(body.electroRef ?? body.receiptNo).length > 0
   ) {
     return {
@@ -304,7 +324,9 @@ function readRefusal(body: unknown): BillerPaymentResult | undefined {
 
   const errorCode = typeof body.errorCode === 'string' ? body.errorCode : '';
 
-  return refused(REFUSAL_REASON_BY_ERROR_CODE.get(errorCode) ?? 'REJECTED_BY_BILLER');
+  return refused(
+    REFUSAL_REASON_BY_ERROR_CODE.get(errorCode) ?? 'REJECTED_BY_BILLER',
+  );
 }
 
 function refused(reasonCode: RefusalReason): BillerPaymentResult {
@@ -343,7 +365,9 @@ function parseJson(text: string): unknown {
 function wasNeverSent(error: unknown): boolean {
   const codes = collectErrorCodes(error);
 
-  return codes.length > 0 && codes.every((code) => NOT_SENT_ERROR_CODES.has(code));
+  return (
+    codes.length > 0 && codes.every((code) => NOT_SENT_ERROR_CODES.has(code))
+  );
 }
 
 function collectErrorCodes(error: unknown, depth = 0): string[] {
@@ -353,7 +377,9 @@ function collectErrorCodes(error: unknown, depth = 0): string[] {
 
   const own = typeof error.code === 'string' ? [error.code] : [];
   const nested = Array.isArray(error.errors)
-    ? error.errors.flatMap((inner: unknown) => collectErrorCodes(inner, depth + 1))
+    ? error.errors.flatMap((inner: unknown) =>
+        collectErrorCodes(inner, depth + 1),
+      )
     : [];
   const cause = collectErrorCodes(error.cause, depth + 1);
 

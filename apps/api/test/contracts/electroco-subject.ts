@@ -14,7 +14,9 @@ export interface ElectroCoSubjectOptions {
   /** An address nothing listens on, for the UNREACHABLE checks. */
   readonly deadBaseUrl: string;
   /** Puts the server into ACCEPT, REFUSE or NO_ANSWER. UNREACHABLE is handled here. */
-  arrange(scenario: Exclude<BillerScenario, 'UNREACHABLE'>): Promise<void> | void;
+  arrange(
+    scenario: Exclude<BillerScenario, 'UNREACHABLE'>,
+  ): Promise<void> | void;
   dispose?(): Promise<void> | void;
 }
 
@@ -61,6 +63,6 @@ export function createElectroCoContractSubject(
         await options.arrange(scenario);
       }
     },
-    dispose: options.dispose,
+    dispose: () => options.dispose?.(),
   };
 }
