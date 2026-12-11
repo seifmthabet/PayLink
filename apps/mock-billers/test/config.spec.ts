@@ -63,7 +63,9 @@ describe('resolveListeners', () => {
   it('gives each real biller its own default port', () => {
     const listeners = resolveListeners(BILLER_DEFINITIONS, {});
 
-    expect(listeners.map(({ definition, port }) => [definition.code, port])).toEqual([
+    expect(
+      listeners.map(({ definition, port }) => [definition.code, port]),
+    ).toEqual([
       ['ELECTROCO', 4001],
       ['AQUACO', 4002],
       ['TOPUPNET', 4003],
@@ -79,7 +81,9 @@ describe('resolveListeners', () => {
   });
 
   it('treats an empty variable as not set', () => {
-    const listeners = resolveListeners(BILLER_DEFINITIONS, { MOCK_ELECTROCO_PORT: '' });
+    const listeners = resolveListeners(BILLER_DEFINITIONS, {
+      MOCK_ELECTROCO_PORT: '',
+    });
 
     expect(listeners[0]?.port).toBe(4001);
   });
@@ -109,7 +113,9 @@ describe('resolveListeners', () => {
 describe('BILLER_DEFINITIONS', () => {
   it('has unique codes and unique env variables', () => {
     const codes = BILLER_DEFINITIONS.map((definition) => definition.code);
-    const envVars = BILLER_DEFINITIONS.map((definition) => definition.portEnvVar);
+    const envVars = BILLER_DEFINITIONS.map(
+      (definition) => definition.portEnvVar,
+    );
 
     expect(new Set(codes).size).toBe(codes.length);
     expect(new Set(envVars).size).toBe(envVars.length);

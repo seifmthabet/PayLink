@@ -10,6 +10,11 @@ import type { BillerDefinition } from './billers/biller-definition.js';
 export type BillMode = 'consumable' | 'reusable';
 export type RequestLogMode = 'all' | 'errors' | 'off';
 
+export interface BillerListenerConfig {
+  readonly definition: BillerDefinition;
+  readonly port: number;
+}
+
 export interface Config {
   /** Ports. 0 asks the OS for a free port (tests). */
   controlPort: number;
@@ -310,10 +315,6 @@ class Reader {
       return fallback;
     }
   }
-}
-export interface BillerListenerConfig {
-  readonly definition: BillerDefinition;
-  readonly port: number;
 }
 
 /**
