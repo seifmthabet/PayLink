@@ -29,6 +29,7 @@ import { OutboxModule } from './modules/outbox/index.js';
 import { BillerIntegrationModule } from './modules/biller-integration/index.js';
 import { NotificationsModule } from './modules/notifications/index.js';
 import { FeesModule } from './modules/fees/index.js';
+import { FraudModule } from './modules/fraud/index.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -79,6 +80,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     BillerIntegrationModule,
     NotificationsModule,
     FeesModule,
+    FraudModule,
   ],
   controllers: [HealthController],
   providers: [

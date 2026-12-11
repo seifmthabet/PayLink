@@ -1,0 +1,484 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "3d6b539a-3c0f-4bbb-908c-3c3a22af70db",
+  "prevIds": [
+    "35752186-911e-4847-8785-e6969f19efec"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_schema",
+      "statementTarget": [
+        "schema",
+        "fraud"
+      ],
+      "writes": [
+        "s|sch|fraud",
+        "n|sch|fraud",
+        "e|sch|fraud"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "fraud",
+        "account_payment_blocks"
+      ],
+      "writes": [
+        "s|tbl|fraud.account_payment_blocks",
+        "n|tbl|fraud.account_payment_blocks",
+        "e|tbl|fraud.account_payment_blocks",
+        "n|rel|fraud.account_payment_blocks",
+        "n|type|fraud.account_payment_blocks",
+        "n|rel|fraud.account_payment_blocks_pkey"
+      ],
+      "reads": [
+        "n|sch|fraud"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "fraud",
+        "payment_attempts"
+      ],
+      "writes": [
+        "s|tbl|fraud.payment_attempts",
+        "n|tbl|fraud.payment_attempts",
+        "e|tbl|fraud.payment_attempts",
+        "n|rel|fraud.payment_attempts",
+        "n|type|fraud.payment_attempts",
+        "n|rel|fraud.payment_attempts_pkey"
+      ],
+      "reads": [
+        "n|sch|fraud"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "fraud",
+        "payment_velocity_accounts"
+      ],
+      "writes": [
+        "s|tbl|fraud.payment_velocity_accounts",
+        "n|tbl|fraud.payment_velocity_accounts",
+        "e|tbl|fraud.payment_velocity_accounts",
+        "n|rel|fraud.payment_velocity_accounts",
+        "n|type|fraud.payment_velocity_accounts",
+        "n|rel|fraud.payment_velocity_accounts_pkey"
+      ],
+      "reads": [
+        "n|sch|fraud"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "fraud",
+        "account_payment_blocks",
+        "fraud_account_payment_block_account_until_idx"
+      ],
+      "writes": [
+        "s|idx|fraud.fraud_account_payment_block_account_until_idx",
+        "n|idx|fraud.fraud_account_payment_block_account_until_idx",
+        "e|idx|fraud.fraud_account_payment_block_account_until_idx",
+        "n|rel|fraud.fraud_account_payment_block_account_until_idx"
+      ],
+      "reads": [
+        "n|tbl|fraud.account_payment_blocks",
+        "n|sch|fraud",
+        "n|col|fraud.account_payment_blocks.account_id",
+        "n|col|fraud.account_payment_blocks.blocked_until"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "fraud",
+        "payment_attempts",
+        "fraud_payment_attempt_account_key_uq"
+      ],
+      "writes": [
+        "s|idx|fraud.fraud_payment_attempt_account_key_uq",
+        "n|idx|fraud.fraud_payment_attempt_account_key_uq",
+        "e|idx|fraud.fraud_payment_attempt_account_key_uq",
+        "n|rel|fraud.fraud_payment_attempt_account_key_uq"
+      ],
+      "reads": [
+        "n|tbl|fraud.payment_attempts",
+        "n|sch|fraud",
+        "n|col|fraud.payment_attempts.account_id",
+        "n|col|fraud.payment_attempts.idempotency_key"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "fraud",
+        "payment_attempts",
+        "fraud_payment_attempt_account_time_idx"
+      ],
+      "writes": [
+        "s|idx|fraud.fraud_payment_attempt_account_time_idx",
+        "n|idx|fraud.fraud_payment_attempt_account_time_idx",
+        "e|idx|fraud.fraud_payment_attempt_account_time_idx",
+        "n|rel|fraud.fraud_payment_attempt_account_time_idx"
+      ],
+      "reads": [
+        "n|tbl|fraud.payment_attempts",
+        "n|sch|fraud",
+        "n|col|fraud.payment_attempts.account_id",
+        "n|col|fraud.payment_attempts.attempted_at"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "name": "fraud",
+        "entityType": "schemas"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "name": "account_payment_blocks",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "name": "payment_attempts",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "name": "payment_velocity_accounts",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "account_payment_blocks",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "account_payment_blocks",
+        "name": "account_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "account_payment_blocks",
+        "name": "started_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "account_payment_blocks",
+        "name": "blocked_until",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "account_payment_blocks",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "payment_attempts",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "payment_attempts",
+        "name": "account_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "payment_attempts",
+        "name": "idempotency_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "payment_attempts",
+        "name": "attempted_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "payment_velocity_accounts",
+        "name": "account_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "payment_velocity_accounts",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "account_payment_blocks",
+        "name": "fraud_account_payment_block_account_until_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "account_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "blocked_until",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "payment_attempts",
+        "name": "fraud_payment_attempt_account_key_uq",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "account_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "idempotency_key",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "payment_attempts",
+        "name": "fraud_payment_attempt_account_time_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "account_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "attempted_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "account_payment_blocks",
+        "name": "account_payment_blocks_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "payment_attempts",
+        "name": "payment_attempts_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "payment_velocity_accounts",
+        "name": "payment_velocity_accounts_pkey",
+        "columns": [
+          "account_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}
