@@ -9,7 +9,8 @@
   color: var(--text-muted);
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  line-height: 18px;
+  letter-spacing: 0.4px;
   text-transform: uppercase;
 }
 

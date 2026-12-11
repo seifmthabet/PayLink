@@ -5,8 +5,9 @@
 }
 
 .field__label {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
+  line-height: 20px;
 }
 
 .field__input {
@@ -17,7 +18,7 @@
   border-radius: var(--radius);
   background: var(--bg);
   color: var(--text);
-  transition: border-color 0.12s ease;
+  transition: border-color 100ms ease-out;
 }
 
 .field__input::placeholder {
@@ -44,11 +45,13 @@
 }
 
 .field__hint {
-  font-size: 12.5px;
+  font-size: 13px;
+  line-height: 19.5px;
   color: var(--text-muted);
 }
 
 .field__error {
-  font-size: 12.5px;
+  font-size: 13px;
+  line-height: 19.5px;
   color: var(--danger);
 }

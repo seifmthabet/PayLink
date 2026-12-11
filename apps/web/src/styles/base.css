@@ -20,7 +20,7 @@ body {
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 15px;
-  line-height: 1.55;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -130,7 +130,8 @@ button:disabled {
 .page-note {
   margin-block-start: 16px;
   color: var(--text-muted);
-  font-size: 13.5px;
+  font-size: 13px;
+  line-height: 19.5px;
 }
 
 @media (prefers-reduced-motion: reduce) {

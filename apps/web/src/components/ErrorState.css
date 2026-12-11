@@ -13,7 +13,8 @@
 .error-state__message {
   margin-block-start: 4px;
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: 13px;
+  line-height: 19.5px;
 }
 
 .error-state__action {
