@@ -90,8 +90,11 @@ export async function createMockBillers(
     };
   } catch (error) {
     await scheduler?.stop();
-    await Promise.all(servers.map(closeServer));
-    db.close();
+    try {
+      await Promise.all(servers.map(closeServer));
+    } finally {
+      db.close();
+    }
     throw error;
   }
 }
