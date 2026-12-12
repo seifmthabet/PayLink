@@ -173,3 +173,106 @@ Task 3: add `src/lib/money.ts` with validation/formatting tests, then wire the
 wallet page (balance, transactions, loading/empty/error) and the payment
 history page to TanStack Query hooks over the generated client. After that,
 connect the biller catalog and inquiry/payment flow and add the missing mocks.
+
+## Task 3 — Money, idempotency, polling and the wallet (done)
+
+### Done
+
+- `src/lib/money.ts`: `isValidAmount`, `normalize`, `formatMoney`, `formatEgp`,
+  `compareMoney`, `addMoney` and `subMoney`. Money never touches `number`:
+  parsing is a regex, maths is BigInt minor units and formatting groups the
+  decimal string by hand. Tested for `0.10 + 0.20`, values past
+  `Number.MAX_SAFE_INTEGER`, grouping, and malformed input.
+- `src/lib/idempotency.ts`: `useIdempotencyKey` keeps one UUID per form intent
+  and only regenerates after success. A failed submit retries with the same
+  `Idempotency-Key`, which the mock replays instead of crediting twice.
+- `src/lib/poll.ts`: `nextDelay` (2s, 4s, 8s, then 15s) and `usePolling`, which
+  checks immediately, keeps going after errors, and stops on success,
+  `enabled=false`, `stop()` or unmount. Covered with fake timers.
+- `src/features/wallet`: API calls, page-based infinite query, balance card
+  (Available and On hold), transaction list (signed amounts, local date/time,
+  reference, status tag only for pending/processing/failed), empty/error/retry
+  states and a Load more button driven by `pagination.page < totalPages`.
+- Top-up form: amount validation through `money.ts`, card method, agent-cash
+  method only for agents (with the customer UUID the API requires), disabled
+  fields and button while pending, same key on retry, new key on success,
+  wallet + activity invalidation, success toast and focus returned to the
+  trigger.
+- Mock `POST /v1/wallet/top-ups` validates roles/method/customer, records the
+  ledger-like history entry, updates the wallet with `addMoney`, and replays a
+  stored response for the same idempotency key. A reused key with different
+  details returns `TOPUP_IDEMPOTENCY_KEY_REUSED`.
+- Error copy now maps `TOPUP_PROVIDER_NOT_CONFIGURED`,
+  `TOPUP_AGENT_REQUIRED`, `TOPUP_CUSTOMER_REQUIRED`, `WALLET_NOT_FOUND` and
+  `TOPUP_IDEMPOTENCY_KEY_REUSED` to readable i18n messages.
+- `Button` now accepts a React 19 `ref` so the page can restore focus.
+
+### Verification
+
+- `pnpm --filter @paylink/web lint` — pass.
+- `pnpm --filter @paylink/web test` — pass (21 files, 77 tests).
+- `pnpm --filter @paylink/web build` — pass (codegen + `tsc --noEmit` + Vite).
+- Wallet UI tests cover balances, signed activity, card top-up success, amount
+  validation, agent-only cash method, agent customer ID, key reuse on retry,
+  pending disabling, empty state, load-more and page-tag states.
+
+### Assumptions
+
+- The contract exposes `page`/`limit`, not a cursor, so the infinite query
+  advances page numbers. `totalPages === 0` means no next page.
+- The contract's `WalletTransaction` has no `direction` field, so the UI derives
+  the sign from `type`: `payment` is a debit, every other type is a credit.
+  The current API also returns `direction`, but `openapi.json` is the source of
+  truth and the UI does not rely on an unspecified field.
+- The mock simulates a successful card payment (US-08). The current real API
+  rejects card top-ups with `TOPUP_PROVIDER_NOT_CONFIGURED` until a provider is
+  configured; the UI shows that server code as a clear message.
+- Customers may top up by card; only agents may record `agent_cash`, matching
+  the API's role check and required `customerId`.
+- Settled entries (`completed`, `posted`) show no status tag; only exceptions
+  are tagged, so the list stays calm.
+
+### Known gaps
+
+- Card top-up cannot succeed against the current real API; the frontend handles
+  the 422 but the backend needs a payment provider (out of `apps/web` scope).
+- Agent cash needs the customer's raw account UUID because there is no customer
+  lookup endpoint in the contract.
+- `usePolling` is ready but not consumed yet; payment status polling comes with
+  the payment screens.
+- The wallet transaction `status` is a free string in the contract; unknown
+  values render a neutral tag with the raw value.
+- Contract drift found while wiring the wallet, so the UI follows
+  `openapi.json`: the real history view returns `reason` where the schema
+  documents `description` (the UI falls back to a readable type label), and it
+  adds `direction`/`currency`, which the schema omits. The real history type
+  can also be `fee`, outside the schema's enum; the UI treats unknown types as
+  "Transaction". The real top-up response omits `method` and returns
+  `currency`; the UI only relies on success, not those fields.
+- Top-up responses from the current API return `status: 'completed'` only,
+  although the schema also allows `failed`; the UI does not assume failure is
+  reported through that field.
+
+### Next step
+
+Connect the payment screens (biller catalog, amount/inputs, inquiry, confirm)
+and use `usePolling` for pending payment status. Keep the same money and
+idempotency helpers so no flow ever sends a float amount or a duplicate intent.
+
+## Operational note — “registration does not save” report
+
+Investigated before Task 3. At that moment no API or database process was
+running: Docker had no containers and nothing listened on `:3000` or `:5432`,
+while `apps/web/.env` had `VITE_USE_MOCKS=false`. Registration therefore never
+reached an API and nothing could be written.
+
+To use real persistence: `cp .env.example .env`, start the stack with
+`docker compose up --build` (API on `:3000`, Postgres on `:5432`, migrations
+run by the `migrate` service), then run the web app. Registration is a single
+transaction in `RegisterCustomerService` that inserts the account, its wallet
+and the audit row, so a successful request does persist.
+
+With `VITE_USE_MOCKS=true` the mock database is intentionally in-memory: a
+registered account disappears on reload. That is not database persistence. If
+mock registrations should survive reloads, add a storage-backed mock layer as a
+separate change.

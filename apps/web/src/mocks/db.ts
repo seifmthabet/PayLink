@@ -1,6 +1,7 @@
 import type {
   BillerDetails,
   Payment,
+  TopUp,
   User,
   Wallet,
   WalletTransaction,
@@ -11,6 +12,13 @@ export interface MockAccount {
   identifier: string
   password: string
   user: User
+}
+
+export interface MockTopUp {
+  ownerId: string
+  amount: string
+  method: 'card' | 'agent_cash'
+  topUp: TopUp
 }
 
 export interface MockSeed {
@@ -25,6 +33,7 @@ export const db = {
   accounts: [] as MockAccount[],
   wallets: new Map<string, Wallet>(),
   transactions: new Map<string, WalletTransaction[]>(),
+  topUps: new Map<string, MockTopUp>(),
   payments: [] as Payment[],
   billers: [] as BillerDetails[],
   tokens: new Map<string, string>(),
@@ -44,6 +53,7 @@ export function resetMockDb(): void {
   for (const entry of seed.transactions) {
     db.transactions.set(entry.ownerId, entry.entries)
   }
+  db.topUps.clear()
   db.payments.splice(0, db.payments.length, ...seed.payments)
   db.billers.splice(0, db.billers.length, ...seed.billers)
   db.tokens.clear()

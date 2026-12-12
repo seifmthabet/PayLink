@@ -129,6 +129,11 @@ const messagesByCode: Record<string, MessageKey> = {
   CONFLICT: 'conflict',
   RATE_LIMITED: 'rateLimited',
   SERVER_ERROR: 'server',
+  TOPUP_PROVIDER_NOT_CONFIGURED: 'topUpProvider',
+  TOPUP_AGENT_REQUIRED: 'topUpAgentOnly',
+  TOPUP_CUSTOMER_REQUIRED: 'topUpCustomerRequired',
+  WALLET_NOT_FOUND: 'topUpWalletNotFound',
+  TOPUP_IDEMPOTENCY_KEY_REUSED: 'topUpKeyReused',
 }
 
 function messageForStatus(status: number): string {
