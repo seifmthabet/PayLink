@@ -20,6 +20,15 @@ export function ok<T extends JsonBodyType>(
   return HttpResponse.json(body, { status, headers: headers(request) })
 }
 
+/** A response replayed verbatim from the idempotency store. */
+export function respond<T extends JsonBodyType>(
+  request: Request,
+  body: T,
+  status: number,
+) {
+  return HttpResponse.json(body, { status, headers: headers(request) })
+}
+
 export function fail(
   request: Request,
   status: number,

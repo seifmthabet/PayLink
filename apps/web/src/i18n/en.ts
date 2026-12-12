@@ -58,6 +58,26 @@ export const en = {
     topUpWalletNotFound: 'We could not find a wallet for that customer.',
     topUpKeyReused:
       'This top-up was already submitted with different details. Start a new top-up.',
+    dailyLimit:
+      'This payment would exceed your daily limit. Nothing was charged.',
+    paymentLimit:
+      'This amount is above your payment limit. Nothing was charged.',
+    tooManyPayments:
+      'Too many payments in a short time. Nothing was charged. Try again later.',
+    insufficientFunds:
+      'Your wallet does not have enough available balance. Nothing was charged.',
+    paymentRejected:
+      'The biller refused this payment. Nothing was charged.',
+    paymentBlocked:
+      'This account cannot make payments right now. Nothing was charged.',
+    paymentFailed:
+      'We could not start this payment. Nothing was charged.',
+    inquiryExpired:
+      'These prices have expired. We checked again; review the new total.',
+    billerUnavailable:
+      'This biller is unavailable right now. Nothing was charged.',
+    paymentNetwork:
+      'We could not confirm your payment. Check Payments before trying again, it may still be processing.',
   },
   common: {
     loading: 'Loading',
@@ -183,8 +203,81 @@ export const en = {
     pay: {
       title: 'Pay a bill',
       description: 'Choose a biller, review the fees, then confirm the payment.',
-      emptyTitle: 'Biller selection is not connected yet',
-      emptyDescription: 'The next milestone loads the biller catalog from the API.',
+      stepLabel: 'Payment progress',
+      steps: {
+        biller: 'Biller',
+        details: 'Details',
+        review: 'Review',
+      },
+      chooseBiller: 'Choose a biller',
+      chooseService: 'Choose a service',
+      billerGroup: 'Billers',
+      serviceGroup: 'Services',
+      serviceRange: (min: string, max: string) => `${min} – ${max}`,
+      noBillers: 'No billers are available',
+      noBillersDescription: 'There are no active billers right now.',
+      noServices: 'No services are available for this biller.',
+      loadBillerError: 'We could not load the biller catalog.',
+      loadServiceError: 'We could not load this biller.',
+      continue: 'Continue',
+      checking: 'Checking…',
+      back: 'Back',
+      detailsTitle: 'Service details',
+      noInputs: 'This service needs no details. Continue to see the bill.',
+      amount: 'Amount',
+      amountHint: 'For example, 250.00.',
+      billAmountHint: 'The biller tells us the amount on the next step.',
+      topUpAmount: 'Top-up amount',
+      topUpNote: 'You choose the amount for this biller.',
+      reviewTitle: 'Review',
+      billAmount: 'Bill amount',
+      serviceFee: 'Service fee',
+      total: 'Total',
+      validUntil: 'This price is valid until',
+      reviewNote: 'Nothing is charged until you press Pay now.',
+      payNow: 'Pay now',
+      paying: 'Paying…',
+      priceRefreshed:
+        'These prices had expired. We checked again; review the new total and pay again.',
+      inquiryError: 'We could not get the bill total.',
+      inquiryUnavailable:
+        'This biller cannot provide a bill for these details right now.',
+      inquiryPending:
+        'The biller is still checking this bill. Try again in a moment.',
+      retryInquiry: 'Check again',
+      validation: {
+        required: 'This field is required.',
+        tooShort: (length: number) => `Use at least ${length} characters.`,
+        tooLong: (length: number) => `Use at most ${length} characters.`,
+        pattern: 'Use the format this biller expects.',
+        numeric: 'Use digits only.',
+        amount:
+          'Enter an amount greater than 0 with at most two decimal places.',
+        amountMin: 'This amount is below the service minimum.',
+        amountMax: 'This amount is above the service maximum.',
+      },
+      outcome: {
+        completedTitle: 'Payment complete',
+        completedDescription: 'The biller confirmed this payment.',
+        failedTitle: 'Payment failed',
+        refundedTitle: 'Payment refunded',
+        moneyReturned: 'Your money was returned to your wallet.',
+        rejectedTitle: 'Payment not completed',
+        nothingCharged: 'Nothing was charged.',
+        processingTitle: 'Payment processing',
+        processing: 'Your payment is being processed. Your money is held.',
+        networkTitle: 'Payment not confirmed',
+        viewPayment: 'View payment',
+        checkPayments: 'Check payments',
+        startOver: 'Make another payment',
+        tryAgain: 'Try again',
+        requestId: 'Request ID',
+        reference: 'Reference',
+        amount: 'Amount',
+        fee: 'Service fee',
+        total: 'Total',
+        defaultFailure: 'The biller did not accept this payment.',
+      },
     },
     payments: {
       title: 'Payments',

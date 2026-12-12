@@ -1,0 +1,349 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { MockInstance } from 'vitest'
+import { act } from 'react'
+import { HttpResponse, http } from 'msw'
+import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { UserEvent } from '@testing-library/user-event'
+import type { Payment } from '../api/types'
+import { en } from '../i18n/en'
+import { db } from '../mocks/db'
+import { ok } from '../mocks/http'
+import { server } from '../test/server'
+import { authenticateAs } from '../test/auth'
+import { renderApp } from '../test/render'
+
+const strings = en.pages.pay
+const outcome = strings.outcome
+
+function paymentRequests(spy: MockInstance<typeof fetch>): Request[] {
+  return spy.mock.calls
+    .map(([input]) => input)
+    .filter(
+      (input): input is Request =>
+        input instanceof Request &&
+        new URL(input.url).pathname === '/v1/payments',
+    )
+}
+
+async function renderPay() {
+  await authenticateAs('customer@example.com')
+  renderApp(['/pay'])
+  await screen.findByRole('heading', { name: strings.title })
+}
+
+async function openPrepaid(user: UserEvent) {
+  await user.click(
+    await screen.findByRole('radio', { name: /ElectroCo/ }),
+  )
+  await user.click(
+    await screen.findByRole('radio', { name: /Prepaid meter/ }),
+  )
+  await user.click(screen.getByRole('button', { name: strings.continue }))
+  await screen.findByRole('heading', { name: strings.detailsTitle })
+}
+
+async function reachReview(user: UserEvent, meter = '10000001') {
+  await openPrepaid(user)
+  const input = await screen.findByLabelText(/Meter number/)
+  await user.type(input, meter)
+  await user.click(screen.getByRole('button', { name: strings.continue }))
+  await screen.findByRole('heading', { name: strings.reviewTitle })
+}
+
+async function reachTopUpReview(user: UserEvent, amount: string) {
+  await user.click(
+    await screen.findByRole('radio', { name: /TopUpNet/ }),
+  )
+  await user.click(
+    await screen.findByRole('radio', { name: /Mobile top-up/ }),
+  )
+  await user.click(screen.getByRole('button', { name: strings.continue }))
+  const phone = await screen.findByLabelText(/Mobile number/)
+  await user.type(phone, '01012345678')
+  const amountInput = await screen.findByLabelText(/Top-up amount/)
+  await user.type(amountInput, amount)
+  await user.click(screen.getByRole('button', { name: strings.continue }))
+  await screen.findByRole('heading', { name: strings.reviewTitle })
+}
+
+async function payAndWait(user: UserEvent, title: string) {
+  await user.click(screen.getByRole('button', { name: strings.payNow }))
+  await screen.findByRole('heading', { name: title })
+}
+
+function completedPayment(): Payment {
+  return {
+    id: crypto.randomUUID(),
+    reference: 'PL-2026-00009999',
+    customerId: '11111111-1111-4111-8111-111111111111',
+    billerCode: 'ELECTROCO',
+    serviceCode: 'prepaid',
+    amount: '180.00',
+    fee: '5.00',
+    commission: '0.00',
+    total: '185.00',
+    currency: 'EGP',
+    status: 'COMPLETED',
+    createdAt: '2026-01-10T10:00:00.000Z',
+    updatedAt: '2026-01-10T10:00:00.000Z',
+  }
+}
+
+describe('PayPage', () => {
+  it('renders the catalog fields and validates them before inquiring', async () => {
+    const user = userEvent.setup()
+    await renderPay()
+    await openPrepaid(user)
+
+    await user.click(screen.getByRole('button', { name: strings.continue }))
+    expect(
+      await screen.findByText(strings.validation.required),
+    ).toBeInTheDocument()
+
+    const input = screen.getByLabelText(/Meter number/)
+    await user.clear(input)
+    await user.type(input, '123')
+    await user.click(screen.getByRole('button', { name: strings.continue }))
+    expect(
+      await screen.findByText(strings.validation.tooShort(6)),
+    ).toBeInTheDocument()
+
+    await user.clear(input)
+    await user.type(input, '10000001')
+    await user.click(screen.getByRole('button', { name: strings.continue }))
+
+    expect(
+      await screen.findByRole('heading', { name: strings.reviewTitle }),
+    ).toBeInTheDocument()
+  })
+
+  it('shows the bill, fee and total with an expiry time', async () => {
+    const user = userEvent.setup()
+    await renderPay()
+    await reachReview(user)
+
+    expect(screen.getByText('180.00 EGP')).toBeInTheDocument()
+    expect(screen.getByText('5.00 EGP')).toBeInTheDocument()
+    expect(screen.getByText('185.00 EGP')).toBeInTheDocument()
+    expect(
+      screen.getByText(new RegExp(strings.validUntil)),
+    ).toBeInTheDocument()
+  })
+
+  it('sends one request with one key when Pay is double clicked', async () => {
+    const user = userEvent.setup()
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    await renderPay()
+    await reachReview(user)
+
+    const before = db.payments.length
+    const payButton = screen.getByRole('button', { name: strings.payNow })
+
+    await act(async () => {
+      payButton.click()
+      payButton.click()
+    })
+
+    expect(
+      await screen.findByRole('heading', { name: outcome.completedTitle }),
+    ).toBeInTheDocument()
+    expect(db.payments.length).toBe(before + 1)
+
+    const requests = paymentRequests(fetchSpy)
+    expect(requests).toHaveLength(1)
+    expect(requests[0].headers.get('idempotency-key')).toBeTruthy()
+  })
+
+  it('creates a new key after the amount changes', async () => {
+    const user = userEvent.setup()
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    await renderPay()
+
+    await reachTopUpReview(user, '50.00')
+    await payAndWait(user, outcome.completedTitle)
+
+    await user.click(
+      screen.getByRole('button', { name: outcome.startOver }),
+    )
+    await reachTopUpReview(user, '75.00')
+    await payAndWait(user, outcome.completedTitle)
+
+    const keys = paymentRequests(fetchSpy).map((request) =>
+      request.headers.get('idempotency-key'),
+    )
+    expect(keys).toHaveLength(2)
+    expect(keys[0]).toBeTruthy()
+    expect(keys[1]).toBeTruthy()
+    expect(keys[1]).not.toBe(keys[0])
+  })
+
+  it('shows a completed payment with its receipt', async () => {
+    const user = userEvent.setup()
+    await renderPay()
+    await reachReview(user)
+    await payAndWait(user, outcome.completedTitle)
+
+    expect(screen.getByText(outcome.completedDescription)).toBeInTheDocument()
+    expect(screen.getByText('180.00 EGP')).toBeInTheDocument()
+    expect(screen.getByText('185.00 EGP')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: outcome.viewPayment }),
+    ).toBeInTheDocument()
+  })
+
+  it.each([
+    ['10000002', outcome.failedTitle, 'The biller could not apply this payment.'],
+    ['10000003', outcome.refundedTitle, 'The biller returned this payment after it was applied.'],
+  ])(
+    'shows the failed and refunded outcomes for meter %s',
+    async (meter, title, reason) => {
+      const user = userEvent.setup()
+      await renderPay()
+      await reachReview(user, meter)
+      await payAndWait(user, title)
+
+      expect(screen.getByText(reason)).toBeInTheDocument()
+      expect(screen.getByText(outcome.moneyReturned)).toBeInTheDocument()
+    },
+  )
+
+  it('explains a refused payment and shows the request id', async () => {
+    const user = userEvent.setup()
+    await renderPay()
+    await reachReview(user, '10000099')
+    await payAndWait(user, outcome.rejectedTitle)
+
+    expect(screen.getByText(en.errors.paymentRejected)).toBeInTheDocument()
+    expect(screen.getByText(outcome.nothingCharged)).toBeInTheDocument()
+    expect(screen.getByText(outcome.requestId)).toBeInTheDocument()
+    expect(db.payments).toHaveLength(2)
+  })
+
+  it('rejects the magic 9999.00 top-up with the daily limit', async () => {
+    const user = userEvent.setup()
+    await renderPay()
+    await reachTopUpReview(user, '9999.00')
+    await payAndWait(user, outcome.rejectedTitle)
+
+    expect(screen.getByText(en.errors.dailyLimit)).toBeInTheDocument()
+    expect(screen.getByText(outcome.nothingCharged)).toBeInTheDocument()
+  })
+
+  it('shows processing for a 202 and opens the payment detail', async () => {
+    const user = userEvent.setup()
+    await renderPay()
+    await reachReview(user, '10000098')
+    await user.click(screen.getByRole('button', { name: strings.payNow }))
+
+    expect(await screen.findByText(outcome.processing)).toBeInTheDocument()
+
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: /^Payment PL-2026-/ },
+        { timeout: 4_000 },
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('keeps the same key when a network failure is retried', async () => {
+    const user = userEvent.setup()
+    let attempts = 0
+
+    server.use(
+      http.post('*/v1/payments', ({ request }) => {
+        attempts += 1
+        if (attempts === 1) {
+          return HttpResponse.error()
+        }
+        return ok(request, completedPayment())
+      }),
+    )
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    await renderPay()
+    await reachReview(user)
+    await user.click(screen.getByRole('button', { name: strings.payNow }))
+
+    expect(
+      await screen.findByRole('heading', { name: outcome.networkTitle }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(en.errors.paymentNetwork)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: outcome.tryAgain }))
+    expect(
+      await screen.findByRole('heading', { name: outcome.completedTitle }),
+    ).toBeInTheDocument()
+
+    const keys = paymentRequests(fetchSpy).map((request) =>
+      request.headers.get('idempotency-key'),
+    )
+    expect(keys).toHaveLength(2)
+    expect(keys[0]).toBeTruthy()
+    expect(keys[1]).toBe(keys[0])
+  })
+
+  it('checks the bill again when the inquiry has expired', async () => {
+    const user = userEvent.setup()
+    const oldId = 'aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa'
+    const newId = 'bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb'
+    let inquiryCalls = 0
+    let sentInquiryId: string | null = null
+
+    server.use(
+      http.post('*/v1/payments', async ({ request }) => {
+        const body = (await request.clone().json()) as {
+          inquiryId?: string
+        }
+        sentInquiryId = body.inquiryId ?? null
+        return ok(request, completedPayment())
+      }),
+      http.post('*/v1/payments/inquiries', ({ request }) => {
+        inquiryCalls += 1
+        const expired = inquiryCalls === 1
+        const inquiryId = expired ? oldId : newId
+        const record = {
+          inquiryId,
+          billerCode: 'ELECTROCO',
+          serviceCode: 'prepaid',
+          customerInputs: { meterNumber: '10000001' },
+          billAmount: expired ? '180.00' : '190.00',
+          serviceFee: '5.00',
+          totalAmount: expired ? '185.00' : '195.00',
+          billerReference: 'BIL-000001',
+          expiresAt: expired
+            ? new Date(Date.now() - 60_000).toISOString()
+            : new Date(Date.now() + 300_000).toISOString(),
+        }
+        db.inquiries.set(inquiryId, record)
+
+        return ok(request, {
+          ...record,
+          currency: 'EGP',
+          status: 'success' as const,
+        })
+      }),
+    )
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    await renderPay()
+    await reachReview(user)
+
+    expect(screen.getByText('185.00 EGP')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: strings.payNow }))
+
+    expect(
+      await screen.findByText(strings.priceRefreshed),
+    ).toBeInTheDocument()
+    expect(screen.getByText('195.00 EGP')).toBeInTheDocument()
+    expect(inquiryCalls).toBe(2)
+    expect(paymentRequests(fetchSpy)).toHaveLength(0)
+
+    await payAndWait(user, outcome.completedTitle)
+
+    expect(paymentRequests(fetchSpy)).toHaveLength(1)
+    expect(sentInquiryId).toBe(newId)
+  })
+})

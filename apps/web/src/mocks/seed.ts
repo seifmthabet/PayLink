@@ -234,7 +234,7 @@ export function createSeed(): MockSeed {
             code: 'airtime',
             name: 'Mobile top-up',
             minAmount: '10.00',
-            maxAmount: '1000.00',
+            maxAmount: '20000.00',
             isActive: true,
             inputFields: [
               {

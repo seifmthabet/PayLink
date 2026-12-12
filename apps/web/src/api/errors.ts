@@ -134,6 +134,16 @@ const messagesByCode: Record<string, MessageKey> = {
   TOPUP_CUSTOMER_REQUIRED: 'topUpCustomerRequired',
   WALLET_NOT_FOUND: 'topUpWalletNotFound',
   TOPUP_IDEMPOTENCY_KEY_REUSED: 'topUpKeyReused',
+  DAILY_LIMIT: 'dailyLimit',
+  SINGLE_PAYMENT_LIMIT: 'paymentLimit',
+  PAYMENT_LIMIT_EXCEEDED: 'paymentLimit',
+  AMOUNT_LIMIT_EXCEEDED: 'paymentLimit',
+  TOO_MANY_PAYMENTS: 'tooManyPayments',
+  TOO_MANY_REQUESTS: 'rateLimited',
+  INSUFFICIENT_FUNDS: 'insufficientFunds',
+  PAYMENT_REJECTED: 'paymentRejected',
+  INQUIRY_EXPIRED: 'inquiryExpired',
+  BILLER_UNAVAILABLE: 'billerUnavailable',
 }
 
 function messageForStatus(status: number): string {
@@ -162,6 +172,18 @@ export function userMessage(error: unknown): string {
   }
 
   return en.errors.generic
+}
+
+/**
+ * Copy for a code we explicitly know, or null so a feature can supply its own
+ * domain fallback (for example a refused payment instead of "check fields").
+ */
+export function knownCodeMessage(error: unknown): string | null {
+  if (error instanceof AppError) {
+    const key = messagesByCode[error.code]
+    if (key) return en.errors[key]
+  }
+  return null
 }
 
 export interface ApiResult<T> {

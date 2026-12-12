@@ -1,0 +1,234 @@
+.pay-steps {
+  margin-block: 20px 24px;
+}
+
+.pay-steps__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  list-style: none;
+}
+
+.pay-steps__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.pay-steps__item[aria-current='step'] {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.pay-steps__number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pay-steps__item[aria-current='step'] .pay-steps__number {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.pay-step {
+  padding-block-start: 20px;
+  border-block-start: 1px solid var(--border);
+}
+
+.pay-step__heading {
+  font-size: 20px;
+  line-height: 26px;
+}
+
+.pay-step__lead {
+  margin-block-start: 4px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 19.5px;
+}
+
+.pay-step__section {
+  margin-block-start: 22px;
+}
+
+.pay-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.pay-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition:
+    background-color 100ms ease-out,
+    border-color 100ms ease-out;
+}
+
+.pay-choice:hover {
+  background: var(--bg-hover);
+}
+
+.pay-choice:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--bg-subtle);
+}
+
+.pay-choice input {
+  margin-block-start: 2px;
+  accent-color: var(--accent);
+}
+
+.pay-choice__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pay-choice__title {
+  font-weight: 500;
+}
+
+.pay-choice__hint {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 19.5px;
+}
+
+.pay-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-block-start: 18px;
+}
+
+.pay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-block-start: 24px;
+}
+
+.pay-note {
+  margin-block-start: 10px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 19.5px;
+}
+
+.pay-notice {
+  margin-block-start: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--tag-yellow-bg);
+  border-radius: var(--radius);
+  background: var(--tag-yellow-bg);
+  color: var(--on-tag-yellow-bg);
+  font-size: 13px;
+  line-height: 19.5px;
+}
+
+.pay-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-block: 32px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.pay-totals {
+  margin: 18px 0 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.pay-totals__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 24px;
+  padding-block: 5px;
+  font-size: 14px;
+}
+
+.pay-totals__row dt {
+  color: var(--text-muted);
+}
+
+.pay-totals__row dd {
+  margin: 0;
+  text-align: end;
+}
+
+.pay-totals__row--total {
+  margin-block-start: 6px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--border);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.pay-totals__row--total dt {
+  color: var(--text);
+}
+
+.pay-outcome {
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.pay-outcome__title {
+  font-size: 22px;
+  line-height: 28px;
+}
+
+.pay-outcome__description {
+  margin-block-start: 6px;
+  color: var(--text);
+}
+
+.pay-outcome__note {
+  margin-block-start: 8px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.pay-outcome__meta {
+  margin-block-start: 14px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+@media (max-width: 599px) {
+  .pay-actions {
+    justify-content: stretch;
+  }
+
+  .pay-actions .btn {
+    flex: 1 1 auto;
+  }
+}

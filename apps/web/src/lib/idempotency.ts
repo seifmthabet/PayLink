@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 
 function createKey(): string {
   return crypto.randomUUID()
@@ -20,4 +20,13 @@ export function useIdempotencyKey(): IdempotencyKey {
   const regenerate = useCallback(() => setKey(createKey()), [])
 
   return { key, regenerate }
+}
+
+/**
+ * One key per review fingerprint. Created during render when the fingerprint
+ * first exists (never in a click handler) and replaced only when the
+ * fingerprint changes, so double clicks and retries reuse it.
+ */
+export function useIntentKey(fingerprint: string | null): string | null {
+  return useMemo(() => (fingerprint ? createKey() : null), [fingerprint])
 }

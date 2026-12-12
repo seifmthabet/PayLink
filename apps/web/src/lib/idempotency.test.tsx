@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import { act } from 'react'
-import { useIdempotencyKey } from './idempotency'
-
+import { useIdempotencyKey, useIntentKey } from './idempotency'
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -33,5 +32,41 @@ describe('useIdempotencyKey', () => {
     const second = renderHook(() => useIdempotencyKey())
 
     expect(first.result.current.key).not.toBe(second.result.current.key)
+  })
+})
+
+describe('useIntentKey', () => {
+  it('keeps the key while the intent fingerprint is unchanged', () => {
+    const { result, rerender } = renderHook(
+      ({ fingerprint }: { fingerprint: string | null }) =>
+        useIntentKey(fingerprint),
+      { initialProps: { fingerprint: 'service|meter=1|180.00|inquiry-1' } },
+    )
+    const first = result.current
+
+    rerender({ fingerprint: 'service|meter=1|180.00|inquiry-1' })
+    rerender({ fingerprint: 'service|meter=1|180.00|inquiry-1' })
+
+    expect(result.current).toBe(first)
+    expect(first).toMatch(UUID_PATTERN)
+  })
+
+  it('creates a new key when the amount or inquiry changes', () => {
+    const { result, rerender } = renderHook(
+      ({ fingerprint }: { fingerprint: string | null }) =>
+        useIntentKey(fingerprint),
+      { initialProps: { fingerprint: 'service|meter=1|180.00|inquiry-1' } },
+    )
+    const first = result.current
+
+    rerender({ fingerprint: 'service|meter=1|190.00|inquiry-1' })
+
+    expect(result.current).not.toBe(first)
+  })
+
+  it('has no key before the review fingerprint exists', () => {
+    const { result } = renderHook(() => useIntentKey(null))
+
+    expect(result.current).toBeNull()
   })
 })

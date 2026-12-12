@@ -276,3 +276,105 @@ With `VITE_USE_MOCKS=true` the mock database is intentionally in-memory: a
 registered account disappears on reload. That is not database persistence. If
 mock registrations should survive reloads, add a storage-backed mock layer as a
 separate change.
+
+## Task 4 — Pay a bill: biller, inquiry, review and outcomes (done)
+
+### Done
+
+- `/pay` is one stepped page, no modals: biller → service → catalog inputs
+  (plus a user amount for top-up billers) → inquiry review → outcome. The step
+  header marks the active step, and Back keeps the selected biller/service.
+- `src/features/pay/BillerStep.tsx` loads `GET /v1/billers` and
+  `GET /v1/billers/{code}`, lists active services with their amount range, and
+  keeps Continue disabled until a service is chosen.
+- `src/features/pay/DetailsStep.tsx` renders one field per catalog
+  `inputFields` entry (label, required, number, min/max length, regex), inline
+  on blur and on submit. Top-up billers also get an amount field validated by
+  `money.ts`; bill billers get the amount from the inquiry.
+- `POST /v1/payments/inquiries` is called on Continue. `success` opens Review;
+  `pending`/`unavailable` explain the state without leaving Details.
+- Review shows bill amount, service fee, total and “This price is valid until
+  …” using `formatEgp` and `expiresAt`. Nothing is charged before Pay.
+- Pay calls `POST /v1/payments` with one `Idempotency-Key` per intent.
+  `useIntentKey` creates it during render from `serviceId` + sorted inputs +
+  amount + `inquiryId`; double clicks in one frame are ignored by a ref, the
+  button is disabled while pending, and retries keep the key. Changing the
+  amount or receiving a new inquiry changes the fingerprint and therefore the
+  key.
+- Expired inquiry on Pay: the page re-runs the inquiry, shows the new total and
+  the “price refreshed” notice, requires a second Pay press, and the new
+  `inquiryId` produces a new key.
+- `PaymentOutcome` covers every status:
+  - `COMPLETED` shows reference, amount, fee, total and View payment.
+  - `FAILED` and `REFUNDED` show the API reason and “Your money was returned to
+    your wallet.”
+  - `REJECTED` maps daily limit, amount limit, blocked, too many payments and
+    insufficient funds to “Nothing was charged.” plus the request ID.
+  - `202`/`UNKNOWN`/`SENT_TO_BILLER` shows “Your payment is being processed.
+    Your money is held.” and auto-opens `/payments/:reference` after 1.5s.
+    It is never rendered as failed.
+  - A network failure shows “We could not confirm your payment…” and Try again
+    reuses the same key; no blind retry is offered.
+- Mocks now store inquiries and payment replays. `10000001` completes,
+  `10000002` fails, `10000003` refunds, `10000098` returns 202 then completes
+  after 3s, `10000099` is refused, and top-up amount `9999.00` hits the daily
+  limit. A repeated key returns the original response; a reused key with a
+  different inquiry returns 409. Successful payments debit the mock wallet
+  once, and a 202 sits in `heldBalance` until completion.
+- Added `src/pages/PayPage.test.tsx` (12 tests) plus `useIntentKey` tests.
+
+### Verification
+
+- `pnpm --filter @paylink/web lint` — pass.
+- `pnpm --filter @paylink/web test` — pass (22 files, 92 tests).
+- `pnpm --filter @paylink/web build` — pass.
+- Double click: `sends one request with one key when Pay is double clicked`
+  asserts one POST `/v1/payments`, one `Idempotency-Key`, and
+  `db.payments.length === before + 1`.
+- No JavaScript number in any money path:
+
+  ```
+  $ grep -rnE "parseFloat|toFixed|parseInt|[^.]Number\(" \
+      src/lib/money.ts src/features/pay src/pages/PayPage.tsx \
+      src/mocks/handlers/payments.ts
+  no JS number conversion in money paths
+  ```
+
+### Assumptions
+
+- The real API currently has no inquiry/payment creation controller (only the
+  read endpoints), so the stepped flow is reached with `VITE_USE_MOCKS=true`.
+  The checked-in `.env` stays on `false`; use an untracked `.env.local` or the
+  inline env to demo it.
+- The catalog does not publish a bill-vs-top-up category. `TOPUPNET` is treated
+  as the top-up biller and its amount travels as `customerInputs.amount`.
+- Two extra magic meters were added beyond the brief so both refund and failed
+  outcomes are reachable (`10000002`, `10000003`). A network failure cannot be
+  a magic server value; the test replaces the payment handler with an error.
+- The mock TOPUPNET maximum was raised to `20000.00` so the documented
+  `9999.00` daily-limit case passes client-side amount validation and is
+  refused by the payment endpoint. A real catalog may set a lower maximum.
+- The 202 redirect waits 1.5s so the held-money message is readable; View
+  payment opens the detail page immediately.
+- Error `requestId` is the echoed `X-Request-Id`; the UI shows it only for
+  rejected payments.
+
+### Known gaps
+
+- `/payments` and `/payments/:reference` are still placeholders. A 202 payment
+  correctly lands on the detail route, but that page does not render the
+  payment yet.
+- Inquiry `422` field errors are shown as one generic form error; they are not
+  mapped back onto individual catalog inputs.
+- Payment status polling is still not used. The 202 path auto-opens the detail
+  page instead of watching it complete.
+- The mock wallet is in-memory and resets on reload; wallet effects are for
+  demo realism, not ledger correctness.
+- No receipt download, saved biller, or “pay again” shortcut yet.
+
+### Next step
+
+Task 5: replace the payment placeholders with the paginated payment history and
+the payment-by-reference detail page, then use `usePolling` there for
+`UNKNOWN`/`SENT_TO_BILLER` payments so the held-money state resolves without a
+manual reload.
