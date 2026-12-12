@@ -1,3 +1,4 @@
+import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { Money } from '@repo/shared-kernel';
 import { describeBillerAdapterContract } from '../../../../../test/contracts/biller-adapter.contract.js';
@@ -7,6 +8,7 @@ import {
   type AquaCoStub,
 } from '../../../../../test/contracts/aquaco-stub-server.js';
 import { findClosedPort } from '../../../../../test/contracts/electroco-stub-server.js';
+import { DATABASE_CONNECTION, DATABASE_POOL } from '../../../../database/index.js';
 import type { BillerAdapterFactory } from '../../application/biller-adapter.factory.js';
 import type { BillerPaymentRequest } from '../../application/biller-adapter.types.js';
 import { BILLER_ADAPTER_FACTORY } from '../../application/ports/biller-adapter.port.js';
@@ -187,11 +189,29 @@ describe('AquaCoAdapter', () => {
 
   it('is registered by the shared biller adapter factory', async () => {
     const moduleRef = await Test.createTestingModule({
-      imports: [BillerIntegrationModule],
-    }).compile();
+      imports: [
+        ConfigModule.forRoot({
+          isGlobal: true,
+          ignoreEnvFile: true,
+          load: [() => ({ TOPUPNET_CALLBACK_SECRET: 'test-secret' })],
+        }),
+        BillerIntegrationModule,
+      ],
+    })
+      .overrideProvider(DATABASE_POOL)
+      .useValue({
+        ended: true,
+        ending: false,
+        end: async () => undefined,
+      })
+      .overrideProvider(DATABASE_CONNECTION)
+      .useValue({})
+      .compile();
+
     const factory = moduleRef.get<BillerAdapterFactory>(BILLER_ADAPTER_FACTORY);
 
     expect(factory.forCode('AQUACO')).toBeInstanceOf(AquaCoAdapter);
+    await moduleRef.close();
     await moduleRef.close();
   });
 });

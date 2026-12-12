@@ -55,8 +55,10 @@ describeBillerAdapterContract('ElectroCo v1', async () => {
 });
 ```
 
-No other module changes. `test/contracts/fake-biller.adapter.ts` is a complete
-example in one small class.
+For adapters with no durable dependencies, these are the only registration
+steps. NetCo is the exception: it also wires a PostgreSQL-backed batch store and
+worker in `BillerIntegrationModule`. `test/contracts/fake-biller.adapter.ts`
+is a complete example in one small class.
 
 ## Implemented adapters
 
@@ -65,6 +67,7 @@ example in one small class.
 | ElectroCo v1 | `infrastructure/electroco/electroco-v1.adapter.ts` | REST, JSON        | done (P2-30) |
 | AquaCo       | `infrastructure/aquaco/aquaco.adapter.ts`          | SOAP-style XML    | done (P2-31) |
 | TopUpNet     | `infrastructure/topupnet/topupnet.adapter.ts`       | REST, JSON, async | done (P2-32) |
+| NetCo        | `infrastructure/netco/netco.adapter.ts`            | daily CSV batch   | done (P2-34) |
 
 ### ElectroCo v1
 
@@ -120,3 +123,30 @@ no-ops. Callback identity and payment settlement commit atomically.
 The adapter contract and callback event format are implemented by the local
 TopUpNet mock in `apps/mock-billers`. PostgreSQL integration tests verify that
 concurrent duplicate callbacks capture a hold and publish/audit only once.
+
+### NetCo
+
+NetCo has no live inquiry. `pay()` records an idempotent payment row in
+PostgreSQL and returns `ACCEPTED_PENDING`; it does not wait for the daily upload.
+The worker uploads each completed business day's CSV at the configured local
+time, polls the durable remote batch until its result is ready, validates that
+the result rows exactly match the uploaded references, and applies each
+confirmed outcome through `BillerOutcomeHandler`. Batch leases, upload files,
+remote batch IDs, parsed outcomes, and unapplied payment outcomes survive API
+restarts. Ambiguous uploads are retried with the same references, which the
+NetCo endpoint deduplicates.
+
+| Variable                         | Default                 | Meaning                                                                                            |
+| -------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------- |
+| `NETCO_BASE_URL`                 | `http://localhost:4004` | NetCo endpoint; Compose uses `http://mock-billers:4004`.                                           |
+| `NETCO_TIMEOUT_MS`               | `10000`                 | Timeout for an upload or result request (1 to 120 000 ms).                                         |
+| `NETCO_BATCH_UPLOAD_TIME`        | `00:00`                 | Daily upload time in 24-hour local business time.                                                  |
+| `TZ_BUSINESS`                    | `Africa/Cairo`          | IANA business timezone used to group and schedule daily files.                                     |
+| `NETCO_BATCH_POLL_INTERVAL_MS`   | `30000`                 | Result poll cadence.                                                                               |
+| `NETCO_BATCH_RETRY_DELAY_MS`     | `60000`                 | Base delay for ambiguous upload and result retries.                                                |
+| `NETCO_BATCH_MAX_RETRY_DELAY_MS` | `3600000`               | Maximum exponential retry delay.                                                                   |
+| `NETCO_BATCH_LEASE_MS`           | `180000`                | PostgreSQL work lease for multiple API instances and crash recovery; must exceed the HTTP timeout. |
+
+Apply the generated Drizzle migration before enabling the adapter. Daily queue
+rows are not uploaded until their business date has elapsed and the configured
+upload time has passed.
