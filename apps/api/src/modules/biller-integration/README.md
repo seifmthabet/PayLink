@@ -60,21 +60,21 @@ example in one small class.
 
 ## Implemented adapters
 
-| Biller | Class | Protocol | Status |
-|---|---|---|---|
-| ElectroCo v1 | `infrastructure/electroco/electroco-v1.adapter.ts` | REST, JSON | done (P2-30) |
-| AquaCo | | SOAP-style XML | P2-31 |
-| TopUpNet | | REST, JSON, async | P2-32 |
+| Biller       | Class                                              | Protocol          | Status       |
+| ------------ | -------------------------------------------------- | ----------------- | ------------ |
+| ElectroCo v1 | `infrastructure/electroco/electroco-v1.adapter.ts` | REST, JSON        | done (P2-30) |
+| AquaCo       | `infrastructure/aquaco/aquaco.adapter.ts`          | SOAP-style XML    | done (P2-31) |
+| TopUpNet     |                                                    | REST, JSON, async | P2-32        |
 
 ### ElectroCo v1
 
 The wire contract is in `docs/design/electroco-v1-contract.md`. Settings come from
 the environment and are checked at startup:
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `ELECTROCO_BASE_URL` | `http://localhost:4001` | Where ElectroCo is. Compose sets `http://mock-billers:4001`. |
-| `ELECTROCO_TIMEOUT_MS` | `10000` | How long to wait before the answer is `TIMEOUT` (FR-13). |
+| Variable               | Default                 | Meaning                                                      |
+| ---------------------- | ----------------------- | ------------------------------------------------------------ |
+| `ELECTROCO_BASE_URL`   | `http://localhost:4001` | Where ElectroCo is. Compose sets `http://mock-billers:4001`. |
+| `ELECTROCO_TIMEOUT_MS` | `10000`                 | How long to wait before the answer is `TIMEOUT` (FR-13).     |
 
 The adapter spec runs the shared contract suite against an in-process stub on every
 test run. To run the same suite against the real mock in `apps/mock-billers`:
@@ -84,3 +84,18 @@ docker compose up -d mock-billers
 $env:ELECTROCO_MOCK_URL = "http://localhost:4001"
 pnpm exec vitest run --config ./vitest.config.e2e.ts test/electroco-mock.e2e-spec.ts
 ```
+
+### AquaCo
+
+AquaCo uses SOAP-style XML at `POST /ws`. The adapter serializes and parses the
+XML internally and returns only canonical `BillerAdapter` results. It maps
+`AQ-101`, `AQ-102`, and `AQ-103` to invalid-account, amount-not-accepted, and
+already-paid refusals; other AquaCo error codes map to a generic refusal.
+Timeouts and ambiguous server responses remain `TIMEOUT`, while connection
+refusals are definitive `BILLER_UNAVAILABLE` results. Its 10-second default
+timeout accommodates AquaCo's 2–4 second response delay.
+
+| Variable            | Default                 | Meaning                                                        |
+| ------------------- | ----------------------- | -------------------------------------------------------------- |
+| `AQUACO_BASE_URL`   | `http://localhost:4002` | Where AquaCo is. Compose sets `http://mock-billers:4002`.      |
+| `AQUACO_TIMEOUT_MS` | `10000`                 | How long to wait for the full SOAP response (1 to 120 000 ms). |

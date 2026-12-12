@@ -9,6 +9,7 @@ services:
       DATABASE_URL: postgres://postgres:dev@db:5432/paylink
       RABBITMQ_URL: amqp://paylink:dev@rabbitmq:5672
       ELECTROCO_BASE_URL: http://mock-billers:4001
+      AQUACO_BASE_URL: http://mock-billers:4002
     ports:
       - "3000:3000"
     depends_on:
@@ -20,7 +21,7 @@ services:
         condition: service_completed_successfully
       mock-billers:
         condition: service_healthy
-  
+
   migrate:
     build:
       context: .
