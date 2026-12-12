@@ -8,36 +8,18 @@ import type {
   BillerStatusResult,
   BillInquiryRequest,
   BillInquiryResult,
-  RefusalReason,
 } from '../../application/biller-adapter.types.js';
 import type { BillerAdapter } from '../../application/ports/biller-adapter.port.js';
+import {
+  ELECTROCO_CODE,
+  refused,
+  refusalReasonForErrorCode,
+} from './electroco.adapter-helpers.js';
 import {
   readElectroCoConfig,
   type ElectroCoConfig,
 } from './electroco.config.js';
-
-export const ELECTROCO_CODE = 'ELECTROCO';
-
-/** ElectroCo's own refusal codes, translated once, here, and nowhere else. */
-const REFUSAL_REASON_BY_ERROR_CODE: ReadonlyMap<string, RefusalReason> =
-  new Map([
-    ['METER_NOT_FOUND', 'INVALID_ACCOUNT'],
-    ['AMOUNT_MISMATCH', 'AMOUNT_NOT_ACCEPTED'],
-    ['BILL_ALREADY_PAID', 'BILL_ALREADY_PAID'],
-    ['AMOUNT_EXCEEDS_BILL', 'AMOUNT_NOT_ACCEPTED'],
-  ]);
-
-/**
- * What the customer-facing flow may say. Fixed texts, so nothing ElectroCo
- * wrote (codes or messages) ever travels past this class.
- */
-const REFUSAL_MESSAGES: Readonly<Record<RefusalReason, string>> = {
-  INVALID_ACCOUNT: 'ElectroCo does not recognise this meter number',
-  AMOUNT_NOT_ACCEPTED: 'ElectroCo does not accept this amount for the bill',
-  BILL_ALREADY_PAID: 'ElectroCo says this bill is already paid',
-  BILLER_UNAVAILABLE: 'ElectroCo could not be reached',
-  REJECTED_BY_BILLER: 'ElectroCo rejected the payment',
-};
+import { ElectroCoV2Adapter } from './electroco-v2.adapter.js';
 
 /**
  * Errors that mean the request never left this machine: the connection was
@@ -63,12 +45,10 @@ type HttpOutcome =
   | { readonly kind: 'UNKNOWN' };
 
 /**
- * ElectroCo v1: electricity bills over REST and JSON (P2-30).
+ * Configured ElectroCo adapter, defaulting to v1 for backward compatibility.
  *
- * Everything about ElectroCo stays in this folder: paths, JSON fields, error
- * codes and the decimal-string amounts. The rest of PayLink only sees the
- * canonical results of the BillerAdapter port. The v2 change (P2-33) touches
- * only this folder and its configuration.
+ * The registry keeps one adapter for ELECTROCO; ELECTROCO_API_VERSION selects
+ * the v1 or signed v2 wire protocol without changing the canonical port.
  *
  * Rules this class follows (see the BillerAdapter port):
  * - it never throws for something the biller can do: refusals, "not found",
@@ -92,11 +72,19 @@ export class ElectroCoV1Adapter implements BillerAdapter {
    * No decorators on purpose: Nest creates the class with no arguments, so the
    * registry stays a single line. Tests pass their own settings.
    */
+  private readonly v2Adapter: ElectroCoV2Adapter | undefined;
+
   constructor(
     private readonly config: ElectroCoConfig = readElectroCoConfig(),
-  ) {}
+  ) {
+    if (config.apiVersion === 'v2') {
+      this.v2Adapter = new ElectroCoV2Adapter(config);
+    }
+  }
 
   async inquire(request: BillInquiryRequest): Promise<BillInquiryResult> {
+    if (this.v2Adapter) return this.v2Adapter.inquire(request);
+
     const meterNumber = requireMeterNumber(request.inputs);
 
     const outcome = await this.send(
@@ -123,6 +111,8 @@ export class ElectroCoV1Adapter implements BillerAdapter {
   }
 
   async pay(request: BillerPaymentRequest): Promise<BillerPaymentResult> {
+    if (this.v2Adapter) return this.v2Adapter.pay(request);
+
     const meterNumber = requireMeterNumber(request.inputs);
     const amount = toBillerAmount(request.amount);
 
@@ -163,6 +153,8 @@ export class ElectroCoV1Adapter implements BillerAdapter {
   }
 
   async queryStatus(reference: string): Promise<BillerStatusResult> {
+    if (this.v2Adapter) return this.v2Adapter.queryStatus(reference);
+
     const outcome = await this.send(
       'GET',
       `/v1/payments/${encodeURIComponent(reference)}`,
@@ -248,7 +240,6 @@ function toBillerAmount(amount: Money): string {
       { biller: ELECTROCO_CODE, currency: amount.currency },
     );
   }
-
   const text = amount.toFixed(2);
 
   // Rounding here would silently change what the customer pays.
@@ -324,17 +315,7 @@ function readRefusal(body: unknown): BillerPaymentResult | undefined {
 
   const errorCode = typeof body.errorCode === 'string' ? body.errorCode : '';
 
-  return refused(
-    REFUSAL_REASON_BY_ERROR_CODE.get(errorCode) ?? 'REJECTED_BY_BILLER',
-  );
-}
-
-function refused(reasonCode: RefusalReason): BillerPaymentResult {
-  return {
-    status: 'REFUSED',
-    reasonCode,
-    message: REFUSAL_MESSAGES[reasonCode],
-  };
+  return refused(refusalReasonForErrorCode(errorCode));
 }
 
 function errorCodeOf(body: unknown): string | undefined {
