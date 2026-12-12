@@ -230,7 +230,7 @@ describe('PayPage', () => {
     expect(screen.getByText(outcome.nothingCharged)).toBeInTheDocument()
   })
 
-  it('shows processing for a 202 and opens the payment detail', async () => {
+  it('shows processing for a 202 and reaches Paid on the detail page', async () => {
     const user = userEvent.setup()
     await renderPay()
     await reachReview(user, '10000098')
@@ -245,6 +245,19 @@ describe('PayPage', () => {
         { timeout: 4_000 },
       ),
     ).toBeInTheDocument()
+
+    // The mock completes the held payment after a few seconds; the detail page
+    // polls it into "Paid" without a reload or a second visit.
+    expect(
+      await screen.findByText(
+        en.pages.paymentDetail.status.completed.explanation,
+        {},
+        { timeout: 6_000 },
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getAllByText(en.pages.paymentDetail.status.completed.label).length,
+    ).toBeGreaterThan(0)
   })
 
   it('keeps the same key when a network failure is retried', async () => {

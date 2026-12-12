@@ -284,15 +284,87 @@ export const en = {
       description: 'Every payment you started, newest first.',
       emptyTitle: 'No payments yet',
       emptyDescription: 'Paid and pending bills will be listed here.',
+      listLabel: 'Payment history',
+      loadMore: 'Load more',
+      loadingMore: 'Loading more…',
+      errorTitle: 'We could not load your payments',
     },
     paymentDetail: {
       title: 'Payment',
       description: 'Status, timeline and receipt for one payment.',
       reference: 'Reference',
-      emptyTitle: 'Payment details are not connected yet',
-      emptyDescription:
-        'This route will read the payment by its reference from the API.',
+      copyReference: 'Copy reference',
+      copied: 'Copied',
       missingReference: 'No reference in the URL.',
+      notFoundTitle: 'Payment not found',
+      notFoundDescription:
+        'We could not find a payment with that reference on your account.',
+      backToPayments: 'Back to payments',
+      amount: 'Bill amount',
+      fee: 'Service fee',
+      total: 'Total',
+      biller: 'Biller',
+      service: 'Service',
+      billerReference: 'Biller reference',
+      failureReason: 'Biller reason',
+      started: 'Started',
+      updating: 'Updating…',
+      lastChecked: (time: string) => `Last checked ${time}`,
+      timeout:
+        'Still processing. You can safely close this page; check back later.',
+      statusChanged: (label: string) => `Payment status changed to ${label}.`,
+      historyTitle: 'Timeline',
+      historyEmpty: 'No state changes have been recorded yet.',
+      events: {
+        created: 'Payment created',
+        confirmed: 'Biller confirmed',
+        sent: 'Sent to biller',
+        rejected: 'Biller rejected',
+        failed: 'Biller failed',
+        refunded: 'Refunded',
+        held: 'Money held',
+        updated: 'Status updated',
+      },
+      status: {
+        initiated: {
+          label: 'Processing',
+          explanation:
+            'We have started this payment and are reserving the money.',
+        },
+        fundsHeld: {
+          label: 'Processing',
+          explanation:
+            'Your money is held while we contact the biller.',
+        },
+        sentToBiller: {
+          label: 'Processing',
+          explanation:
+            'We sent this payment to the biller and are waiting for confirmation.',
+        },
+        unknown: {
+          label: 'Processing',
+          explanation:
+            'We are waiting for the biller to confirm. Your money is held and will be returned if the payment does not go through.',
+        },
+        completed: {
+          label: 'Paid',
+          explanation: 'The biller confirmed this payment. It is complete.',
+        },
+        failed: {
+          label: 'Failed',
+          explanation:
+            'This payment failed. Any held money is on its way back to your wallet.',
+        },
+        refunded: {
+          label: 'Refunded',
+          explanation: 'The money was returned to your wallet.',
+        },
+        rejected: {
+          label: 'Not accepted',
+          explanation:
+            'The biller did not accept this payment. Nothing was charged.',
+        },
+      },
     },
     support: {
       title: 'Support',

@@ -48,7 +48,7 @@ function detailFor(payment: Payment, viewer: MockAccount): PaymentDetail {
   const history: NonNullable<PaymentDetail['history']> = [
     {
       id: null,
-      toStatus: status,
+      toStatus: 'INITIATED',
       event: 'PAYMENT_CREATED',
       occurredAt: createdAt,
       note: null,
@@ -59,11 +59,24 @@ function detailFor(payment: Payment, viewer: MockAccount): PaymentDetail {
   ]
 
   if (status !== 'INITIATED') {
+    const event =
+      status === 'COMPLETED'
+        ? 'BILLER_CONFIRMED'
+        : status === 'REJECTED'
+          ? 'BILLER_REJECTED'
+          : status === 'FAILED'
+            ? 'BILLER_FAILED'
+            : status === 'REFUNDED'
+              ? 'REFUNDED'
+              : status === 'FUNDS_HELD'
+                ? 'FUNDS_HELD'
+                : 'BILLER_SENT'
+
     history.push({
       id: crypto.randomUUID(),
       fromStatus: 'INITIATED',
       toStatus: status,
-      event: status === 'COMPLETED' ? 'BILLER_CONFIRMED' : 'BILLER_SENT',
+      event,
       occurredAt: updatedAt,
       note: null,
       actorId: null,
@@ -83,7 +96,7 @@ function detailFor(payment: Payment, viewer: MockAccount): PaymentDetail {
     currency: payment.currency,
     failureReason: payment.failureReason ?? null,
     agentId: payment.agentId ?? null,
-    billerReference: null,
+    billerReference: db.paymentBillerReferences.get(payment.reference ?? '') ?? null,
     biller: biller
       ? {
           id: biller.id,
@@ -553,6 +566,7 @@ export const paymentHandlers = [
       createdAt: now,
       updatedAt: now,
     }
+    db.paymentBillerReferences.set(reference, inquiry.billerReference)
 
     if (processing) {
       if (!moveToHeld(ownerId, inquiry.totalAmount)) {

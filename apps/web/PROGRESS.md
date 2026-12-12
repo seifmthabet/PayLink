@@ -378,3 +378,97 @@ Task 5: replace the payment placeholders with the paginated payment history and
 the payment-by-reference detail page, then use `usePolling` there for
 `UNKNOWN`/`SENT_TO_BILLER` payments so the held-money state resolves without a
 manual reload.
+
+## Task 5 — Payments list and live payment detail (done)
+
+### Done
+
+- `src/features/payments/status.ts` is the single status source: `INITIATED`,
+  `FUNDS_HELD`, `SENT_TO_BILLER` and `UNKNOWN` are “Processing” on a yellow
+  tag; `COMPLETED` is “Paid” green; `FAILED` red; `REFUNDED` gray;
+  `REJECTED` “Not accepted” red. Tags always carry text.
+  `isFinal` is true for `COMPLETED`, `REJECTED` and `REFUNDED`; `FAILED`
+  stays open so polling waits for the refund.
+- `/payments` loads `GET /v1/payments` with the contract’s `page`/`limit`
+  (there is no cursor), lists biller · service, amount, status tag and date,
+  and opens `/payments/:reference` on click. Loading, empty, error/retry and
+  “Load more” states are implemented. Biller names come from the biller
+  catalog; the service name is humanised from its code because the list
+  payment has no service name.
+- `/payments/:reference` loads `GET /v1/payments/{reference}` and shows the
+  reference in the title with a copy button, the status tag and a
+  plain-language explanation, amount, fee, total, biller, service, biller
+  reference when present, failure reason, start time and a vertical timeline
+  built from the returned `history`.
+- Live status: `usePaymentPolling` wraps `usePolling`/`nextDelay`, so it checks
+  immediately then at 2s, 4s, 8s and every 15s, for at most ten minutes. It
+  stops on a final status, on unmount (the shared timer is cleared) and at the
+  deadline, where the page shows “Still processing. You can safely close this
+  page; check back later.” The header shows “Updating…” while a check is in
+  flight and “Last checked <time>” after each one.
+- A status change is announced through an `aria-live` region and invalidates
+  both the wallet query and the payments list, so the wallet balance is fresh
+  when it is next read.
+- `UNKNOWN` uses the required copy: “We are waiting for the biller to confirm.
+  Your money is held and will be returned if the payment does not go through.”
+  No payment action is suggested for processing payments.
+- Mocks: payment details now expose the stored biller reference and derive
+  history events for every status; the existing 202 timer still completes the
+  payment after 3s, which the detail page polls into “Paid”.
+- Tests (26 files, 117 tests): status table, `isFinal`, event labels, the
+  2/4/8/15s schedule, stop at final, unmount clears timers, ten-minute limit,
+  announce/invalidate only on a real change, already-final no polling,
+  list + pagination + empty + error, detail receipt/timeline/copy/not-found,
+  live update to Paid with wallet invalidation, and the Task 4 202 payment
+  reaching “Paid” on the detail page without a reload.
+
+### Verification
+
+- `pnpm --filter @paylink/web lint` — pass.
+- `pnpm --filter @paylink/web test` — pass (26 files, 117 tests).
+- `pnpm --filter @paylink/web build` — pass.
+- No stray timer: `usePaymentPolling` test asserts `vi.getTimerCount()` is 0
+  after unmount.
+- Wallet refresh: the live-update test asserts `invalidateQueries` is called
+  with `['wallet']` after the status changes from `SENT_TO_BILLER` to
+  `COMPLETED`.
+- No JavaScript number in money paths:
+
+  ```
+  $ grep -rnE "parseFloat|toFixed|parseInt|[^.]Number\(" \
+      src/features/payments src/pages/PaymentsPage.tsx \
+      src/pages/PaymentDetailPage.tsx src/mocks/handlers/payments.ts \
+      src/mocks/db.ts
+  no JS number conversion in payment money paths
+  ```
+
+### Assumptions
+
+- The contract exposes `page`/`limit` rather than a cursor, so “Load more”
+  advances the page number; no sort parameter exists, so the mock returns
+  newest first.
+- `FAILED` keeps polling because the payment only fully settles at `REFUNDED`.
+  It is tagged red meanwhile, and the explanation says any held money is on its
+  way back.
+- The list `Payment` has `billerCode`/`serviceCode` but no names, so biller
+  names are joined from the catalog and service names are humanised from the
+  code. The detail endpoint does return both names.
+- “Refreshes the wallet” means invalidating the wallet query; the wallet page
+  refetches when it is next mounted or already mounted.
+- React 19 is kept, as chosen in Task 1, even though the brief says React 18.
+
+### Known gaps
+
+- The mock detail history is derived from the current status, so it does not
+  preserve every intermediate transition (for example a separate
+  `FUNDS_HELD` row for a 202 payment). The real API returns the full history.
+- Polling uses a fixed ten-minute deadline from the first check, not a
+  server-provided deadline.
+- No automatic scroll or toast when a payment settles while the user is
+  scrolled away; only the aria-live announcement and the tag update.
+- Receipt download and pay-again shortcuts are still missing.
+
+### Next step
+
+Task 6: support payment lookup and any admin views, using the existing status
+map and timeline so support sees the same explanations as customers.

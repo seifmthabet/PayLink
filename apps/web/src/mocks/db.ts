@@ -56,6 +56,7 @@ export const db = {
   billers: [] as BillerDetails[],
   inquiries: new Map<string, MockInquiry>(),
   paymentReplays: new Map<string, MockPaymentReplay>(),
+  paymentBillerReferences: new Map<string, string>(),
   paymentTimers: [] as Array<ReturnType<typeof setTimeout>>,
   tokens: new Map<string, string>(),
 }
@@ -96,6 +97,7 @@ export function resetMockDb(): void {
   db.billers.splice(0, db.billers.length, ...seed.billers)
   db.inquiries.clear()
   db.paymentReplays.clear()
+  db.paymentBillerReferences.clear()
   db.tokens.clear()
   tokenCounter = 0
   paymentSequence = 0
