@@ -88,6 +88,7 @@ class FakeTransactions implements PaymentOutcomeTransactionPort {
   readonly repository = new FakePaymentRepository();
   readonly auditEvents: Array<Record<string, unknown>> = [];
   readonly envelopes: Array<{ envelope: Envelope<unknown>; tx: unknown }> = [];
+  readonly callbackEventKeys = new Set<string>();
   runs = 0;
 
   async run<T>(
@@ -97,6 +98,14 @@ class FakeTransactions implements PaymentOutcomeTransactionPort {
     return work({
       transaction: `tx-${this.runs}`,
       payments: this.repository,
+      callbackEvents: {
+        claim: async (event) => {
+          const key = `${event.billerCode}:${event.externalReference}:${event.status}`;
+          if (this.callbackEventKeys.has(key)) return false;
+          this.callbackEventKeys.add(key);
+          return true;
+        },
+      },
       audit: {
         record: async (event) => {
           this.auditEvents.push(event as unknown as Record<string, unknown>);
@@ -373,7 +382,8 @@ describe('BillerOutcomeHandler', () => {
     expect(history.at(-1)?.metadata).not.toHaveProperty('billAmount');
   });
 
-  it('recovers an UNKNOWN payment when the biller later refuses', async () => {    const { transactions, settlement, handler } = setup('UNKNOWN');
+  it('recovers an UNKNOWN payment when the biller later refuses', async () => {
+    const { transactions, settlement, handler } = setup('UNKNOWN');
 
     const result = await handler.applyBillerOutcome(outcome('FAILED'));
 
@@ -404,6 +414,38 @@ describe('BillerOutcomeHandler', () => {
     expect(settlement.captures).toHaveLength(0);
     expect(transactions.envelopes).toHaveLength(0);
     expect(transactions.auditEvents).toHaveLength(0);
+  });
+
+  it('claims a callback identity atomically and logs repeated callback as a no-op', async () => {
+    const { transactions, settlement, handler, logger } =
+      setup('SENT_TO_BILLER');
+    const callback = {
+      billerCode: 'TOPUPNET',
+      externalReference: 'TOPUP-1',
+      status: 'SUCCESS',
+      paymentId: 'payment-1',
+    };
+    const callbackOutcome = outcome('COMPLETED', {
+      source: 'CALLBACK',
+      metadata: { billerReference: 'TOPUP-1' },
+    });
+
+    const first = await handler.applyBillerCallback(callbackOutcome, callback);
+    const second = await handler.applyBillerCallback(callbackOutcome, callback);
+
+    expect(first).toMatchObject({ disposition: 'APPLIED' });
+    expect(second).toMatchObject({
+      disposition: 'IGNORED',
+      reason: 'DUPLICATE',
+    });
+    expect(transactions.callbackEventKeys).toEqual(
+      new Set(['TOPUPNET:TOPUP-1:SUCCESS']),
+    );
+    expect(settlement.captures).toHaveLength(1);
+    expect(logger.entries.at(-1)).toMatchObject({
+      level: 'warn',
+      message: 'payment.outcome.ignored',
+    });
   });
 
   it('ignores an outcome that conflicts with a different final state', async () => {

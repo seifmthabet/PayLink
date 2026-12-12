@@ -32,6 +32,18 @@ export interface PaymentOutcomeRepository {
   ): Promise<boolean>;
 }
 
+export interface BillerCallbackEvent {
+  readonly billerCode: string;
+  readonly externalReference: string;
+  readonly status: string;
+  readonly paymentId: string;
+}
+
+export interface BillerCallbackEventRepository {
+  /** Claims a callback identity, returning false when it was already handled. */
+  claim(event: BillerCallbackEvent): Promise<boolean>;
+}
+
 /**
  * Adapters bound to the transaction that also owns the wallet, ledger, audit
  * and outbox writes. `transaction` stays opaque so the application layer
@@ -40,6 +52,7 @@ export interface PaymentOutcomeRepository {
 export interface PaymentOutcomeTransactionContext {
   readonly transaction: OutboxTransaction;
   readonly payments: PaymentOutcomeRepository;
+  readonly callbackEvents: BillerCallbackEventRepository;
   readonly audit: AuditPort;
   readonly outbox: OutboxWriter;
 }

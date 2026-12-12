@@ -6,6 +6,7 @@ import { setupSwagger } from './common/swagger/swagger.js';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     instrument: ObserveInstrument,
+    rawBody: true,
   });
   app.enableShutdownHooks();
   setupSwagger(app);

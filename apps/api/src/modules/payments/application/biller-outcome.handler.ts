@@ -20,12 +20,15 @@ import type { Payment } from '../domain/payment.js';
 import { PaymentTrigger } from '../domain/payment-trigger.js';
 import type {
   BillerOutcomeLogger,
+  BillerCallbackEvent,
   BillerOutcomeSettlement,
   PaymentOutcomeTransactionContext,
   PaymentOutcomeTransactionPort,
 } from './biller-outcome.port.js';
 
 const SYSTEM_ACTOR = 'system:biller-outcome';
+
+class DuplicateBillerCallbackError extends Error {}
 
 /**
  * Converges every biller outcome source — synchronous response, callback,
@@ -53,6 +56,20 @@ export class BillerOutcomeHandler implements PaymentOutcomePort {
   async applyBillerOutcome(
     outcome: PaymentOutcome,
   ): Promise<PaymentOutcomeResult> {
+    return this.applyOutcome(outcome);
+  }
+
+  async applyBillerCallback(
+    outcome: PaymentOutcome,
+    callbackEvent: BillerCallbackEvent,
+  ): Promise<PaymentOutcomeResult> {
+    return this.applyOutcome(outcome, callbackEvent);
+  }
+
+  private async applyOutcome(
+    outcome: PaymentOutcome,
+    callbackEvent?: BillerCallbackEvent,
+  ): Promise<PaymentOutcomeResult> {
     if (outcome.status === 'UNKNOWN') {
       return this.log({
         paymentId: outcome.paymentId,
@@ -66,11 +83,27 @@ export class BillerOutcomeHandler implements PaymentOutcomePort {
     let result: PaymentOutcomeResult;
 
     try {
-      result = await this.transactions.run((tx) =>
-        this.applyInTransaction(tx, outcome),
-      );
+      result = await this.transactions.run(async (tx) => {
+        const applied = await this.applyInTransaction(tx, outcome);
+        if (
+          callbackEvent !== undefined &&
+          applied.disposition !== 'REJECTED' &&
+          !(await tx.callbackEvents.claim(callbackEvent))
+        ) {
+          throw new DuplicateBillerCallbackError();
+        }
+        return applied;
+      });
     } catch (error) {
-      if (isSettlementConflict(error)) {
+      if (error instanceof DuplicateBillerCallbackError) {
+        result = {
+          paymentId: outcome.paymentId,
+          reference: outcome.reference,
+          outcomeStatus: outcome.status,
+          disposition: 'IGNORED',
+          reason: 'DUPLICATE',
+        };
+      } else if (isSettlementConflict(error)) {
         result = {
           paymentId: outcome.paymentId,
           reference: outcome.reference,

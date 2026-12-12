@@ -22,6 +22,8 @@ export {
   PAYMENT_OUTCOME_HANDLER,
   PAYMENT_OUTCOME_TRANSACTION_PORT,
   type ApplyBillerOutcome,
+  type BillerCallbackEvent,
+  type BillerCallbackEventRepository,
   type BillerOutcomeLogger,
   type BillerOutcomeSettlement,
   type PaymentOutcomeRepository,

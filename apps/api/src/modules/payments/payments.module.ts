@@ -26,6 +26,7 @@ import {
   type PaymentLedgerReadPort,
 } from '../wallets/index.js';
 import { BillerOutcomeHandler } from './application/biller-outcome.handler.js';
+import { TopUpNetCallbackService } from './application/topupnet-callback.service.js';
 import {
   BILLER_OUTCOME_LOGGER,
   PAYMENT_OUTCOME_HANDLER,
@@ -51,6 +52,7 @@ import {
 } from './application/sleeper.port.js';
 import { PaymentQueryController } from './api/payment-query.controller.js';
 import { SupportPaymentQueryController } from './api/support-payment-query.controller.js';
+import { TopUpNetCallbackController } from './api/topupnet-callback.controller.js';
 import { DrizzleIdempotencyStore } from './infrastructure/drizzle-idempotency.store.js';
 import { DrizzlePaymentOutcomeTransaction } from './infrastructure/drizzle-payment-outcome.transaction.js';
 import { DrizzlePaymentQueryAdapter } from './infrastructure/drizzle-payment-query.adapter.js';
@@ -60,7 +62,11 @@ const CLOCK = Symbol('CLOCK');
 
 @Module({
   imports: [AuditModule, OutboxModule, WalletsModule, BillerCatalogModule],
-  controllers: [PaymentQueryController, SupportPaymentQueryController],
+  controllers: [
+    PaymentQueryController,
+    SupportPaymentQueryController,
+    TopUpNetCallbackController,
+  ],
   providers: [
     { provide: CLOCK, useValue: new SystemClock() },
     { provide: SLEEPER, useValue: new TimeoutSleeper() },
@@ -68,6 +74,16 @@ const CLOCK = Symbol('CLOCK');
     { provide: IDEMPOTENCY_STORE, useExisting: DrizzleIdempotencyStore },
     DrizzlePaymentQueryAdapter,
     { provide: PAYMENT_QUERY_PORT, useExisting: DrizzlePaymentQueryAdapter },
+    {
+      provide: TopUpNetCallbackService,
+      useFactory: (
+        query: PaymentQueryPort,
+        catalog: CatalogQueryPort,
+        outcomes: BillerOutcomeHandler,
+      ): TopUpNetCallbackService =>
+        new TopUpNetCallbackService(query, catalog, outcomes),
+      inject: [PAYMENT_QUERY_PORT, CATALOG_QUERY_PORT, BillerOutcomeHandler],
+    },
     {
       provide: GetPaymentByReferenceService,
       useFactory: (
