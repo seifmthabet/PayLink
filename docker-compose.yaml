@@ -11,6 +11,7 @@ services:
       ELECTROCO_BASE_URL: http://mock-billers:4001
       AQUACO_BASE_URL: http://mock-billers:4002
       TOPUPNET_BASE_URL: http://mock-billers:4003
+      NETCO_BASE_URL: http://mock-billers:4004
       TOPUPNET_CALLBACK_URL: http://api:3000/v1/callbacks/topupnet
       TOPUPNET_CALLBACK_SECRET: ${TOPUPNET_CALLBACK_SECRET:-test-secret-topupnet-callback}
     ports:

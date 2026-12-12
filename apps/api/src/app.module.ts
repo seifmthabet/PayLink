@@ -30,6 +30,7 @@ import { BillerIntegrationModule } from './modules/biller-integration/index.js';
 import { NotificationsModule } from './modules/notifications/index.js';
 import { FeesModule } from './modules/fees/index.js';
 import { FraudModule } from './modules/fraud/index.js';
+import { ReconciliationModule } from './modules/reconciliation/index.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -81,6 +82,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     NotificationsModule,
     FeesModule,
     FraudModule,
+    ReconciliationModule,
   ],
   controllers: [HealthController],
   providers: [
