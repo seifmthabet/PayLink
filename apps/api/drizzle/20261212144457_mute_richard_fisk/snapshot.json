@@ -1,0 +1,657 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "2191ad2b-9ca2-4662-a4c1-9cac3052daf1",
+  "prevIds": [
+    "c51bd83b-e61d-405e-b6a8-4880ba066545"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_schema",
+      "statementTarget": [
+        "schema",
+        "reconciliation"
+      ],
+      "writes": [
+        "s|sch|reconciliation",
+        "n|sch|reconciliation",
+        "e|sch|reconciliation"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "reconciliation",
+        "reconciliation_items"
+      ],
+      "writes": [
+        "s|tbl|reconciliation.reconciliation_items",
+        "n|tbl|reconciliation.reconciliation_items",
+        "e|tbl|reconciliation.reconciliation_items",
+        "n|rel|reconciliation.reconciliation_items",
+        "n|type|reconciliation.reconciliation_items",
+        "n|rel|reconciliation.reconciliation_items_pkey"
+      ],
+      "reads": [
+        "n|sch|reconciliation"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "reconciliation",
+        "settlement_files"
+      ],
+      "writes": [
+        "s|tbl|reconciliation.settlement_files",
+        "n|tbl|reconciliation.settlement_files",
+        "e|tbl|reconciliation.settlement_files",
+        "n|rel|reconciliation.settlement_files",
+        "n|type|reconciliation.settlement_files",
+        "n|rel|reconciliation.settlement_files_pkey"
+      ],
+      "reads": [
+        "n|sch|reconciliation"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "reconciliation",
+        "reconciliation_items",
+        "reconciliation_items_file_reference_uq"
+      ],
+      "writes": [
+        "s|idx|reconciliation.reconciliation_items_file_reference_uq",
+        "n|idx|reconciliation.reconciliation_items_file_reference_uq",
+        "e|idx|reconciliation.reconciliation_items_file_reference_uq",
+        "n|rel|reconciliation.reconciliation_items_file_reference_uq"
+      ],
+      "reads": [
+        "n|tbl|reconciliation.reconciliation_items",
+        "n|sch|reconciliation",
+        "n|col|reconciliation.reconciliation_items.settlement_file_id",
+        "n|col|reconciliation.reconciliation_items.reference"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "reconciliation",
+        "reconciliation_items",
+        "reconciliation_items_reference_idx"
+      ],
+      "writes": [
+        "s|idx|reconciliation.reconciliation_items_reference_idx",
+        "n|idx|reconciliation.reconciliation_items_reference_idx",
+        "e|idx|reconciliation.reconciliation_items_reference_idx",
+        "n|rel|reconciliation.reconciliation_items_reference_idx"
+      ],
+      "reads": [
+        "n|tbl|reconciliation.reconciliation_items",
+        "n|sch|reconciliation",
+        "n|col|reconciliation.reconciliation_items.reference"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "reconciliation",
+        "settlement_files",
+        "settlement_files_identity_uq"
+      ],
+      "writes": [
+        "s|idx|reconciliation.settlement_files_identity_uq",
+        "n|idx|reconciliation.settlement_files_identity_uq",
+        "e|idx|reconciliation.settlement_files_identity_uq",
+        "n|rel|reconciliation.settlement_files_identity_uq"
+      ],
+      "reads": [
+        "n|tbl|reconciliation.settlement_files",
+        "n|sch|reconciliation",
+        "n|col|reconciliation.settlement_files.biller_code",
+        "n|col|reconciliation.settlement_files.business_date",
+        "n|col|reconciliation.settlement_files.sha256"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "reconciliation",
+        "settlement_files",
+        "settlement_files_business_date_idx"
+      ],
+      "writes": [
+        "s|idx|reconciliation.settlement_files_business_date_idx",
+        "n|idx|reconciliation.settlement_files_business_date_idx",
+        "e|idx|reconciliation.settlement_files_business_date_idx",
+        "n|rel|reconciliation.settlement_files_business_date_idx"
+      ],
+      "reads": [
+        "n|tbl|reconciliation.settlement_files",
+        "n|sch|reconciliation",
+        "n|col|reconciliation.settlement_files.business_date",
+        "n|col|reconciliation.settlement_files.biller_code"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "reconciliation",
+        "reconciliation_items"
+      ],
+      "writes": [
+        "s|fk|reconciliation.reconciliation_items.reconciliation_items_BfreBQMO89hd_fkey",
+        "n|fk|reconciliation.reconciliation_items.reconciliation_items_BfreBQMO89hd_fkey",
+        "e|fk|reconciliation.reconciliation_items.reconciliation_items_BfreBQMO89hd_fkey",
+        "n|con|reconciliation.reconciliation_items.reconciliation_items_BfreBQMO89hd_fkey"
+      ],
+      "reads": [
+        "n|tbl|reconciliation.reconciliation_items",
+        "n|sch|reconciliation",
+        "n|tbl|reconciliation.settlement_files",
+        "n|sch|reconciliation",
+        "n|col|reconciliation.reconciliation_items.settlement_file_id",
+        "n|col|reconciliation.settlement_files.id",
+        "e|uniqueness|reconciliation.settlement_files.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "name": "reconciliation",
+        "entityType": "schemas"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "name": "reconciliation_items",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "name": "settlement_files",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_items",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_items",
+        "name": "settlement_file_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_items",
+        "name": "reference",
+        "type": "varchar(200)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_items",
+        "name": "biller_reference",
+        "type": "varchar(200)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_items",
+        "name": "account_reference",
+        "type": "varchar(200)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_items",
+        "name": "amount",
+        "type": "numeric(19,2)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_items",
+        "name": "status",
+        "type": "varchar(24)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_items",
+        "name": "settled_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "settlement_files",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "settlement_files",
+        "name": "biller_code",
+        "type": "varchar(32)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "settlement_files",
+        "name": "business_date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "settlement_files",
+        "name": "file_name",
+        "type": "varchar(255)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "settlement_files",
+        "name": "sha256",
+        "type": "varchar(64)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "settlement_files",
+        "name": "content",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "settlement_files",
+        "name": "item_count",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "settlement_files",
+        "name": "received_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_items",
+        "name": "reconciliation_items_file_reference_uq",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "settlement_file_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "reference",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_items",
+        "name": "reconciliation_items_reference_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "reference",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "settlement_files",
+        "name": "settlement_files_identity_uq",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "biller_code",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "business_date",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "sha256",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "settlement_files",
+        "name": "settlement_files_business_date_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "business_date",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "biller_code",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_items",
+        "name": "reconciliation_items_BfreBQMO89hd_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "settlement_file_id"
+        ],
+        "schemaTo": "reconciliation",
+        "tableTo": "settlement_files",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_items",
+        "name": "reconciliation_items_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "settlement_files",
+        "name": "settlement_files_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_items",
+        "name": "reconciliation_items_status_check",
+        "value": "\"status\" IN ('PAID', 'REFUSED')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_items",
+        "name": "reconciliation_items_amount_positive_ck",
+        "value": "\"amount\" > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "settlement_files",
+        "name": "settlement_files_biller_code_check",
+        "value": "\"biller_code\" IN ('ELECTROCO', 'AQUACO', 'TOPUPNET', 'NETCO')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "settlement_files",
+        "name": "settlement_files_item_count_check",
+        "value": "\"item_count\" >= 0",
+        "entityType": "checks"
+      }
+    }
+  ]
+}
