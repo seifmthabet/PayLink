@@ -1,7 +1,10 @@
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
+import { ConfigService } from '@nestjs/config';
 import type { PaymentOutcome, PaymentStatus } from '@repo/contracts';
 import { Money, type Clock } from '@repo/shared-kernel';
+import type { RawBodyRequest } from '@nestjs/common';
+import type { Request } from 'express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { AuditTransactionFactory } from '../src/modules/audit/index.js';
@@ -9,8 +12,15 @@ import { DrizzleAudit } from '../src/modules/audit/infrastructure/drizzle-audit.
 import { DrizzleAuditTransactionFactory } from '../src/modules/audit/infrastructure/drizzle-audit-transaction.factory.js';
 import type { DatabaseExecutor } from '../src/database/index.js';
 import { DrizzleOutboxStore } from '../src/modules/outbox/infrastructure/drizzle-outbox.store.js';
+import type { CatalogQueryPort } from '../src/modules/biller-catalog/index.js';
+import { TopUpNetCallbackController } from '../src/modules/payments/api/topupnet-callback.controller.js';
+import type {
+  PaymentCoreView,
+  PaymentQueryPort,
+} from '../src/modules/payments/application/payment-query.port.js';
 import { BillerOutcomeHandler } from '../src/modules/payments/application/biller-outcome.handler.js';
 import type { BillerOutcomeLogger } from '../src/modules/payments/application/biller-outcome.port.js';
+import { TopUpNetCallbackService } from '../src/modules/payments/application/topupnet-callback.service.js';
 import { Payment } from '../src/modules/payments/domain/payment.js';
 import type { PaymentProps } from '../src/modules/payments/domain/payment.js';
 import { PaymentTrigger } from '../src/modules/payments/domain/payment-trigger.js';
@@ -52,6 +62,7 @@ class SilentOutcomeLogger implements BillerOutcomeLogger {
 
 const NOW = new Date('2026-12-07T10:00:00.000Z');
 const clock = new FixedClock(NOW);
+const TOPUPNET_CALLBACK_SECRET = 'test-secret-topupnet-callback';
 
 describe('biller outcome handler (PostgreSQL)', () => {
   let testDb: StartedPostgresTestDatabase;
@@ -59,6 +70,7 @@ describe('biller outcome handler (PostgreSQL)', () => {
   let holds: WalletHoldService;
   let payments: DrizzlePaymentRepository;
   let handler: BillerOutcomeHandler;
+  let outcomeLogger: SilentOutcomeLogger;
   let agentWalletId: string;
   let auditFails = false;
 
@@ -97,10 +109,11 @@ describe('biller outcome handler (PostgreSQL)', () => {
       outbox,
       clock,
     );
+    outcomeLogger = new SilentOutcomeLogger();
     handler = new BillerOutcomeHandler(
       transactions,
       holds,
-      new SilentOutcomeLogger(),
+      outcomeLogger,
       clock,
     );
 
@@ -207,6 +220,118 @@ describe('biller outcome handler (PostgreSQL)', () => {
 
   async function rows(query: string, values: unknown[] = []) {
     return (await testDb.pool.query(query, values)).rows;
+  }
+
+  function createTopUpNetCallbackReceiver(payment: Payment) {
+    const externalReference = `TN-E2E-${payment.id}`;
+    const callbackBody = {
+      event: 'topup.completed' as const,
+      topup_id: externalReference,
+      reference: payment.reference,
+      status: 'SUCCESS' as const,
+      amount: payment.amount.toFixed(2),
+      timestamp: NOW.toISOString(),
+    };
+    const rawBody = Buffer.from(JSON.stringify(callbackBody));
+    const signature = `sha256=${createHmac('sha256', TOPUPNET_CALLBACK_SECRET)
+      .update(rawBody)
+      .digest('hex')}`;
+    const paymentView: PaymentCoreView = {
+      id: payment.id,
+      reference: payment.reference,
+      customerId: payment.customerId,
+      billerId: payment.billerId,
+      agentId: payment.agentId ?? null,
+      agentWalletId: payment.agentWalletId ?? null,
+      billAccountRef: payment.billAccountRef ?? null,
+      billerReference: payment.billerReference ?? null,
+      amount: payment.amount.toFixed(2),
+      fee: payment.fee.toFixed(2),
+      commission: payment.commission.toFixed(2),
+      total: payment.total.toFixed(2),
+      status: payment.status,
+      failureReason: payment.failureReason,
+      createdAt: payment.createdAt,
+      updatedAt: payment.updatedAt,
+      history: [],
+    };
+    const paymentQuery: PaymentQueryPort = {
+      findByReference: async () => paymentView,
+    };
+    const catalog: CatalogQueryPort = {
+      listActiveBillers: vi.fn(),
+      findActiveBillerByCode: vi.fn(),
+      findBillerIdentityByCode: vi.fn(),
+      findBillerById: async () => ({
+        id: payment.billerId,
+        code: 'TOPUPNET',
+        name: 'TopUpNet',
+        isActive: true,
+      }),
+      findActivePayableService: vi.fn(),
+    };
+    const service = new TopUpNetCallbackService(paymentQuery, catalog, handler);
+    const controller = new TopUpNetCallbackController(
+      service,
+      new ConfigService({
+        TOPUPNET_CALLBACK_SECRET,
+      }),
+    );
+    const request = { rawBody } as RawBodyRequest<Request>;
+
+    return {
+      externalReference,
+      receive: () => controller.receive(request, signature, callbackBody),
+    };
+  }
+
+  async function expectSingleTopUpNetSettlement(
+    paymentId: string,
+    externalReference: string,
+  ) {
+    expect(
+      await rows(`SELECT status FROM payments.payment WHERE id = $1`, [
+        paymentId,
+      ]),
+    ).toEqual([{ status: 'COMPLETED' }]);
+    expect(
+      await rows(
+        `SELECT id FROM payments.biller_callback_events WHERE biller_code = $1 AND external_reference = $2 AND status = $3`,
+        ['TOPUPNET', externalReference, 'SUCCESS'],
+      ),
+    ).toHaveLength(1);
+    expect(
+      await rows(
+        `SELECT id FROM wallet.ledger_transactions WHERE reference = $1`,
+        [`capture:${paymentId}`],
+      ),
+    ).toHaveLength(1);
+    expect(
+      await rows(
+        `SELECT amount FROM wallet.ledger_entries WHERE payment_id = $1 AND entry_type = 'FEE_INCOME'`,
+        [paymentId],
+      ),
+    ).toEqual([{ amount: '6.00' }]);
+    expect(
+      await rows(
+        `SELECT id FROM messaging.outbox_messages WHERE message_id = $1`,
+        [`payment-completed:${paymentId}`],
+      ),
+    ).toHaveLength(1);
+    expect(
+      await rows(
+        `SELECT id FROM audit.audit_log WHERE entity_id = $1 AND action = 'payment.outcome.applied'`,
+        [paymentId],
+      ),
+    ).toHaveLength(1);
+    expect(
+      outcomeLogger.entries.filter(
+        (entry) =>
+          entry.paymentId === paymentId &&
+          entry.disposition === 'IGNORED' &&
+          entry.reason === 'DUPLICATE',
+      ),
+    ).toHaveLength(1);
   }
 
   function outcome(
@@ -490,57 +615,37 @@ describe('biller outcome handler (PostgreSQL)', () => {
     ).toHaveLength(1);
   });
 
-  it('claims concurrent TopUpNet callback identities with one settlement', async () => {
+  it('settles a repeated TopUpNet success callback once', async () => {
     const { payment } = await seedPayment('SENT_TO_BILLER');
-    const callbackOutcome = outcome(payment, 'COMPLETED', {
-      source: 'CALLBACK',
-      metadata: { billerReference: 'TN-E2E-1' },
-    });
-    const callback = {
-      billerCode: 'TOPUPNET',
-      externalReference: 'TN-E2E-1',
-      status: 'SUCCESS',
-      paymentId: payment.id,
-    };
+    const callback = createTopUpNetCallbackReceiver(payment);
 
-    const results = await Promise.all([
-      handler.applyBillerCallback(callbackOutcome, callback),
-      handler.applyBillerCallback(callbackOutcome, callback),
-    ]);
+    const first = await callback.receive();
+    const second = await callback.receive();
 
-    expect(
-      results.filter((result) => result.disposition === 'APPLIED'),
-    ).toHaveLength(1);
-    expect(
-      results.filter(
-        (result) =>
-          result.disposition === 'IGNORED' && result.reason === 'DUPLICATE',
-      ),
-    ).toHaveLength(1);
-    expect(
-      await rows(
-        `SELECT id FROM payments.biller_callback_events WHERE biller_code = $1 AND external_reference = $2 AND status = $3`,
-        ['TOPUPNET', 'TN-E2E-1', 'SUCCESS'],
-      ),
-    ).toHaveLength(1);
-    expect(
-      await rows(
-        `SELECT id FROM wallet.ledger_transactions WHERE reference = $1`,
-        [`capture:${payment.id}`],
-      ),
-    ).toHaveLength(1);
-    expect(
-      await rows(
-        `SELECT id FROM messaging.outbox_messages WHERE message_id = $1`,
-        [`payment-completed:${payment.id}`],
-      ),
-    ).toHaveLength(1);
-    expect(
-      await rows(
-        `SELECT id FROM audit.audit_log WHERE entity_id = $1 AND action = 'payment.outcome.applied'`,
-        [payment.id],
-      ),
-    ).toHaveLength(1);
+    expect(first).toEqual({ accepted: true, duplicate: false });
+    expect(second).toEqual({ accepted: true, duplicate: true });
+    await expectSingleTopUpNetSettlement(
+      payment.id,
+      callback.externalReference,
+    );
+  });
+
+  it('serializes concurrent duplicate TopUpNet success callbacks', async () => {
+    const { payment } = await seedPayment('SENT_TO_BILLER');
+    const callback = createTopUpNetCallbackReceiver(payment);
+
+    const results = await Promise.all([callback.receive(), callback.receive()]);
+
+    expect(results.filter((result) => result.duplicate === false)).toHaveLength(
+      1,
+    );
+    expect(results.filter((result) => result.duplicate === true)).toHaveLength(
+      1,
+    );
+    await expectSingleTopUpNetSettlement(
+      payment.id,
+      callback.externalReference,
+    );
   });
 
   it('rolls back the payment, hold, ledger and outbox when audit fails', async () => {

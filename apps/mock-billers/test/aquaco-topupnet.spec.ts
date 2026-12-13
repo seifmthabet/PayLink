@@ -8,8 +8,11 @@ import { loadConfig } from '../src/config.js';
 let instance: MockBillersInstance;
 let callbackServer: Server;
 let callbackPort: number;
-let resolveCallback:
-  ((result: { body: string; signature: string }) => void) | undefined;
+type DeliveredCallback = { body: string; signature: string };
+let receivedCallbacks: DeliveredCallback[] = [];
+let resolveCallback: ((result: DeliveredCallback) => void) | undefined;
+let resolveTwoCallbacks:
+  ((results: readonly DeliveredCallback[]) => void) | undefined;
 
 function url(listener: string, path: string): string {
   return `http://127.0.0.1:${instance.ports[listener]}${path}`;
@@ -39,10 +42,15 @@ beforeAll(async () => {
     const chunks: Buffer[] = [];
     req.on('data', (chunk: Buffer) => chunks.push(chunk));
     req.on('end', () => {
-      resolveCallback?.({
+      const callback = {
         body: Buffer.concat(chunks).toString('utf8'),
         signature: String(req.headers['x-topupnet-signature'] ?? ''),
-      });
+      };
+      receivedCallbacks.push(callback);
+      resolveCallback?.(callback);
+      if (receivedCallbacks.length === 2) {
+        resolveTwoCallbacks?.([...receivedCallbacks]);
+      }
       res.writeHead(200).end();
     });
   });
@@ -81,6 +89,9 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
+  receivedCallbacks = [];
+  resolveCallback = undefined;
+  resolveTwoCallbacks = undefined;
   await postJson('control', '/__control/reset', { scope: 'all' });
 });
 
@@ -144,5 +155,56 @@ describe('AquaCo and TopUpNet contracts', () => {
 
     const status = await fetch(url('topupnet', `/v1/topups/${reference}`));
     expect((await status.json()).state).toBe('SUCCESS');
+  });
+
+  it('delivers and signs two successful callbacks when requested', async () => {
+    const deliveredPromise = new Promise<readonly DeliveredCallback[]>(
+      (resolve) => {
+        resolveTwoCallbacks = resolve;
+      },
+    );
+    const reference = 'PL-TOPUP-DUPLICATE';
+    const behavior = await postJson('control', '/__control/behaviors', {
+      biller: 'TOPUPNET',
+      operation: 'pay',
+      reference,
+      callback_status: 'SUCCESS',
+      callback_count: 2,
+      callback_delay_ms: 0,
+    });
+    expect(behavior.status).toBe(201);
+
+    const response = await postJson('topupnet', '/v1/topups', {
+      reference,
+      msisdn: '01000000001',
+      amount: '10.00',
+      callback_url: `http://127.0.0.1:${callbackPort}/callback`,
+    });
+    expect(response.status).toBe(202);
+
+    let timeout: NodeJS.Timeout | undefined;
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timeout = setTimeout(
+        () => reject(new Error('duplicate callbacks timed out')),
+        3000,
+      );
+    });
+    const delivered = await Promise.race([deliveredPromise, timeoutPromise]);
+    if (timeout !== undefined) clearTimeout(timeout);
+    resolveTwoCallbacks = undefined;
+
+    expect(delivered).toHaveLength(2);
+    expect(delivered[0]?.body).toBe(delivered[1]?.body);
+    for (const callback of delivered) {
+      expect(JSON.parse(callback.body)).toMatchObject({
+        event: 'topup.completed',
+        reference,
+        status: 'SUCCESS',
+      });
+      const expected = createHmac('sha256', 'test-secret-topupnet-callback')
+        .update(callback.body)
+        .digest('hex');
+      expect(callback.signature).toBe(`sha256=${expected}`);
+    }
   });
 });
