@@ -5,6 +5,30 @@ import type { PaymentEventPublicationView } from '../../outbox/index.js';
 import type { PaymentLedgerEntryView } from '../../wallets/index.js';
 
 export const PAYMENT_QUERY_PORT = Symbol('PAYMENT_QUERY_PORT');
+export const PAYMENT_RECONCILIATION_READ_PORT = Symbol(
+  'PAYMENT_RECONCILIATION_READ_PORT',
+);
+
+export interface ReconciliationPaymentView {
+  readonly id: string;
+  readonly reference: string;
+  readonly amount: string;
+  readonly status: PaymentStatus;
+  readonly updatedAt: Date;
+}
+
+export interface PaymentReconciliationReadInput {
+  readonly billerId: string;
+  readonly references: readonly string[];
+  readonly updatedAtFrom: Date;
+  readonly updatedAtTo: Date;
+}
+
+export interface PaymentReconciliationReadPort {
+  listForReconciliation(
+    input: PaymentReconciliationReadInput,
+  ): Promise<ReconciliationPaymentView[]>;
+}
 
 /**
  * Who is asking for a payment. The scope is part of the query, never a

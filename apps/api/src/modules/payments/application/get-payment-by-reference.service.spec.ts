@@ -92,6 +92,10 @@ class FakeCatalog implements CatalogQueryPort {
     return null;
   }
 
+  async findBillerIdentityByCode(): Promise<BillerIdentityView | null> {
+    return null;
+  }
+
   async findBillerById(id: string): Promise<BillerIdentityView | null> {
     this.calls.push(id);
     return biller;
@@ -185,19 +189,32 @@ describe('GetPaymentByReferenceService', () => {
       scope: { role: 'customer', accountId: CUSTOMER_ID },
     });
     expect(ledger.calls).toEqual([
-      { paymentId: 'payment-1', scope: { kind: 'account', accountId: CUSTOMER_ID } },
+      {
+        paymentId: 'payment-1',
+        scope: { kind: 'account', accountId: CUSTOMER_ID },
+      },
     ]);
   });
 
   it('reads only the agent wallet for an agent-initiated payment', async () => {
     const { service, query, ledger } = setup();
     query.result = core({ agentId: AGENT_ID, agentWalletId: AGENT_WALLET_ID });
-    ledger.entries = [entry({ walletId: AGENT_WALLET_ID, walletType: 'AGENT', entryType: 'COMMISSION', amount: '1.00' })];
+    ledger.entries = [
+      entry({
+        walletId: AGENT_WALLET_ID,
+        walletType: 'AGENT',
+        entryType: 'COMMISSION',
+        amount: '1.00',
+      }),
+    ];
 
     await service.execute('PL-1', { role: 'agent', agentId: AGENT_ID });
 
     expect(ledger.calls).toEqual([
-      { paymentId: 'payment-1', scope: { kind: 'wallet', walletId: AGENT_WALLET_ID } },
+      {
+        paymentId: 'payment-1',
+        scope: { kind: 'wallet', walletId: AGENT_WALLET_ID },
+      },
     ]);
   });
 

@@ -44,6 +44,7 @@ import {
   PAYMENT_QUERY_PORT,
   type PaymentQueryPort,
 } from './application/payment-query.port.js';
+import { PAYMENT_RECONCILIATION_READ_PORT } from './application/payment-query.port.js';
 import { GetPaymentByReferenceService } from './application/get-payment-by-reference.service.js';
 import {
   SLEEPER,
@@ -56,10 +57,9 @@ import { TopUpNetCallbackController } from './api/topupnet-callback.controller.j
 import { DrizzleIdempotencyStore } from './infrastructure/drizzle-idempotency.store.js';
 import { DrizzlePaymentOutcomeTransaction } from './infrastructure/drizzle-payment-outcome.transaction.js';
 import { DrizzlePaymentQueryAdapter } from './infrastructure/drizzle-payment-query.adapter.js';
+import { DrizzlePaymentReconciliationReadAdapter } from './infrastructure/drizzle-payment-reconciliation-read.adapter.js';
 import { NestBillerOutcomeLogger } from './infrastructure/nest-biller-outcome.logger.js';
-import {
-  PAYMENT_LIMIT_USAGE_PORT,
-} from './application/payment-limit-usage.port.js';
+import { PAYMENT_LIMIT_USAGE_PORT } from './application/payment-limit-usage.port.js';
 import { DrizzlePaymentLimitUsageAdapter } from './infrastructure/drizzle-payment-limit-usage.adapter.js';
 
 const CLOCK = Symbol('CLOCK');
@@ -83,6 +83,11 @@ const CLOCK = Symbol('CLOCK');
     { provide: IDEMPOTENCY_STORE, useExisting: DrizzleIdempotencyStore },
     DrizzlePaymentQueryAdapter,
     { provide: PAYMENT_QUERY_PORT, useExisting: DrizzlePaymentQueryAdapter },
+    DrizzlePaymentReconciliationReadAdapter,
+    {
+      provide: PAYMENT_RECONCILIATION_READ_PORT,
+      useExisting: DrizzlePaymentReconciliationReadAdapter,
+    },
     {
       provide: TopUpNetCallbackService,
       useFactory: (
@@ -115,8 +120,7 @@ const CLOCK = Symbol('CLOCK');
         store: IdempotencyStore,
         clock: Clock,
         sleeper: Sleeper,
-      ): IdempotencyService =>
-        new IdempotencyService(store, clock, sleeper),
+      ): IdempotencyService => new IdempotencyService(store, clock, sleeper),
       inject: [IDEMPOTENCY_STORE, CLOCK, SLEEPER],
     },
     {
@@ -127,13 +131,13 @@ const CLOCK = Symbol('CLOCK');
         outbox: OutboxWriter,
         clock: Clock,
       ): PaymentOutcomeTransactionPort =>
-        new DrizzlePaymentOutcomeTransaction(
-          db,
-          auditFactory,
-          outbox,
-          clock,
-        ),
-      inject: [DATABASE_CONNECTION, AUDIT_TRANSACTION_FACTORY, OUTBOX_WRITER, CLOCK],
+        new DrizzlePaymentOutcomeTransaction(db, auditFactory, outbox, clock),
+      inject: [
+        DATABASE_CONNECTION,
+        AUDIT_TRANSACTION_FACTORY,
+        OUTBOX_WRITER,
+        CLOCK,
+      ],
     },
     {
       provide: BILLER_OUTCOME_LOGGER,
@@ -147,12 +151,7 @@ const CLOCK = Symbol('CLOCK');
         logger: BillerOutcomeLogger,
         clock: Clock,
       ): BillerOutcomeHandler =>
-        new BillerOutcomeHandler(
-          transactions,
-          settlement,
-          logger,
-          clock,
-        ),
+        new BillerOutcomeHandler(transactions, settlement, logger, clock),
       inject: [
         PAYMENT_OUTCOME_TRANSACTION_PORT,
         WALLET_HOLD_PORT,
@@ -170,6 +169,7 @@ const CLOCK = Symbol('CLOCK');
     BillerOutcomeHandler,
     PAYMENT_OUTCOME_HANDLER,
     PAYMENT_QUERY_PORT,
+    PAYMENT_RECONCILIATION_READ_PORT,
     PAYMENT_LIMIT_USAGE_PORT,
   ],
 })

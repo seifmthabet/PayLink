@@ -13,6 +13,7 @@ describe('SettlementIngestionWorker', () => {
     const store: SettlementFileStore = {
       hasFileForDate,
       ingest: vi.fn(),
+      listReportsForDate: vi.fn(),
     };
     const fetch = vi.fn().mockResolvedValue({
       fileName: 'settlement.csv',
@@ -60,6 +61,7 @@ describe('SettlementIngestionWorker', () => {
     const store: SettlementFileStore = {
       hasFileForDate,
       ingest: vi.fn(),
+      listReportsForDate: vi.fn(),
     };
     const fetch = vi
       .fn()

@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import { Inject, Injectable } from '@nestjs/common';
 import { AUDIT_TRANSACTION_FACTORY } from '../../audit/index.js';
 import type { AuditTransactionFactory } from '../../audit/index.js';
@@ -7,6 +7,8 @@ import type {
   SettlementBillerCode,
   SettlementFileInput,
   SettlementFileReceipt,
+  SettlementItemInput,
+  SettlementReportFile,
   SettlementFileStore,
 } from '../application/settlement-file.port.js';
 import {
@@ -110,5 +112,71 @@ export class DrizzleSettlementFileStore implements SettlementFileStore {
 
       return { ...file, duplicate: false };
     });
+  }
+
+  async listReportsForDate(
+    businessDate: string,
+  ): Promise<SettlementReportFile[]> {
+    const rows = await this.db
+      .select({
+        fileId: settlementFiles.id,
+        billerCode: settlementFiles.billerCode,
+        businessDate: settlementFiles.businessDate,
+        fileName: settlementFiles.fileName,
+        reference: reconciliationItems.reference,
+        billerReference: reconciliationItems.billerReference,
+        accountReference: reconciliationItems.accountReference,
+        amount: reconciliationItems.amount,
+        status: reconciliationItems.status,
+        settledAt: reconciliationItems.settledAt,
+      })
+      .from(settlementFiles)
+      .leftJoin(
+        reconciliationItems,
+        eq(reconciliationItems.settlementFileId, settlementFiles.id),
+      )
+      .where(eq(settlementFiles.businessDate, businessDate))
+      .orderBy(
+        asc(settlementFiles.billerCode),
+        desc(settlementFiles.receivedAt),
+        asc(reconciliationItems.reference),
+      );
+
+    const filesByIdentity = new Map<
+      string,
+      {
+        readonly report: Omit<SettlementReportFile, 'items'>;
+        readonly items: SettlementItemInput[];
+      }
+    >();
+    for (const row of rows) {
+      let file = filesByIdentity.get(row.fileId);
+      if (file === undefined) {
+        file = {
+          report: {
+            billerCode: row.billerCode as SettlementBillerCode,
+            businessDate: row.businessDate,
+            fileName: row.fileName,
+          },
+          items: [],
+        };
+        filesByIdentity.set(row.fileId, file);
+      }
+      if (row.reference !== null) {
+        file.items.push({
+          reference: row.reference,
+          billerReference: row.billerReference,
+          accountReference: row.accountReference!,
+          amount: row.amount!,
+          status: row.status as SettlementItemInput['status'],
+          settledAt: row.settledAt!.toISOString(),
+        });
+      }
+    }
+
+    return [...filesByIdentity.values()].map(({ report, items }) => ({
+      ...report,
+      items,
+    }));
   }
 }

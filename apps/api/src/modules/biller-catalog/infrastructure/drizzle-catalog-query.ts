@@ -119,6 +119,23 @@ export class DrizzleCatalogQuery implements CatalogQueryPort {
     return biller ?? null;
   }
 
+  async findBillerIdentityByCode(
+    code: string,
+  ): Promise<BillerIdentityView | null> {
+    const [biller] = await this.db
+      .select({
+        id: billers.id,
+        code: billers.code,
+        name: billers.name,
+        isActive: billers.isActive,
+      })
+      .from(billers)
+      .where(eq(billers.code, code))
+      .limit(1);
+
+    return biller ?? null;
+  }
+
   async findActivePayableService(
     serviceId: string,
   ): Promise<PayableServiceView | null> {

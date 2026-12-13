@@ -49,14 +49,12 @@ describe('TopUpNetCallbackService', () => {
 
   beforeEach(() => {
     findByReference = vi.fn().mockResolvedValue(payment);
-    findBillerById = vi
-      .fn()
-      .mockResolvedValue({
-        id: 'biller-1',
-        code: 'TOPUPNET',
-        name: 'TopUpNet',
-        isActive: true,
-      });
+    findBillerById = vi.fn().mockResolvedValue({
+      id: 'biller-1',
+      code: 'TOPUPNET',
+      name: 'TopUpNet',
+      isActive: true,
+    });
     applyBillerCallback = vi.fn().mockResolvedValue({
       paymentId: payment.id,
       reference: payment.reference,
@@ -69,6 +67,7 @@ describe('TopUpNetCallbackService', () => {
     const catalog: CatalogQueryPort = {
       listActiveBillers: vi.fn(),
       findActiveBillerByCode: vi.fn(),
+      findBillerIdentityByCode: vi.fn(),
       findBillerById,
       findActivePayableService: vi.fn(),
     };

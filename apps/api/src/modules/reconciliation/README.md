@@ -22,3 +22,18 @@ processed.
 The worker starts polling after application bootstrap. Configure the base URLs
 to the biller hosts reachable from the API process; Docker Compose uses the
 `mock-billers` service for all four sources.
+
+## Read-only reconciliation report
+
+Support can request `GET /v1/support/reconciliation/reports/{businessDate}`
+with an ISO calendar date. The report compares each ingested settlement file
+with payments for that biller and date. It reports matches, status and amount
+mismatches, payments missing at the biller, settlement rows missing in PayLink,
+and flags locally `FAILED` payments that are listed for support review. `PAID`
+maps to `COMPLETED`; `REFUSED` maps to `FAILED` or `REFUNDED`.
+
+The response lists billers whose settlement files are not yet available.
+Payment outcome candidates are selected using `TZ_BUSINESS`, including local
+day boundaries across daylight-saving changes. The report only reads stored
+files and payment data; it does not change payment state, wallet balances, or
+ledger entries and never applies automatic fixes.

@@ -50,6 +50,13 @@ export interface SettlementFileReceipt {
   readonly duplicate: boolean;
 }
 
+export interface SettlementReportFile {
+  readonly billerCode: SettlementBillerCode;
+  readonly businessDate: string;
+  readonly fileName: string;
+  readonly items: readonly SettlementItemInput[];
+}
+
 export interface SettlementFileIngestor {
   ingest(input: SettlementFileRequest): Promise<SettlementFileReceipt>;
 }
@@ -60,6 +67,7 @@ export interface SettlementFileStore {
     businessDate: string,
   ): Promise<boolean>;
   ingest(input: SettlementFileInput): Promise<SettlementFileReceipt>;
+  listReportsForDate(businessDate: string): Promise<SettlementReportFile[]>;
 }
 
 export interface SettlementSourceFile {

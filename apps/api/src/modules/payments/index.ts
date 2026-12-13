@@ -23,6 +23,12 @@ export {
   type PaymentQueryPort,
 } from './application/payment-query.port.js';
 export {
+  PAYMENT_RECONCILIATION_READ_PORT,
+  type PaymentReconciliationReadInput,
+  type PaymentReconciliationReadPort,
+  type ReconciliationPaymentView,
+} from './application/payment-query.port.js';
+export {
   BILLER_OUTCOME_LOGGER,
   PAYMENT_OUTCOME_HANDLER,
   PAYMENT_OUTCOME_TRANSACTION_PORT,

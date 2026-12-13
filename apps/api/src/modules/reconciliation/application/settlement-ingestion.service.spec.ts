@@ -32,6 +32,7 @@ describe('SettlementIngestionService', () => {
     const store: SettlementFileStore = {
       hasFileForDate: vi.fn(),
       ingest,
+      listReportsForDate: vi.fn(),
     };
     const service: SettlementFileIngestor = new SettlementIngestionService(
       store,
@@ -78,6 +79,7 @@ describe('SettlementIngestionService', () => {
     const store: SettlementFileStore = {
       hasFileForDate: vi.fn(),
       ingest,
+      listReportsForDate: vi.fn(),
     };
     const service: SettlementFileIngestor = new SettlementIngestionService(
       store,

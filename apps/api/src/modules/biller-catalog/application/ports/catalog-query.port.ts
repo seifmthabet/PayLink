@@ -72,6 +72,8 @@ export interface PayableServiceView {
 export interface CatalogQueryPort {
   listActiveBillers(): Promise<BillerListItem[]>;
   findActiveBillerByCode(code: string): Promise<BillerDetailsView | null>;
+  /** Historical lookup by code, including inactive billers. */
+  findBillerIdentityByCode(code: string): Promise<BillerIdentityView | null>;
   /**
    * Historical read: the biller's current identity, including disabled
    * billers. Returns `null` only when the id does not resolve at all.
