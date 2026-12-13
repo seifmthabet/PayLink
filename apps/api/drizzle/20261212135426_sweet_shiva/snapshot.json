@@ -1,0 +1,126 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "c51bd83b-e61d-405e-b6a8-4880ba066545",
+  "prevIds": [
+    "e91eadfd-9e2e-4840-93f2-4baf736da65e"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "biller_integration",
+        "netco_batch_items",
+        "amount"
+      ],
+      "writes": [
+        "s|colprop|biller_integration.netco_batch_items.amount.type",
+        "s|colprop|biller_integration.netco_batch_items.amount.default"
+      ],
+      "reads": [
+        "n|tbl|biller_integration.netco_batch_items",
+        "n|sch|biller_integration",
+        "n|col|biller_integration.netco_batch_items.amount"
+      ],
+      "sqlHash": "3f05845337623465"
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "biller_integration",
+        "netco_batch_items"
+      ],
+      "writes": [
+        "s|ck|biller_integration.netco_batch_items.netco_batch_items_state_check",
+        "n|ck|biller_integration.netco_batch_items.netco_batch_items_state_check",
+        "e|ck|biller_integration.netco_batch_items.netco_batch_items_state_check",
+        "n|con|biller_integration.netco_batch_items.netco_batch_items_state_check"
+      ],
+      "reads": [
+        "n|tbl|biller_integration.netco_batch_items",
+        "n|sch|biller_integration",
+        "n|col|biller_integration.netco_batch_items.state"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "biller_integration",
+        "netco_batch_items"
+      ],
+      "writes": [
+        "s|ck|biller_integration.netco_batch_items.netco_batch_items_amount_positive_ck",
+        "n|ck|biller_integration.netco_batch_items.netco_batch_items_amount_positive_ck",
+        "e|ck|biller_integration.netco_batch_items.netco_batch_items_amount_positive_ck",
+        "n|con|biller_integration.netco_batch_items.netco_batch_items_amount_positive_ck"
+      ],
+      "reads": [
+        "n|tbl|biller_integration.netco_batch_items",
+        "n|sch|biller_integration",
+        "n|col|biller_integration.netco_batch_items.amount"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "biller_integration",
+        "netco_batches"
+      ],
+      "writes": [
+        "s|ck|biller_integration.netco_batches.netco_batches_status_check",
+        "n|ck|biller_integration.netco_batches.netco_batches_status_check",
+        "e|ck|biller_integration.netco_batches.netco_batches_status_check",
+        "n|con|biller_integration.netco_batches.netco_batches_status_check"
+      ],
+      "reads": [
+        "n|tbl|biller_integration.netco_batches",
+        "n|sch|biller_integration",
+        "n|col|biller_integration.netco_batches.status"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "biller_integration",
+        "table": "netco_batch_items",
+        "name": "netco_batch_items_state_check",
+        "value": "\"state\" IN ('QUEUED', 'PROCESSING', 'PAID', 'REFUSED', 'RESULT_INVALID')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "biller_integration",
+        "table": "netco_batch_items",
+        "name": "netco_batch_items_amount_positive_ck",
+        "value": "\"amount\" > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "biller_integration",
+        "table": "netco_batches",
+        "name": "netco_batches_status_check",
+        "value": "\"status\" IN ('UPLOADING', 'RETRYABLE', 'PROCESSING', 'COMPLETED', 'REJECTED', 'RESULT_INVALID')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"biller_integration\",\"netco_batch_items\",\"amount\"]",
+      "set": {
+        "type": "numeric(19,2)"
+      }
+    }
+  ]
+}

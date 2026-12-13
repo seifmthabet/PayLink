@@ -1,4 +1,6 @@
+import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
+import { DATABASE_CONNECTION, DATABASE_POOL } from '../../../../database/index.js';
 import { Money } from '@repo/shared-kernel';
 import { describeBillerAdapterContract } from '../../../../../test/contracts/biller-adapter.contract.js';
 import {
@@ -319,12 +321,29 @@ describe('ElectroCoV1Adapter', () => {
   describe('registration', () => {
     it('is registered with one line, so the factory finds it by biller code', async () => {
       const moduleRef = await Test.createTestingModule({
-        imports: [BillerIntegrationModule],
-      }).compile();
+        imports: [
+          ConfigModule.forRoot({
+            isGlobal: true,
+            ignoreEnvFile: true,
+            load: [() => ({ TOPUPNET_CALLBACK_SECRET: 'test-secret' })],
+          }),
+          BillerIntegrationModule,
+        ],
+      })
+        .overrideProvider(DATABASE_POOL)
+        .useValue({
+          ended: true,
+          ending: false,
+          end: async () => undefined,
+        })
+        .overrideProvider(DATABASE_CONNECTION)
+        .useValue({})
+        .compile();
 
       const factory = moduleRef.get<BillerAdapterFactory>(BILLER_ADAPTER_FACTORY);
 
       expect(factory.forCode('ELECTROCO')).toBeInstanceOf(ElectroCoV1Adapter);
+      await moduleRef.close();
     });
   });
 });

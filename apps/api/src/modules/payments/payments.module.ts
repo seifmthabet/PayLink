@@ -169,6 +169,7 @@ const CLOCK = Symbol('CLOCK');
     IdempotencyService,
     BillerOutcomeHandler,
     PAYMENT_OUTCOME_HANDLER,
+    PAYMENT_QUERY_PORT,
     PAYMENT_LIMIT_USAGE_PORT,
   ],
 })

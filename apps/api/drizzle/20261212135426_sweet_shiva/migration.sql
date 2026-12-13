@@ -1,0 +1,4 @@
+ALTER TABLE "biller_integration"."netco_batch_items" ALTER COLUMN "amount" SET DATA TYPE numeric(19,2) USING "amount"::numeric(19,2);--> statement-breakpoint
+ALTER TABLE "biller_integration"."netco_batch_items" ADD CONSTRAINT "netco_batch_items_state_check" CHECK ("state" IN ('QUEUED', 'PROCESSING', 'PAID', 'REFUSED', 'RESULT_INVALID'));--> statement-breakpoint
+ALTER TABLE "biller_integration"."netco_batch_items" ADD CONSTRAINT "netco_batch_items_amount_positive_ck" CHECK ("amount" > 0);--> statement-breakpoint
+ALTER TABLE "biller_integration"."netco_batches" ADD CONSTRAINT "netco_batches_status_check" CHECK ("status" IN ('UPLOADING', 'RETRYABLE', 'PROCESSING', 'COMPLETED', 'REJECTED', 'RESULT_INVALID'));

@@ -18,6 +18,11 @@ export { PAYMENT_TRANSITIONS } from './domain/payment-transition-table.js';
 export type { PaymentTransitionTable } from './domain/payment-transition-table.js';
 export { BillerOutcomeHandler } from './application/biller-outcome.handler.js';
 export {
+  PAYMENT_QUERY_PORT,
+  type PaymentCoreView,
+  type PaymentQueryPort,
+} from './application/payment-query.port.js';
+export {
   BILLER_OUTCOME_LOGGER,
   PAYMENT_OUTCOME_HANDLER,
   PAYMENT_OUTCOME_TRANSACTION_PORT,
