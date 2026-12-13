@@ -21,6 +21,10 @@ import { DrizzleAccountTransaction } from './infrastructure/drizzle-account-tran
 import { JwtTokenIssuerAdapter } from './infrastructure/jwt-token-issuer.adapter.js';
 import { NestSecurityAuditLogger } from './infrastructure/nest-security-audit.logger.js';
 import { ScryptPasswordHasherAdapter } from './infrastructure/scrypt-password-hasher.adapter.js';
+import {
+  ACCOUNT_VERIFICATION_PORT,
+} from './application/account-verification.port.js';
+import { DrizzleAccountVerificationAdapter } from './infrastructure/drizzle-account-verification.adapter.js';
 
 /**
  * Accounts module: `accounts.account`, registration, login, the current
@@ -44,6 +48,11 @@ import { ScryptPasswordHasherAdapter } from './infrastructure/scrypt-password-ha
     DrizzleAccountTransaction,
     { provide: ACCOUNT_TRANSACTION_PORT, useExisting: DrizzleAccountTransaction },
     ScryptPasswordHasherAdapter,
+    DrizzleAccountVerificationAdapter,
+    {
+      provide: ACCOUNT_VERIFICATION_PORT,
+      useExisting: DrizzleAccountVerificationAdapter,
+    },
     { provide: PASSWORD_HASHER_PORT, useExisting: ScryptPasswordHasherAdapter },
     JwtTokenIssuerAdapter,
     { provide: TOKEN_ISSUER_PORT, useExisting: JwtTokenIssuerAdapter },
@@ -98,6 +107,10 @@ import { ScryptPasswordHasherAdapter } from './infrastructure/scrypt-password-ha
       inject: [ACCOUNT_REPOSITORY_PORT, LIMITS_PORT],
     },
   ],
-  exports: [GetCurrentAccountService, LoginService],
+  exports: [
+    GetCurrentAccountService,
+    LoginService,
+    ACCOUNT_VERIFICATION_PORT,
+  ],
 })
 export class AccountsModule {}
