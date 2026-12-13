@@ -64,7 +64,7 @@ example in one small class.
 | ------------ | -------------------------------------------------- | ----------------- | ------------ |
 | ElectroCo v1 | `infrastructure/electroco/electroco-v1.adapter.ts` | REST, JSON        | done (P2-30) |
 | AquaCo       | `infrastructure/aquaco/aquaco.adapter.ts`          | SOAP-style XML    | done (P2-31) |
-| TopUpNet     |                                                    | REST, JSON, async | P2-32        |
+| TopUpNet     | `infrastructure/topupnet/topupnet.adapter.ts`       | REST, JSON, async | done (P2-32) |
 
 ### ElectroCo v1
 
@@ -99,3 +99,24 @@ timeout accommodates AquaCo's 2–4 second response delay.
 | ------------------- | ----------------------- | -------------------------------------------------------------- |
 | `AQUACO_BASE_URL`   | `http://localhost:4002` | Where AquaCo is. Compose sets `http://mock-billers:4002`.      |
 | `AQUACO_TIMEOUT_MS` | `10000`                 | How long to wait for the full SOAP response (1 to 120 000 ms). |
+
+### TopUpNet
+
+TopUpNet accepts a top-up at `POST /v1/topups` and answers `ACCEPTED_PENDING`;
+the API keeps the payment at `SENT_TO_BILLER` until the signed callback arrives.
+The callback route is `POST /v1/callbacks/topupnet`. It validates the HMAC-SHA256
+signature over the raw JSON request body, checks the payment reference, biller
+and amount, and applies the outcome through the payment outcome transaction.
+Duplicate `(biller, top-up id, status)` events are logged and acknowledged as
+no-ops. Callback identity and payment settlement commit atomically.
+
+| Variable                   | Default                                | Meaning |
+| -------------------------- | -------------------------------------- | ------- |
+| `TOPUPNET_BASE_URL`        | `http://localhost:4003`                | TopUpNet endpoint; Compose uses `http://mock-billers:4003`. |
+| `TOPUPNET_CALLBACK_URL`    | `http://localhost:3000/v1/callbacks/topupnet` | Callback URL sent with each top-up; Compose uses `http://api:3000/v1/callbacks/topupnet`. |
+| `TOPUPNET_CALLBACK_SECRET` | `test-secret-topupnet-callback`        | Shared HMAC secret. Set the same value in the API and mock; production requires at least 32 bytes. |
+| `TOPUPNET_TIMEOUT_MS`      | `10000`                                | Request timeout in milliseconds (1 to 120 000). |
+
+The adapter contract and callback event format are implemented by the local
+TopUpNet mock in `apps/mock-billers`. PostgreSQL integration tests verify that
+concurrent duplicate callbacks capture a hold and publish/audit only once.

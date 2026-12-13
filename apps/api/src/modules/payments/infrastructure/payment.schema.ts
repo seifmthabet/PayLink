@@ -118,6 +118,37 @@ export const paymentHistory = paymentsSchema.table(
   ],
 );
 
+/**
+ * Callback identity is scoped to the biller reference and outcome, not the
+ * delivery attempt, because billers may retry the same event with new IDs.
+ */
+export const billerCallbackEvents = paymentsSchema.table(
+  'biller_callback_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    billerCode: varchar('biller_code', { length: 50 }).notNull(),
+    externalReference: varchar('external_reference', { length: 200 }).notNull(),
+    status: varchar('status', { length: 24 }).notNull(),
+    paymentId: uuid('payment_id')
+      .notNull()
+      .references(() => payments.id),
+    receivedAt: timestamp('received_at', {
+      withTimezone: true,
+      mode: 'date',
+    })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('payment_biller_callback_identity_uq').on(
+      table.billerCode,
+      table.externalReference,
+      table.status,
+    ),
+    index('payment_biller_callback_payment_id_idx').on(table.paymentId),
+  ],
+);
+
 export type PaymentRow = typeof payments.$inferSelect;
 export type NewPaymentRow = typeof payments.$inferInsert;
 export type PaymentHistoryRow = typeof paymentHistory.$inferSelect;

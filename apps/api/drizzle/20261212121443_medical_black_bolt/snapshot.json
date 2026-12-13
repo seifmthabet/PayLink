@@ -1,0 +1,295 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "0be16f4b-3e37-4764-af3b-1b0bc75a492e",
+  "prevIds": [
+    "3d6b539a-3c0f-4bbb-908c-3c3a22af70db"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "payments",
+        "biller_callback_events"
+      ],
+      "writes": [
+        "s|tbl|payments.biller_callback_events",
+        "n|tbl|payments.biller_callback_events",
+        "e|tbl|payments.biller_callback_events",
+        "n|rel|payments.biller_callback_events",
+        "n|type|payments.biller_callback_events",
+        "n|rel|payments.biller_callback_events_pkey"
+      ],
+      "reads": [
+        "n|sch|payments"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "payments",
+        "biller_callback_events",
+        "payment_biller_callback_identity_uq"
+      ],
+      "writes": [
+        "s|idx|payments.payment_biller_callback_identity_uq",
+        "n|idx|payments.payment_biller_callback_identity_uq",
+        "e|idx|payments.payment_biller_callback_identity_uq",
+        "n|rel|payments.payment_biller_callback_identity_uq"
+      ],
+      "reads": [
+        "n|tbl|payments.biller_callback_events",
+        "n|sch|payments",
+        "n|col|payments.biller_callback_events.biller_code",
+        "n|col|payments.biller_callback_events.external_reference",
+        "n|col|payments.biller_callback_events.status"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "payments",
+        "biller_callback_events",
+        "payment_biller_callback_payment_id_idx"
+      ],
+      "writes": [
+        "s|idx|payments.payment_biller_callback_payment_id_idx",
+        "n|idx|payments.payment_biller_callback_payment_id_idx",
+        "e|idx|payments.payment_biller_callback_payment_id_idx",
+        "n|rel|payments.payment_biller_callback_payment_id_idx"
+      ],
+      "reads": [
+        "n|tbl|payments.biller_callback_events",
+        "n|sch|payments",
+        "n|col|payments.biller_callback_events.payment_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "payments",
+        "biller_callback_events"
+      ],
+      "writes": [
+        "s|fk|payments.biller_callback_events.biller_callback_events_payment_id_payment_id_fkey",
+        "n|fk|payments.biller_callback_events.biller_callback_events_payment_id_payment_id_fkey",
+        "e|fk|payments.biller_callback_events.biller_callback_events_payment_id_payment_id_fkey",
+        "n|con|payments.biller_callback_events.biller_callback_events_payment_id_payment_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|payments.biller_callback_events",
+        "n|sch|payments",
+        "n|tbl|payments.payment",
+        "n|sch|payments",
+        "n|col|payments.biller_callback_events.payment_id",
+        "n|col|payments.payment.id",
+        "e|uniqueness|payments.payment.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "name": "biller_callback_events",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "biller_callback_events",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "biller_callback_events",
+        "name": "biller_code",
+        "type": "varchar(50)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "biller_callback_events",
+        "name": "external_reference",
+        "type": "varchar(200)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "biller_callback_events",
+        "name": "status",
+        "type": "varchar(24)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "biller_callback_events",
+        "name": "payment_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "biller_callback_events",
+        "name": "received_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "biller_callback_events",
+        "name": "payment_biller_callback_identity_uq",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "biller_code",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "external_reference",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "biller_callback_events",
+        "name": "payment_biller_callback_payment_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "payment_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "biller_callback_events",
+        "name": "biller_callback_events_payment_id_payment_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "payment_id"
+        ],
+        "schemaTo": "payments",
+        "tableTo": "payment",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "biller_callback_events",
+        "name": "biller_callback_events_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}
