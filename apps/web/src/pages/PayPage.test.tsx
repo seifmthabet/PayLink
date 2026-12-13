@@ -148,6 +148,9 @@ describe('PayPage', () => {
     expect(
       await screen.findByRole('heading', { name: outcome.completedTitle }),
     ).toBeInTheDocument()
+    expect(
+      screen.getByRole('status', { name: outcome.completedTitle }),
+    ).toHaveFocus()
     expect(db.payments.length).toBe(before + 1)
 
     const requests = paymentRequests(fetchSpy)

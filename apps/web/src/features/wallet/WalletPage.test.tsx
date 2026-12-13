@@ -58,8 +58,36 @@ describe('WalletPage', () => {
     expect(screen.queryByText(strings.success)).not.toBeInTheDocument()
   })
 
-  it('offers only the card method to a customer', async () => {
+  it('closes the top-up with Cancel or Escape and keeps focus on the trigger', async () => {
     const user = userEvent.setup()
+    await authenticateAs('customer@example.com')
+    renderApp(['/wallet'])
+
+    await screen.findByText('350.00')
+    const trigger = screen.getByRole('button', { name: strings.topUp })
+    await user.click(trigger)
+
+    screen.getByRole('button', { name: strings.cancel }).focus()
+    await user.keyboard('{Enter}')
+
+    expect(
+      screen.queryByRole('heading', { name: strings.topUpTitle }),
+    ).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+
+    await user.keyboard('{Enter}')
+    expect(
+      await screen.findByRole('heading', { name: strings.topUpTitle }),
+    ).toBeInTheDocument()
+
+    await user.keyboard('{Escape}')
+    expect(
+      screen.queryByRole('heading', { name: strings.topUpTitle }),
+    ).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+  })
+
+  it('offers only the card method to a customer', async () => {    const user = userEvent.setup()
     await authenticateAs('customer@example.com')
     renderApp(['/wallet'])
 

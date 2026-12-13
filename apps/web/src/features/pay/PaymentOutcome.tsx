@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '../../components/Button'
 import type { Payment } from '../../api/types'
@@ -71,9 +71,20 @@ export function PaymentOutcome({
   onStartOver,
 }: PaymentOutcomeProps) {
   const navigate = useNavigate()
+  const resultRef = useRef<HTMLElement>(null)
 
   const processingReference =
     outcome.kind === 'processing' ? outcome.payment.reference : undefined
+
+  // Paying replaces the review step with this result. Move focus to it so a
+  // keyboard or screen-reader user lands on the outcome instead of the top of
+  // the document. Processing redirects on its own, so it keeps the focus.
+  useEffect(() => {
+    if (outcome.kind === 'processing') {
+      return
+    }
+    resultRef.current?.focus()
+  }, [outcome.kind])
 
   useEffect(() => {
     if (!processingReference) {
@@ -90,6 +101,8 @@ export function PaymentOutcome({
   if (outcome.kind === 'completed') {
     return (
       <section
+        ref={resultRef}
+        tabIndex={-1}
         className="pay-outcome"
         aria-labelledby="pay-outcome-heading"
         role="status"
@@ -115,6 +128,8 @@ export function PaymentOutcome({
     const refunded = outcome.kind === 'refunded'
     return (
       <section
+        ref={resultRef}
+        tabIndex={-1}
         className="pay-outcome"
         aria-labelledby="pay-outcome-heading"
         role="status"
@@ -140,6 +155,8 @@ export function PaymentOutcome({
   if (outcome.kind === 'rejected') {
     return (
       <section
+        ref={resultRef}
+        tabIndex={-1}
         className="pay-outcome"
         aria-labelledby="pay-outcome-heading"
         role="alert"
@@ -168,6 +185,8 @@ export function PaymentOutcome({
   if (outcome.kind === 'network') {
     return (
       <section
+        ref={resultRef}
+        tabIndex={-1}
         className="pay-outcome"
         aria-labelledby="pay-outcome-heading"
         role="alert"
@@ -188,6 +207,8 @@ export function PaymentOutcome({
 
   return (
     <section
+      ref={resultRef}
+      tabIndex={-1}
       className="pay-outcome"
       aria-labelledby="pay-outcome-heading"
       role="status"

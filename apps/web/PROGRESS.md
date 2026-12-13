@@ -561,3 +561,131 @@ map and timeline so support sees the same explanations as customers.
 
 Task 7: the final review pass, README/run instructions, and any remaining
 accessibility or responsive checks.
+
+## Task 7 — Deployable build and final audit (done)
+
+### Done
+
+- `Dockerfile` is a two-stage build: `node:22-slim` + pnpm compiles the app,
+  then `nginx:1.29-alpine` serves `dist`. `VITE_API_URL` and `VITE_USE_MOCKS`
+  are build args; Vite inlines them, so changing them needs a rebuild.
+- `nginx.conf` listens on 80, enables gzip for text/JS/JSON/SVG, caches
+  `/assets/` for a year, sends `Cache-Control: no-cache` for the shell, and
+  falls back to `/index.html`, so `/payments/PL-2026-00000042` survives a
+  reload. Security headers (`nosniff`, referrer policy) are set. nginx binds
+  80 as root because Linux does not allow an unprivileged bind there; worker
+  processes run as `nginx`.
+- `apps/web/README.md` documents mocks (two commands), the real API, codegen,
+  tests, Docker, the compose snippet, folder structure, tokens and known gaps.
+  The root compose file was not edited.
+- `docs/web-demo.md` contains the click path and magic values for a completed
+  payment (`10000001`), refund (`10000003`), hard failure (`10000002`), a 202
+  that completes (`10000098`), a rejection (`10000099`), the top-up daily limit
+  (`9999.00`), double-click protection and the support/admin demos.
+- Accessibility: after Pay, focus moves to the outcome section (`tabIndex=-1`,
+  tested in `PayPage.test.tsx`). All inputs still use `Field` or an explicit
+  `<label>`; biller/service radios are inside labels; status changes keep the
+  existing `aria-live` region on payment detail; tags always carry text, and
+  toasts/errors are text plus tone. A keyboard test now covers opening the
+  top-up form, closing it with Cancel or Escape, and returning focus to the
+  trigger without reopening it.
+- Contrast check for tag text (WCAG ratios):
+
+  | Tag | light | dark |
+  | --- | --- | --- |
+  | gray | 9.47:1 | 9.47:1 |
+  | green | 10.01:1 | 10.01:1 |
+  | red | 10.03:1 | 10.03:1 |
+  | yellow | 10.51:1 | 10.51:1 |
+  | blue | 9.47:1 | 9.47:1 |
+
+  Dark mode reuses the light tag surfaces (`--tag-*-bg` and `--on-tag-*-bg` are
+  not overridden), so the same ratios apply. No tag token change was needed;
+  all are above 4.5:1.
+- Performance: support and admin are `React.lazy` routes behind `Suspense`.
+  Production build:
+
+  | File | raw | gzip |
+  | --- | --- | --- |
+  | `index-*.js` | 422.12 kB | 133.26 kB |
+  | `index-*.css` | 21.63 kB | 4.50 kB |
+  | `SupportPage-*.js` | 7.58 kB | 2.31 kB |
+  | `AdminPage-*.js` | 9.22 kB | 2.58 kB |
+  | MSW `browser-*.js` (mock builds only, dynamic) | 433.64 kB | 164.70 kB |
+
+  Initial load is about **138 kB gzipped** (shell JS + CSS), under the 200 kB
+  target. Support/admin CSS is split too. The MSW chunk is not loaded when
+  `VITE_USE_MOCKS=false`.
+- Docker verification: `docker build -t paylink-web apps/web` succeeds. A
+  container on port 18080 returned 200 for `/`, served `/payments/...` as the
+  app shell (byte-identical to `index.html`), sent
+  `max-age=31536000` on a hashed asset, gzipped it, returned 404 for a missing
+  asset, and sent `no-cache` plus the security headers on `/`.
+
+### Audit
+
+```
+$ grep -rnE "parseFloat|toFixed|parseInt|Number\(" src --include='*.ts' --include='*.tsx'
+src/pages/PaymentsPage.test.tsx:61:  Number(...page...)        # test pagination
+src/features/admin/api.ts:53:      return Number(value)        # 0..1 fee rate
+src/mocks/http.ts:83-84:           parseInt(...page/limit...)   # mock pagination
+
+$ grep -rnE "alert\(|confirm\(|prompt\(|localStorage" src
+(no matches)
+
+$ grep -rn "console\." src
+(no matches)
+
+$ grep -rnE ":\s*any\b|<any>|as any" src
+(no matches)
+
+$ grep -rnE "#[0-9a-fA-F]{3,8}\b" src --include='*.css' | grep -v tokens.css
+(no matches)
+```
+
+No JavaScript number conversion touches money. `Number(value)` in
+`src/features/admin/api.ts` is the validated 0–1 percentage rate required by
+the API; `parseInt` only parses mock page/limit integers. No dialogs and no
+`localStorage`; the token stays in memory and `sessionStorage`.
+
+- `pnpm --filter @paylink/web lint` — pass.
+- `pnpm --filter @paylink/web test` — pass, 28 files / 126 tests.
+- `pnpm --filter @paylink/web build` — pass.
+- Dependencies were checked by hand against imports; all runtime dependencies
+  are used (`@nestjs/observe-browser`, TanStack Query, `openapi-fetch`, React,
+  React Router) and every dev dependency supports lint, test, codegen or build.
+
+### Assumptions
+
+- The Docker build context is `apps/web`, as the requested compose snippet
+  says. There is no workspace lockfile inside that context, so the image
+  resolves from `package.json` (`pnpm install --no-frozen-lockfile`).
+- Port 80 forces a root nginx master; workers are unprivileged. A fully
+  non-root image would listen on 8080 and change the requested port mapping.
+- `VITE_API_URL` is the URL the browser can reach. The API must allow the web
+  origin (`http://localhost:8080` in the compose snippet) through CORS.
+- Tag surfaces stay light in dark mode by design; that keeps every tag pair
+  above 9:1.
+
+### Known gaps
+
+- A full screen-reader session was not run. The keyboard check covered tab
+  order and labels on login/top-up and was backed by DOM/source inspection and
+  component tests; there is no automated browser E2E or axe suite.
+- Non-tag contrast findings were left unchanged to keep the brief's palette:
+  accent link text on white is 3.88:1, muted text on `--bg-subtle` is 4.22:1,
+  and dark-mode `--success`/`--danger` text is 3.41:1/3.85:1. The tag tokens
+  themselves pass.
+- The Docker image resolves dependencies without a lockfile, so two builds can
+  pick different patch versions. Using the repo root as build context would
+  allow the lockfile but would not match `build: apps/web`.
+- nginx does not set a Content-Security-Policy. Adding one needs care for the
+  Observe script and MSW service worker.
+- The dev mock DB resets on every full reload, so reloading an authenticated
+  deep link signs the demo user out (the stored mock token is gone). This is
+  expected in mock mode but is surprising during a demo.
+
+### Next step
+
+None required for Task 7. For a future task, add a real API-backed demo
+environment, a CSP, and a browser E2E/axe smoke test.
