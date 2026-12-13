@@ -3,8 +3,8 @@ import type { LimitsConfig } from '../../../config/limits.config.js';
 import { TemporaryConfigLimitsProvider } from './temporary-config-limits.provider.js';
 
 const config: LimitsConfig = {
-  basic: { singlePaymentLimit: '5000.00', dailyLimit: '20000.00' },
-  verified: { singlePaymentLimit: '50000.00', dailyLimit: '200000.00' },
+  basic: { singlePaymentLimit: '5000.00', dailyLimit: '5000.00' },
+  verified: { singlePaymentLimit: '50000.00', dailyLimit: '30000.00' },
 };
 
 describe('TemporaryConfigLimitsProvider', () => {

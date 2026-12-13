@@ -262,7 +262,7 @@ describe('Accounts and authentication (e2e)', () => {
       });
       expect(response.body.limits).toEqual({
         singlePaymentLimit: '5000.00',
-        dailyLimit: '20000.00',
+        dailyLimit: '5000.00',
       });
     });
 
@@ -464,7 +464,7 @@ describe('Accounts and authentication (e2e)', () => {
         .expect(200);
       expect(me.body.limits).toEqual({
         singlePaymentLimit: '50000.00',
-        dailyLimit: '200000.00',
+        dailyLimit: '30000.00',
       });
     });
 
