@@ -1,26 +1,33 @@
 import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { landing } from './i18n/landing.en'
 import { loginRequest } from './features/auth/api'
 import { saveToken } from './features/auth/session'
 import { renderApp } from './test/render'
 
 describe('App routing', () => {
-  it('redirects an anonymous root to the login page', () => {
+  it('renders the landing page for an anonymous visitor at the root', async () => {
     renderApp(['/'])
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Sign in' }),
+      await screen.findByRole('heading', {
+        level: 1,
+        name: landing.hero.title,
+      }),
     ).toBeInTheDocument()
     expect(
       screen.queryByRole('navigation', { name: 'Main' }),
     ).not.toBeInTheDocument()
   })
 
-  it('redirects unknown paths to the role home', () => {
+  it('redirects unknown paths to the landing page', async () => {
     renderApp(['/not-a-page'])
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Sign in' }),
+      await screen.findByRole('heading', {
+        level: 1,
+        name: landing.hero.title,
+      }),
     ).toBeInTheDocument()
   })
 

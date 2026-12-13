@@ -689,3 +689,72 @@ the API; `parseInt` only parses mock page/limit integers. No dialogs and no
 
 None required for Task 7. For a future task, add a real API-backed demo
 environment, a CSP, and a browser E2E/axe smoke test.
+
+## Task 8 — Public landing page (done)
+
+### Done
+
+- Added a lazy `/` route, `LandingRoute`, outside the app shell: anonymous
+  visitors see the landing page; signed-in users go to `homeForRole`.
+- Built the public page: hero with an aria-hidden HTML/CSS payment preview, how
+  it works, bills, reliability, agents, FAQ and footer. The header has anchor
+  navigation, a ghost Log in link, a primary Get started link and a mobile menu.
+- Copy is in `src/i18n/landing.en.ts`; bills use generic names only and the
+  reliability statements match the system's actual behaviour.
+- Updated `index.html` with the page title, description, light/dark
+  `theme-color` values and an inline SVG favicon.
+- Added `landing.css` using design tokens only. No gradients, shadows, images,
+  external fonts or new dependencies.
+- The FAQ uses native `<details>`/`<summary>`, with an explicit Enter/Space
+  handler because jsdom does not synthesise summary activation. Chrome was used
+  to confirm the handler does not toggle twice.
+- Tests: 7 landing tests plus updated root routing expectations; total 29 files
+  and 133 tests.
+
+### Verification
+
+- `pnpm --filter @paylink/web lint` — pass.
+- `pnpm --filter @paylink/web test` — pass, 29 files / 133 tests.
+- `pnpm --filter @paylink/web build` — pass.
+- Build sizes: `LandingPage` JS 9.12 kB (2.65 kB gzip) and CSS 6.35 kB
+  (1.50 kB gzip), about 4.15 kB gzip for the landing route. Initial `index` JS
+  is 133.33 kB gzip and its CSS is 4.50 kB gzip.
+- 360px and 1200px checked in headless Chrome over `vite preview`:
+  `scrollWidth === clientWidth` at both widths, one h1 (30px at 360px, 40px at
+  1200px), mobile menu visible and desktop nav visible at the right widths.
+  The menu opened with Enter, Tab moved to "How it works", and Escape closed it
+  and returned focus to the Menu button.
+- Dark mode checked through CDP `prefers-color-scheme: dark`: body
+  `rgb(25, 25, 25)`, text `rgb(230, 230, 228)`, card border `rgb(47, 47, 47)`,
+  with no horizontal overflow.
+- FAQ opened and closed with both Enter and Space in Chrome.
+- Contrast (computed): muted text on `--bg` 4.56:1 light / 6.25:1 dark, primary
+  buttons 4.53:1, tag text 9.47:1, agents body on `--bg-subtle` 12.26:1.
+- `grep -rnE "#[0-9a-fA-F]{3,8}\b" src --include='*.css' | grep -v tokens.css`
+  returns nothing. Task 8 made no `package.json` changes.
+
+### Assumptions
+
+- Signed-in `/` uses `homeForRole`, so support and admin users go to `/support`
+  and `/admin`; customers and agents go to `/wallet`.
+- The register page cannot create agents or read `?role=agent`, so the agents CTA
+  points to `/register` and the gap is listed below.
+- The preview amounts are strings in `landing.en.ts`; the total is computed with
+  `addMoney` and every amount is rendered through `formatEgp`.
+- The inline favicon uses `rgb(...)` and `white`, so it does not add a hex colour
+  outside `tokens.css`.
+
+### Known gaps
+
+- "Register as an agent" lands on the customer registration page. Agent accounts
+  are seeded or created by an administrator in this demo.
+- No visual regression or full browser E2E suite; the checks above were one-off
+  CDP runs against `vite preview`. No screen-reader session was run.
+- The global accent link colour remains 3.88:1 in the signed-in app. Landing
+  footer links use `--text-muted` so the public page meets 4.5:1.
+- Mock mode still resets its database on a full reload.
+
+### Next step
+
+None required for Task 8. A future task could add a real agent-invite flow and
+replace the one-off browser checks with a Playwright/axe smoke test.

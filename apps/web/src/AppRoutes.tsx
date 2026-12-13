@@ -13,6 +13,12 @@ import { AnonymousOnly, RequireAuth, RequireRole } from './features/auth/guards'
 import { CUSTOMER_ROLES, homeForRole } from './features/auth/roles'
 import { useAuth } from './features/auth/useAuth'
 
+const LandingPage = lazy(() =>
+  import('./features/landing/LandingPage').then((module) => ({
+    default: module.LandingPage,
+  })),
+)
+
 const SupportPage = lazy(() =>
   import('./pages/SupportPage').then((module) => ({
     default: module.SupportPage,
@@ -33,14 +39,29 @@ function RouteLoading() {
   )
 }
 
-function RoleHome() {
-  const { user } = useAuth()
-  return <Navigate to={homeForRole(user?.role)} replace />
+function LandingRoute() {
+  const { status, user } = useAuth()
+
+  if (status === 'loading') {
+    return <RouteLoading />
+  }
+
+  if (status === 'authenticated') {
+    return <Navigate to={homeForRole(user?.role)} replace />
+  }
+
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <LandingPage />
+    </Suspense>
+  )
 }
 
 export function AppRoutes() {
   return (
     <Routes>
+      <Route path="/" element={<LandingRoute />} />
+
       <Route element={<AnonymousOnly />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
@@ -48,8 +69,6 @@ export function AppRoutes() {
 
       <Route element={<RequireAuth />}>
         <Route element={<AppShell />}>
-          <Route path="/" element={<RoleHome />} />
-
           <Route element={<RequireRole roles={CUSTOMER_ROLES} />}>
             <Route path="/wallet" element={<WalletPage />} />
             <Route path="/pay" element={<PayPage />} />
