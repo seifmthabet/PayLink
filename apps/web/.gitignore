@@ -1,0 +1,11 @@
+node_modules
+dist
+coverage
+.vite
+*.local
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+.DS_Store
+src/api/schema.d.ts

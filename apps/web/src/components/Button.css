@@ -1,0 +1,67 @@
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  transition:
+    background-color 100ms ease-out,
+    border-color 100ms ease-out,
+    opacity 100ms ease-out;
+}
+
+.btn--primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.btn--primary:hover:not(:disabled) {
+  opacity: 0.88;
+}
+
+.btn--ghost {
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.btn--ghost:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.btn--danger {
+  background: var(--danger);
+  color: var(--on-danger);
+}
+
+.btn--danger:hover:not(:disabled) {
+  opacity: 0.88;
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+}
+
+/* A disabled choice is muted; a loading action stays recognisable. */
+.btn:disabled:not(.btn--loading) {
+  border-color: var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.btn--loading:disabled {
+  cursor: progress;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

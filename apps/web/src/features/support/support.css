@@ -1,0 +1,143 @@
+.support-lookup,
+.support-actions {
+  margin-block-start: 28px;
+}
+
+.support-heading {
+  font-size: 18px;
+  line-height: 24px;
+}
+
+.support-subheading {
+  margin-block: 22px 10px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.support-note {
+  margin-block-start: 6px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 19.5px;
+}
+
+.support-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-block-start: 14px;
+}
+
+.support-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.support-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-block-start: 18px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.support-payment {
+  margin-block-start: 24px;
+  padding-block-start: 18px;
+  border-block-start: 1px solid var(--border);
+}
+
+.support-payment__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.support-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 16px 24px;
+  margin-block-start: 18px;
+}
+
+.support-grid dt {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.support-grid dd {
+  margin: 4px 0 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.support-rows {
+  list-style: none;
+  border-block-start: 1px solid var(--border);
+}
+
+.support-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 10px;
+  border-block-end: 1px solid var(--border);
+}
+
+.support-row__main,
+.support-row__side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.support-row__side {
+  align-items: flex-end;
+  flex: none;
+}
+
+.support-row__meta {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.support-notice {
+  margin-block-start: 12px;
+}
+
+.support-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-subtle);
+}
+
+.support-confirm__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 500px) {
+  .support-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .support-row__side {
+    align-items: flex-start;
+  }
+}

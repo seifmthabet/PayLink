@@ -1,0 +1,36 @@
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.tag--gray {
+  background: var(--tag-gray-bg);
+  color: var(--on-tag-gray-bg);
+}
+
+.tag--green {
+  background: var(--tag-green-bg);
+  color: var(--on-tag-green-bg);
+}
+
+.tag--red {
+  background: var(--tag-red-bg);
+  color: var(--on-tag-red-bg);
+}
+
+.tag--yellow {
+  background: var(--tag-yellow-bg);
+  color: var(--on-tag-yellow-bg);
+}
+
+.tag--blue {
+  background: var(--tag-blue-bg);
+  color: var(--on-tag-blue-bg);
+}

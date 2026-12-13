@@ -1,0 +1,22 @@
+.error-state {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--danger);
+  border-radius: var(--radius);
+  background: var(--bg-subtle);
+}
+
+.error-state__title {
+  font-weight: 600;
+}
+
+.error-state__message {
+  margin-block-start: 4px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 19.5px;
+}
+
+.error-state__action {
+  margin-block-start: 12px;
+}
