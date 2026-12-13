@@ -96,4 +96,19 @@ describe('matchSettlementItems', () => {
 
     expect(result?.differences).toEqual(['STATUS_MISMATCH', 'AMOUNT_MISMATCH']);
   });
+
+  it('classifies UNKNOWN payments absent from the biller file as missing at the biller', () => {
+    const [result] = matchSettlementItems(
+      [],
+      [payment('pending', '12.00', 'UNKNOWN')],
+    );
+
+    expect(result).toMatchObject({
+      reference: 'pending',
+      paymentId: 'id-pending',
+      paymentStatus: 'UNKNOWN',
+      classification: 'DIFFERENCE',
+      differences: ['MISSING_AT_BILLER'],
+    });
+  });
 });

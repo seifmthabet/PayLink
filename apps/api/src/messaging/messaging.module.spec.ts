@@ -157,6 +157,10 @@ describe('MessagingModule & Topology', () => {
         DEAD_LETTER_QUEUES.requery,
         { durable: true },
       );
+      expect(amqpMocks.assertQueue).toHaveBeenCalledWith(
+        DEAD_LETTER_QUEUES.reconciliationRun,
+        { durable: true },
+      );
       expect(amqpMocks.bindQueue).toHaveBeenCalledWith(
         DEAD_LETTER_QUEUES.notification,
         DEAD_LETTER_EXCHANGE,
@@ -166,6 +170,11 @@ describe('MessagingModule & Topology', () => {
         DEAD_LETTER_QUEUES.requery,
         DEAD_LETTER_EXCHANGE,
         DEAD_LETTER_QUEUES.requery,
+      );
+      expect(amqpMocks.bindQueue).toHaveBeenCalledWith(
+        DEAD_LETTER_QUEUES.reconciliationRun,
+        DEAD_LETTER_EXCHANGE,
+        DEAD_LETTER_QUEUES.reconciliationRun,
       );
 
       expect(amqpMocks.assertQueue).toHaveBeenCalledWith(QUEUES.notification, {
@@ -192,6 +201,22 @@ describe('MessagingModule & Topology', () => {
         QUEUES.requery,
         EXCHANGES.jobs,
         QUEUES.requery,
+      );
+
+      expect(amqpMocks.assertQueue).toHaveBeenCalledWith(
+        QUEUES.reconciliationRun,
+        {
+          durable: true,
+          arguments: {
+            'x-dead-letter-exchange': DEAD_LETTER_EXCHANGE,
+            'x-dead-letter-routing-key': DEAD_LETTER_QUEUES.reconciliationRun,
+          },
+        },
+      );
+      expect(amqpMocks.bindQueue).toHaveBeenCalledWith(
+        QUEUES.reconciliationRun,
+        EXCHANGES.events,
+        QUEUES.reconciliationRun,
       );
     });
 

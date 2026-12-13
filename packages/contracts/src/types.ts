@@ -23,7 +23,21 @@ export const EXCHANGES = {
 export const QUEUES = {
   requery: "payment.requery",
   notification: "notification.payment",
+  reconciliationRun: "reconciliation.run",
 } as const;
+
+export const RECONCILIATION_RUN_EVENT = "reconciliation.run";
+
+export type ReconciliationRunRequested =
+  | {
+      businessDate: string;
+      initiatedBy: "SCHEDULED";
+    }
+  | {
+      businessDate: string;
+      initiatedBy: "ADMIN";
+      actorId: string;
+    };
 
 export interface Envelope<T> {
   messageId: string;

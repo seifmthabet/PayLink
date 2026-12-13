@@ -1,11 +1,14 @@
 import { z } from 'zod';
+import { isBusinessDate } from '../domain/business-date.js';
 
 export const businessDateSchema = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
-  .refine((value) => {
-    const date = new Date(`${value}T00:00:00.000Z`);
-    return (
-      !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
-    );
-  }, 'businessDate must be a valid calendar date.');
+  .refine(isBusinessDate, 'businessDate must be a valid calendar date.');
+
+export const reconciliationRunRequestSchema = z
+  .object({ businessDate: businessDateSchema })
+  .strict();
+
+export type ReconciliationRunRequest = z.infer<
+  typeof reconciliationRunRequestSchema
+>;

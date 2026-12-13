@@ -14,6 +14,10 @@ const BILLER_OUTCOME_STATUSES = [
   'FAILED',
   'REFUNDED',
 ] as const satisfies readonly PaymentStatus[];
+const RECONCILIATION_STATUSES = [
+  ...BILLER_OUTCOME_STATUSES,
+  'UNKNOWN',
+] as const satisfies readonly PaymentStatus[];
 
 @Injectable()
 export class DrizzlePaymentReconciliationReadAdapter implements PaymentReconciliationReadPort {
@@ -26,7 +30,7 @@ export class DrizzlePaymentReconciliationReadAdapter implements PaymentReconcili
       and(
         gte(payments.updatedAt, input.updatedAtFrom),
         lt(payments.updatedAt, input.updatedAtTo),
-        inArray(payments.status, [...BILLER_OUTCOME_STATUSES]),
+        inArray(payments.status, [...RECONCILIATION_STATUSES]),
       ),
     ];
     if (input.references.length > 0) {

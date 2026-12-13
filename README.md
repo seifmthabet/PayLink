@@ -125,6 +125,23 @@ Once the API service is running, the following HTTP endpoints are exposed on por
 
 - `GET /health` — Health check route returning `{ status, timestamp, checks: { database, rabbitmq } }` (`200` when healthy, `503` when dependencies are down)
 - `GET /docs` and `GET /docs-json` — Swagger UI and OpenAPI JSON specification
+- `POST /v1/admin/reconciliation/run` — Admin-only manual reconciliation trigger; requires a valid `businessDate` and returns `202 Accepted`
+
+## Settlement Reconciliation
+
+The API publishes a `reconciliation.run` event daily at 01:00 in `TZ_BUSINESS` (defaults to `Africa/Cairo`) for the previous calendar date in that timezone. The event is processed through the durable `reconciliation.run` queue; its consumer uses the read-only settlement report and sends `RECONCILED_NOT_FOUND` outcomes only for `UNKNOWN` payments missing from an ingested biller file. Payment and wallet state changes are handled by the Payments module's `BillerOutcomeHandler`.
+
+Administrators can queue a run for a specific date with:
+
+```http
+POST /v1/admin/reconciliation/run
+Authorization: Bearer <admin-token>
+Content-Type: application/json
+
+{"businessDate":"2026-12-12"}
+```
+
+See [docs/reconciliation.md](docs/reconciliation.md) for run behavior and operational details.
 
 ## Database Configuration
 
@@ -149,8 +166,8 @@ The RabbitMQ integration in `apps/api/src/messaging` consists of:
 - **Health Check:** Monitored using `rabbitmq-diagnostics -q ping` in Compose and checked via AMQP in `GET /health`
 - **Topology (declared automatically at startup):**
   - Exchanges: `paylink.events` (`topic`), `paylink.jobs` (`direct`), and `paylink.dlx` (`direct`)
-  - Queues: `notification.payment` (bound to `paylink.events`) and `payment.requery` (bound to `paylink.jobs`)
-  - Dead Letter Queues: `notification.payment.dlq` and `payment.requery.dlq` (bound to `paylink.dlx`)
+  - Queues: `notification.payment` (bound to `paylink.events`), `payment.requery` (bound to `paylink.jobs`), and `reconciliation.run` (bound to `paylink.events`)
+  - Dead Letter Queues: `notification.payment.dlq`, `payment.requery.dlq`, and `reconciliation.run.dlq` (bound to `paylink.dlx`)
   - Delayed Jobs: `RabbitMqJobScheduler` routes delayed jobs through per-delay TTL queues (`<queue>.delay.<delayMs>`) that dead-letter into `paylink.jobs` upon TTL expiration
 - **Driver Selection:** Uses `RabbitMqEventPublisher`, `RabbitMqJobScheduler`, and `RabbitMqMessageConsumer` when `RABBITMQ_URL` is set, and falls back to in-memory implementations when `RABBITMQ_URL` is omitted
 - **Transactional Outbox & Idempotent Consumers:** `src/modules/outbox` persists domain events in `messaging.outbox_messages` inside the caller's database transaction (`OUTBOX_WRITER`) and relays committed rows through `EVENT_PUBLISHER` using `FOR UPDATE SKIP LOCKED` when RabbitMQ is enabled. Consumers subscribe via `MESSAGE_CONSUMER` on dedicated consumer channels with `prefetch` (`RABBITMQ_PREFETCH`, default `10`) and manual ACKs, validate incoming `Envelope` payloads, atomically record `(consumer_name, message_id)` in `messaging.processed_messages` (`PROCESSED_MESSAGE_STORE`) within the same PostgreSQL transaction, apply bounded delayed retries (`<queue>.retry.delay.<ms>`), and route malformed or exhausted messages (`requeue=false`) to `.dlq` queues.

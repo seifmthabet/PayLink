@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { AuthenticationModule, type Duration } from '@nestjs/authentication';
 import { AuthorizationModule } from '@nestjs/authorization';
+import { ScheduleModule } from '@nestjs/schedule';
 import { createObserveModule } from '@nestjs/observe';
 import { AuthModule } from './common/auth/auth.module.js';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter.js';
@@ -68,6 +69,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       }),
     }),
     AuthorizationModule.forRoot(),
+    ScheduleModule.forRoot(),
     DatabaseModule,
     MessagingModule,
     AuditModule,

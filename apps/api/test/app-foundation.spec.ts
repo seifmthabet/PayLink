@@ -351,6 +351,35 @@ describe('API Foundation (Auth, Roles, Validation, Error Filter, Swagger)', () =
     expect(undeclaredRes.body.code).toBe('FORBIDDEN');
   });
 
+  it('accepts a manual reconciliation run only for admins with a valid business date', async () => {
+    const adminToken = await issueToken('admin-1', Role.Admin);
+    const customerToken = await issueToken('cust-1', Role.Customer);
+
+    await request(app.getHttpServer())
+      .post('/v1/admin/reconciliation/run')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ businessDate: '2026-12-12' })
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .post('/v1/admin/reconciliation/run')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ businessDate: '2026-02-30' })
+      .expect(400);
+
+    const response = await request(app.getHttpServer())
+      .post('/v1/admin/reconciliation/run')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ businessDate: '2026-12-12' })
+      .expect(202);
+
+    expect(response.body).toMatchObject({
+      messageId: expect.stringMatching(/^reconciliation\.run:admin:/),
+      businessDate: '2026-12-12',
+      status: 'accepted',
+    });
+  });
+
   it('validates DTOs globally with whitelist stripping and consistent 400 error bodies', async () => {
     const validRes = await request(app.getHttpServer())
       .post('/test-foundation/validate')

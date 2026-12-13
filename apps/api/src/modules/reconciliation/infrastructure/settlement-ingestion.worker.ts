@@ -16,6 +16,7 @@ import {
   type SettlementIngestionOptions,
   type SettlementSourceClient,
 } from '../application/settlement-file.port.js';
+import { previousBusinessDate } from '../domain/business-date.js';
 
 @Injectable()
 export class SettlementIngestionWorker
@@ -97,28 +98,6 @@ export class SettlementIngestionWorker
       }),
     );
   }
-}
-
-function previousBusinessDate(now: Date, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat('en', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(now);
-  const values = Object.fromEntries(
-    parts
-      .filter((part) => part.type !== 'literal')
-      .map((part) => [part.type, part.value]),
-  );
-  const previous = new Date(
-    Date.UTC(
-      Number(values.year),
-      Number(values.month) - 1,
-      Number(values.day) - 1,
-    ),
-  );
-  return previous.toISOString().slice(0, 10);
 }
 
 function errorMessage(error: unknown): string {

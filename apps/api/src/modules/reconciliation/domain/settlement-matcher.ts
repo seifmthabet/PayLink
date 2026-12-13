@@ -24,6 +24,7 @@ export function matchSettlementItems(
     if (!payment) {
       return {
         reference: item.reference,
+        paymentId: null,
         classification: 'DIFFERENCE',
         settlementStatus: item.status,
         settlementAmount: item.amount,
@@ -47,6 +48,7 @@ export function matchSettlementItems(
 
     return {
       reference: item.reference,
+      paymentId: payment.id,
       classification: differences.length > 0 ? 'DIFFERENCE' : 'MATCHED',
       settlementStatus: item.status,
       settlementAmount: item.amount,
@@ -64,6 +66,7 @@ export function matchSettlementItems(
     ) {
       results.push({
         reference: payment.reference,
+        paymentId: payment.id,
         classification: 'DIFFERENCE',
         settlementStatus: null,
         settlementAmount: null,
@@ -90,7 +93,12 @@ function expectedPaymentStatus(
 }
 
 function isBillerOutcomeStatus(status: PaymentStatus): boolean {
-  return status === 'COMPLETED' || status === 'FAILED' || status === 'REFUNDED';
+  return (
+    status === 'COMPLETED' ||
+    status === 'FAILED' ||
+    status === 'REFUNDED' ||
+    status === 'UNKNOWN'
+  );
 }
 
 function sameAmount(left: string, right: string): boolean {

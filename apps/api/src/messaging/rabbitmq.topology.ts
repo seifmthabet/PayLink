@@ -6,6 +6,7 @@ export const DEAD_LETTER_EXCHANGE = 'paylink.dlx';
 export const DEAD_LETTER_QUEUES = {
   notification: `${QUEUES.notification}.dlq`,
   requery: `${QUEUES.requery}.dlq`,
+  reconciliationRun: `${QUEUES.reconciliationRun}.dlq`,
 } as const;
 
 export function delayQueueName(queue: string, delayMs: number): string {
@@ -41,6 +42,15 @@ export async function setupRabbitMqTopology(channel: Channel): Promise<void> {
     DEAD_LETTER_QUEUES.requery,
   );
 
+  await channel.assertQueue(DEAD_LETTER_QUEUES.reconciliationRun, {
+    durable: true,
+  });
+  await channel.bindQueue(
+    DEAD_LETTER_QUEUES.reconciliationRun,
+    DEAD_LETTER_EXCHANGE,
+    DEAD_LETTER_QUEUES.reconciliationRun,
+  );
+
   await channel.assertQueue(QUEUES.notification, {
     durable: true,
     arguments: {
@@ -58,6 +68,19 @@ export async function setupRabbitMqTopology(channel: Channel): Promise<void> {
     },
   });
   await channel.bindQueue(QUEUES.requery, EXCHANGES.jobs, QUEUES.requery);
+
+  await channel.assertQueue(QUEUES.reconciliationRun, {
+    durable: true,
+    arguments: {
+      'x-dead-letter-exchange': DEAD_LETTER_EXCHANGE,
+      'x-dead-letter-routing-key': DEAD_LETTER_QUEUES.reconciliationRun,
+    },
+  });
+  await channel.bindQueue(
+    QUEUES.reconciliationRun,
+    EXCHANGES.events,
+    QUEUES.reconciliationRun,
+  );
 }
 
 /**

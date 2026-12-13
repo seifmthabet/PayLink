@@ -17,6 +17,7 @@ export type ReconciliationDifference =
 
 export interface SettlementMatch {
   readonly reference: string;
+  readonly paymentId: string | null;
   readonly classification: 'MATCHED' | 'DIFFERENCE';
   readonly settlementStatus: 'PAID' | 'REFUSED' | null;
   readonly settlementAmount: string | null;
