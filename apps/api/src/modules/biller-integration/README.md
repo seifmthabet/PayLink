@@ -4,6 +4,9 @@ One adapter class per biller. Each adapter hides its biller's protocol (REST,
 XML, async callbacks, batch files) behind the `BillerAdapter` port, and the
 `BillerAdapterFactory` finds the right adapter by biller code.
 
+For the pattern rationale, refactoring prompt, critique and folder mapping,
+see the [Adapter and Factory pattern note](../../../../../docs/patterns/adapter-and-factory.md).
+
 ```text
 payment flow ──> BILLER_ADAPTER_FACTORY.forCode('ELECTROCO') ──> BillerAdapter
                                                                     │
