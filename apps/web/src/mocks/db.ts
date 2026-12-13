@@ -1,5 +1,6 @@
 import type {
   BillerDetails,
+  FeeRule,
   Payment,
   TopUp,
   User,
@@ -45,6 +46,7 @@ export interface MockSeed {
   transactions: Array<{ ownerId: string; entries: WalletTransaction[] }>
   payments: Payment[]
   billers: BillerDetails[]
+  feeRules: FeeRule[]
 }
 
 export const db = {
@@ -54,6 +56,7 @@ export const db = {
   topUps: new Map<string, MockTopUp>(),
   payments: [] as Payment[],
   billers: [] as BillerDetails[],
+  feeRules: [] as FeeRule[],
   inquiries: new Map<string, MockInquiry>(),
   paymentReplays: new Map<string, MockPaymentReplay>(),
   paymentBillerReferences: new Map<string, string>(),
@@ -95,6 +98,7 @@ export function resetMockDb(): void {
   db.topUps.clear()
   db.payments.splice(0, db.payments.length, ...seed.payments)
   db.billers.splice(0, db.billers.length, ...seed.billers)
+  db.feeRules.splice(0, db.feeRules.length, ...seed.feeRules)
   db.inquiries.clear()
   db.paymentReplays.clear()
   db.paymentBillerReferences.clear()

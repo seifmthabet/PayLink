@@ -1,6 +1,8 @@
-import { EmptyState } from '../components/EmptyState'
 import { PageTitle } from '../components/PageTitle'
 import { en } from '../i18n/en'
+import { AccountActions } from '../features/support/AccountActions'
+import { SupportSearch } from '../features/support/SupportSearch'
+import '../features/support/support.css'
 
 const strings = en.pages.support
 
@@ -8,10 +10,8 @@ export function SupportPage() {
   return (
     <>
       <PageTitle title={strings.title} description={strings.description} />
-      <EmptyState
-        title={strings.emptyTitle}
-        description={strings.emptyDescription}
-      />
+      <SupportSearch />
+      <AccountActions />
     </>
   )
 }

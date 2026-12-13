@@ -60,7 +60,11 @@ apiClient.use({
   },
   onResponse({ request, response }) {
     if (response.status === 401 && request.headers.has('Authorization')) {
-      notifyUnauthorized()
+      const header = request.headers.get('Authorization') ?? ''
+      const failedToken = header.startsWith('Bearer ')
+        ? header.slice('Bearer '.length)
+        : null
+      notifyUnauthorized(failedToken)
     }
     return response
   },

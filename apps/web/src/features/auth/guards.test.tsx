@@ -38,6 +38,30 @@ describe('auth guards', () => {
     ).toBeInTheDocument()
   })
 
+  it('stops a customer from opening the admin area', async () => {
+    await authenticateAs('customer@example.com')
+    renderApp(['/admin'])
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: en.auth.deniedTitle,
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('stops support from opening the admin area', async () => {
+    await authenticateAs('support@example.com')
+    renderApp(['/admin'])
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: en.auth.deniedTitle,
+      }),
+    ).toBeInTheDocument()
+  })
+
   it('clears the session and returns to login on a 401', async () => {
     saveToken('expired-token')
     renderApp(['/wallet'])

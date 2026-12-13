@@ -472,3 +472,92 @@ manual reload.
 
 Task 6: support payment lookup and any admin views, using the existing status
 map and timeline so support sees the same explanations as customers.
+
+## Task 6 — Support lookup and admin operations (done)
+
+### Done
+
+- `/support` (support role only) searches `GET /v1/support/payments/{reference}`
+  and shows the same status tag and explanation as the customer detail page,
+  plus amount, fee, total, biller/service, customer id, the `history` timeline,
+  ledger entries (entry type, wallet type, bucket, signed amount and time) and
+  notifications (channel, title, time and status tag). An unknown reference
+  gets a friendly, non-error message; other failures use the shared error state
+  with retry.
+- Account actions take a user UUID and a reason, validate them in place, then
+  show a two-step inline confirmation before calling
+  `POST /v1/support/users/{id}/block` or `.../unblock`. A reason of at least
+  three characters is required for blocking. Success and failure are shown in
+  the existing `Toast`; the success message masks a phone number to its last
+  three digits (`maskPhone`), so the full number never reaches the DOM. No
+  `window.confirm`, `alert` or `prompt` is used.
+- `/admin` (admin role only) lists the biller catalog and toggles a biller
+  inline: disable calls `POST /v1/admin/billers/{id}/disable`, enable calls
+  `PATCH /v1/admin/billers/{id}` with `{ isActive: true }`, and the list is
+  updated from the returned biller. Each toggle needs an inline confirmation.
+- Fee rules come from `GET /v1/admin/fee-rules`. Fixed fees edit
+  `fixedAmount`; percentage rules edit the 0–1 rate and `minimumFee`; both
+  money fields go through `isValidAmount` from `src/lib/money.ts` and the rate
+  has its own 0–1 pattern. Invalid values render field errors and never reach
+  the API. A successful `PUT /v1/admin/fee-rules/{id}` shows a visible
+  “Saved” status. Tiered rules are displayed read-only.
+- Daily totals use the contract’s `GET /v1/admin/reports/daily-totals?date=`
+  endpoint, with a date picker, the six totals and the biller breakdown. The
+  report exists, so no “known gap” is needed for it.
+- Mocks: support block/unblock, admin fee-rule read/write, admin biller
+  update/disable, daily totals, and support-only ledger/notification rows on
+  payment detail. The mock biller catalog also accepts the admin role. Fee
+  rules were added to the seed and to the reset.
+- The API client now passes the token that actually failed to
+  `notifyUnauthorized`. A late 401 from a request sent with an older token can
+  no longer clear a newer session; this removed a real cross-test race.
+- Tests (28 files, 125 tests): support search success with history/ledger/
+  notifications, friendly not-found, reason required with no block request,
+  inline confirmation, masked phone and stored block; admin disable and
+  re-enable call the correct endpoints with confirmation, an invalid fixed fee
+  is rejected without a `PUT`, a valid fee saves and reports “Saved”; role
+  guards now cover customer/support against `/support` and `/admin`, and
+  support against `/admin`.
+
+### Verification
+
+- `pnpm --filter @paylink/web lint` — pass.
+- `pnpm --filter @paylink/web test` — pass (28 files, 125 tests).
+- `pnpm --filter @paylink/web build` — pass.
+- Dialog grep returns no `window.confirm`, `window.alert`, `window.prompt`
+  or bare `alert(` in `src`.
+- The only JavaScript number conversion in the new code is
+  `rateFromInput` in `src/features/admin/api.ts`; it converts a validated
+  0–1 rate, never a money amount.
+
+### Assumptions
+
+- The contract has no admin biller list. The screen reads `GET /v1/billers`,
+  the only list endpoint, and updates the cached row after a toggle. The mock
+  lets an admin read it; the real API currently allows only customer and agent,
+  so the screen shows a specific forbidden message there.
+- Percentages follow the API (`0..1`, `0.015` means 1.5%), not the brief’s
+  example of `1.5`.
+- Tiered rules are read-only because the task asked for fixed fee, minimum and
+  rate editing; the API still accepts tiered updates.
+- Daily totals live on `/admin` as a section rather than a separate route.
+- The support detail reuses `PaymentTimeline` and the Task 5 status source, so
+  support and customers see the same wording for the same status.
+
+### Known gaps
+
+- With no `GET /v1/admin/billers`, a biller disabled in an earlier session is
+  absent from the active catalog and reappears only after the API exposes an
+  admin list (or after a direct re-enable). The current session keeps the row
+  so both directions can be tested.
+- `PATCH /v1/admin/billers/{id}` cannot express a full edit form (name,
+  description) here; only the active flag is used.
+- The daily totals date is a plain `<input type="date">` and has no “today”
+  shortcut or timezone explanation beyond the business-date label.
+- Ledger and notification samples come from the mock; their presence and shape
+  follow `PaymentDetail`, not a dedicated support contract.
+
+### Next step
+
+Task 7: the final review pass, README/run instructions, and any remaining
+accessibility or responsive checks.

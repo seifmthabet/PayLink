@@ -19,7 +19,7 @@ export const billerHandlers = [
     if (!account) {
       return fail(request, 401, 'UNAUTHORIZED', 'Authentication is required.')
     }
-    if (!hasRole(account, ['customer', 'agent'])) {
+    if (!hasRole(account, ['customer', 'agent', 'admin'])) {
       return fail(request, 403, 'FORBIDDEN', 'This role cannot browse billers.')
     }
 

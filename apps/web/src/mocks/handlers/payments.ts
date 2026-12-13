@@ -85,6 +85,73 @@ function detailFor(payment: Payment, viewer: MockAccount): PaymentDetail {
     })
   }
 
+  const isSupport = viewer.user.role === 'support'
+  const reference = payment.reference ?? ''
+  const ledgerEntries: NonNullable<PaymentDetail['ledgerEntries']> = isSupport
+    ? [
+        {
+          id: crypto.randomUUID(),
+          reference,
+          walletId: payment.customerId ?? crypto.randomUUID(),
+          walletType: 'CUSTOMER',
+          entryType: 'PAYMENT_DEBIT',
+          bucket: 'AVAILABLE',
+          amount: payment.total ?? '0.00',
+          direction: 'debit',
+          currency: payment.currency ?? 'EGP',
+          description: 'Payment total',
+          createdAt,
+        },
+        {
+          id: crypto.randomUUID(),
+          reference,
+          walletId: crypto.randomUUID(),
+          walletType: 'PLATFORM_FEE',
+          entryType: 'FEE_CREDIT',
+          bucket: 'AVAILABLE',
+          amount: payment.fee ?? '0.00',
+          direction: 'credit',
+          currency: payment.currency ?? 'EGP',
+          description: 'Service fee',
+          createdAt: updatedAt,
+        },
+        {
+          id: crypto.randomUUID(),
+          reference,
+          walletId: crypto.randomUUID(),
+          walletType: 'BILLER_CLEARING',
+          entryType: 'BILLER_CREDIT',
+          bucket: 'AVAILABLE',
+          amount: payment.amount ?? '0.00',
+          direction: 'credit',
+          currency: payment.currency ?? 'EGP',
+          description: 'Bill amount for the biller',
+          createdAt: updatedAt,
+        },
+      ]
+    : []
+
+  const notifications: NonNullable<PaymentDetail['notifications']> = isSupport
+    ? [
+        {
+          id: crypto.randomUUID(),
+          type: 'sms',
+          title: 'Payment update',
+          message: `Payment ${reference} is ${status.toLowerCase()}.`,
+          status: 'sent',
+          createdAt,
+        },
+        {
+          id: crypto.randomUUID(),
+          type: 'email',
+          title: 'Receipt',
+          message: `Receipt for ${reference}.`,
+          status: 'undelivered',
+          createdAt: updatedAt,
+        },
+      ]
+    : []
+
   return {
     id: payment.id,
     reference: payment.reference,
@@ -115,15 +182,13 @@ function detailFor(payment: Payment, viewer: MockAccount): PaymentDetail {
     createdAt,
     updatedAt,
     history,
-    ledgerEntries: [],
+    ledgerEntries,
     eventPublications: [],
-    notifications: [],
+    notifications,
     ...(viewer.user.role === 'customer'
       ? {}
       : { commission: payment.commission }),
-    ...(viewer.user.role === 'support'
-      ? { customerId: payment.customerId }
-      : {}),
+    ...(isSupport ? { customerId: payment.customerId } : {}),
   }
 }
 

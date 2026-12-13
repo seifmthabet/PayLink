@@ -249,5 +249,32 @@ export function createSeed(): MockSeed {
         ],
       },
     ],
+    feeRules: [
+      {
+        id: 'dddddddd-1111-4111-8111-dddddddddddd',
+        billerCode: 'ELECTROCO',
+        serviceCode: 'prepaid',
+        type: 'fixed',
+        fixedAmount: '5.00',
+      },
+      {
+        id: 'dddddddd-2222-4222-8222-dddddddddddd',
+        billerCode: 'AQUACO',
+        serviceCode: 'water',
+        type: 'percentage',
+        percentage: 0.015,
+        minimumFee: '3.00',
+      },
+      {
+        id: 'dddddddd-3333-4333-8333-dddddddddddd',
+        billerCode: 'TOPUPNET',
+        serviceCode: 'airtime',
+        type: 'tiered',
+        tiers: [
+          { upTo: '100.00', fee: '2.00' },
+          { upTo: '20000.00', fee: '4.00' },
+        ],
+      },
+    ],
   }
 }

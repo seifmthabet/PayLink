@@ -53,8 +53,14 @@ export function subscribeToUnauthorized(
 /**
  * Called by the API client when a request that carried a token comes back 401.
  * The token is dropped immediately, even if no provider listener is mounted.
+ *
+ * A late response from a request sent with an older token must not end a newer
+ * session, so the failing token is compared before anything is cleared.
  */
-export function notifyUnauthorized(): void {
+export function notifyUnauthorized(failedToken: string | null): void {
+  if (failedToken === null || failedToken !== token) {
+    return
+  }
   clearToken()
   for (const listener of unauthorizedListeners) {
     listener()
