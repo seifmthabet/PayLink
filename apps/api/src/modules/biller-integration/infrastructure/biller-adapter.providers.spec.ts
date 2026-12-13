@@ -56,10 +56,12 @@ describe('registering a biller adapter', () => {
     }).compile();
 
     const factory = moduleRef.get<BillerAdapterFactory>(BILLER_ADAPTER_FACTORY);
+    const existingCodes = BILLER_ADAPTER_CLASSES.map(
+      (Adapter) => moduleRef.get(Adapter).code,
+    );
 
-    expect(factory.registeredCodes()).toContain(FAKE_BILLER_CODE);
-    expect(factory.registeredCodes()).toHaveLength(
-      BILLER_ADAPTER_CLASSES.length + 1,
+    expect(factory.registeredCodes()).toEqual(
+      [...existingCodes, FAKE_BILLER_CODE].sort(),
     );
   });
 
