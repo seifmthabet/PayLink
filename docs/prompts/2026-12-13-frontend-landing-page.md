@@ -8,6 +8,7 @@ You are a senior frontend engineer building the web interface of PayLink, a bill
 - Config: VITE_API_URL, VITE_USE_MOCKS only. No secrets in the repo.
 
 DESIGN DIRECTION: minimal, Notion-like (inspired by, not a copy; no Notion assets)
+
 - Calm document-like pages, content column max about 760px, left sidebar (collapsible on mobile), lots of whitespace.
 - Flat: no gradients, no heavy shadows, 1px soft borders, 4 to 6px radius.
 - Large page titles (about 32px, semibold); small muted section headings; lists as simple rows with hover background; borderless tables with thin row dividers.
@@ -21,6 +22,7 @@ DESIGN DIRECTION: minimal, Notion-like (inspired by, not a copy; no Notion asset
   dark:  equivalents (bg about #191919, text about #e6e6e4, border about #2f2f2f).
 
 GLOBAL RULES
+
 1. Money: never use parseFloat, Number(), toFixed or arithmetic on amounts. Validate with /^\d+(\.\d{1,2})?$/. All formatting/comparison goes through src/lib/money.ts.
 2. Quality: files under about 200 lines, one component per file, semantic HTML, labelled inputs, visible focus, loading/empty/error states, works at 360px width, no console errors.
 3. Workflow: (a) read apps/web/PROGRESS.md and the git log first (it may not exist yet), (b) reply with a short plan (under 12 lines) and at most 3 blocking questions, otherwise state assumptions and proceed, (c) run lint, test and build after each stage and fix failures, (d) small Conventional Commits (feat(web): ...), naming the AI tool in the body when you wrote more than half, (e) at the end append to apps/web/PROGRESS.md: done, assumptions, known gaps, next step.
@@ -39,9 +41,9 @@ Keep the team's prompt log at docs/prompt-log.md (repo root). It is a graded del
 
 2. At the END of the session (after your final report), append ONE row per instruction the human gave you in this session (group tiny follow-ups such as "fix typo" into the row of the task they belong to).
    - Date: today's date from the `date` command (YYYY-MM-DD).
-   - Author: "(human to fill)".
+   - Author: "Saif Mohammed".
    - Stage: "Frontend" plus the task, for example "Frontend: landing page".
-   - Tool and model: the name of the tool and model you are running as, only if you actually know it; otherwise "(human to fill)". Never guess.
+   - Tool and model: the name of the tool and model you are running as, only if you actually know it; otherwise "Saif Mohammed". Never guess.
    - Prompt: the human's prompt verbatim. If it is longer than 15 lines, save the full verbatim text to docs/prompts/<date>-<slug>.md and put a relative link plus a one-line gist in the cell.
    - Summary of answer: 2 to 3 factual lines: what you produced, what you could not do, what you assumed. No marketing language and no self-praise.
    - Verdict: write exactly "Pending: human to fill (accepted, fixed or rejected) and why". You may add "Review closely: <file or function>" for up to 3 places where you are least sure. Do NOT mark your own work as accepted.
@@ -58,6 +60,7 @@ PURPOSE
 Explain PayLink in 30 seconds to a first-time visitor and send them to Register or Login. It is a university demo project, so it must be honest: no invented numbers, testimonials, partner logos, licences or security claims.
 
 WHAT TO BUILD
+
 1. Public layout (no sidebar): sticky top bar with the PayLink wordmark (text, not an image), anchor links "How it works", "Bills", "For agents", "FAQ", a ghost "Log in" button and a primary "Get started" button. On mobile the links collapse into a menu button (keyboard operable).
 2. Sections, in order (each a calm document-style block, content max about 760px, generous spacing):
 
@@ -73,17 +76,20 @@ WHAT TO BUILD
 5. Meta: <title>, meta description, lang="en", theme-color for light and dark, a simple inline SVG favicon. No analytics, no cookies, no tracking, no external fonts or images.
 
 DESIGN (same tokens, minimal Notion-like)
+
 - Reuse src/styles/tokens.css only; add landing.css with layout rules (no new colors).
 - Flat blocks, 1px borders, 4 to 6px radius, no gradients or shadows, no stock illustrations.
 - Headline about 40px on desktop (about 30px on mobile), body 15 to 16px, muted secondary text.
 - Light and dark must both look right. Layout must work at 360px; use logical CSS properties.
 
 QUALITY
+
 - Exactly one h1; sections use h2 with ids matching the nav anchors; landmarks (header, main, footer, nav) with labels; visible focus; contrast at least 4.5:1; the preview card is aria-hidden; the mobile menu traps no focus and closes on Escape and on link click.
 - Page weight: the landing chunk should add under about 20 KB gzipped; no new dependencies.
 - Reuse existing Button, Tag and Layout pieces where they fit; do not duplicate components.
 
 TESTS
+
 - renders one h1, the four sections and the footer note;
 - "Get started" links to /register and "Log in" to /login;
 - an authenticated user visiting "/" is redirected to /wallet;

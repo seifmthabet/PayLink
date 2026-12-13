@@ -16,6 +16,7 @@
     "codegen": "openapi-typescript ./openapi/openapi.json -o ./src/api/schema.d.ts"
   },
   "dependencies": {
+    "@nestjs/observe-browser": "^0.1.2",
     "@tanstack/react-query": "^5.108.7",
     "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",

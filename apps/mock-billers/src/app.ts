@@ -1,5 +1,5 @@
 import type { Server } from 'node:http';
-import { Router, type Express } from 'express';
+import { type Express } from 'express';
 import { loadConfig, type Config } from './config.js';
 import { createBillerApp, createControlApp } from './core/app.js';
 import { Clock } from './core/clock.js';
