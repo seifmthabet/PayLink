@@ -15,3 +15,21 @@ export {
 export type {
   AccountPaymentBlockSnapshot,
 } from './domain/account-payment-block.js';
+export {
+  FRAUD_ACCOUNT_LIMIT_PORT,
+  type FraudAccountLimitPort,
+  type ReserveAccountLimitInput,
+  type FinalizeAccountLimitInput,
+  type ReleaseAccountLimitInput,
+} from './application/account-limit.port.js';
+export {
+  ReserveAccountLimitUseCase,
+  type AccountLimitRepositoryPort,
+} from './application/reserve-account-limit.use-case.js';
+export {
+  evaluateAccountLimit,
+  parsePositiveLimit,
+  type AccountLimitDecision,
+  type AccountLimitUsage,
+  type AccountLimitType,
+} from './domain/account-limit.js';

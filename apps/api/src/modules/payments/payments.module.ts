@@ -57,6 +57,10 @@ import { DrizzleIdempotencyStore } from './infrastructure/drizzle-idempotency.st
 import { DrizzlePaymentOutcomeTransaction } from './infrastructure/drizzle-payment-outcome.transaction.js';
 import { DrizzlePaymentQueryAdapter } from './infrastructure/drizzle-payment-query.adapter.js';
 import { NestBillerOutcomeLogger } from './infrastructure/nest-biller-outcome.logger.js';
+import {
+  PAYMENT_LIMIT_USAGE_PORT,
+} from './application/payment-limit-usage.port.js';
+import { DrizzlePaymentLimitUsageAdapter } from './infrastructure/drizzle-payment-limit-usage.adapter.js';
 
 const CLOCK = Symbol('CLOCK');
 
@@ -71,6 +75,11 @@ const CLOCK = Symbol('CLOCK');
     { provide: CLOCK, useValue: new SystemClock() },
     { provide: SLEEPER, useValue: new TimeoutSleeper() },
     DrizzleIdempotencyStore,
+    DrizzlePaymentLimitUsageAdapter,
+    {
+      provide: PAYMENT_LIMIT_USAGE_PORT,
+      useExisting: DrizzlePaymentLimitUsageAdapter,
+    },
     { provide: IDEMPOTENCY_STORE, useExisting: DrizzleIdempotencyStore },
     DrizzlePaymentQueryAdapter,
     { provide: PAYMENT_QUERY_PORT, useExisting: DrizzlePaymentQueryAdapter },
@@ -161,6 +170,7 @@ const CLOCK = Symbol('CLOCK');
     BillerOutcomeHandler,
     PAYMENT_OUTCOME_HANDLER,
     PAYMENT_QUERY_PORT,
+    PAYMENT_LIMIT_USAGE_PORT,
   ],
 })
 export class PaymentsModule {}
