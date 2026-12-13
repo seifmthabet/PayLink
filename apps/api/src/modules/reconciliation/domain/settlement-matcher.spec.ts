@@ -38,7 +38,7 @@ describe('matchSettlementItems', () => {
         item('status-mismatch', '100.00'),
         item('amount-mismatch', '100.00'),
         item('missing-in-paylink', '100.00'),
-        item('failed-listed', '25.00', 'REFUSED'),
+        item('failed-listed', '25.00'),
       ],
       [
         payment('matched', '100.00'),
@@ -80,7 +80,7 @@ describe('matchSettlementItems', () => {
         expect.objectContaining({
           reference: 'failed-listed',
           classification: 'DIFFERENCE',
-          differences: ['FAILED_BUT_LISTED'],
+          differences: ['STATUS_MISMATCH', 'FAILED_BUT_LISTED'],
           supportFlagged: true,
         }),
       ]),
