@@ -1,0 +1,451 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "886a4288-eae1-4e58-9696-da43a6a2af62",
+  "prevIds": [
+    "3d6b539a-3c0f-4bbb-908c-3c3a22af70db"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "fraud",
+        "account_limit_accounts"
+      ],
+      "writes": [
+        "s|tbl|fraud.account_limit_accounts",
+        "n|tbl|fraud.account_limit_accounts",
+        "e|tbl|fraud.account_limit_accounts",
+        "n|rel|fraud.account_limit_accounts",
+        "n|type|fraud.account_limit_accounts",
+        "n|rel|fraud.account_limit_accounts_pkey"
+      ],
+      "reads": [
+        "n|sch|fraud"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "fraud",
+        "account_limit_reservations"
+      ],
+      "writes": [
+        "s|tbl|fraud.account_limit_reservations",
+        "n|tbl|fraud.account_limit_reservations",
+        "e|tbl|fraud.account_limit_reservations",
+        "n|rel|fraud.account_limit_reservations",
+        "n|type|fraud.account_limit_reservations",
+        "n|rel|fraud.account_limit_reservations_pkey"
+      ],
+      "reads": [
+        "n|sch|fraud"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "fraud",
+        "account_limit_reservations",
+        "fraud_account_limit_payment_uq"
+      ],
+      "writes": [
+        "s|idx|fraud.fraud_account_limit_payment_uq",
+        "n|idx|fraud.fraud_account_limit_payment_uq",
+        "e|idx|fraud.fraud_account_limit_payment_uq",
+        "n|rel|fraud.fraud_account_limit_payment_uq"
+      ],
+      "reads": [
+        "n|tbl|fraud.account_limit_reservations",
+        "n|sch|fraud",
+        "n|col|fraud.account_limit_reservations.payment_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "fraud",
+        "account_limit_reservations",
+        "fraud_account_limit_account_status_period_idx"
+      ],
+      "writes": [
+        "s|idx|fraud.fraud_account_limit_account_status_period_idx",
+        "n|idx|fraud.fraud_account_limit_account_status_period_idx",
+        "e|idx|fraud.fraud_account_limit_account_status_period_idx",
+        "n|rel|fraud.fraud_account_limit_account_status_period_idx"
+      ],
+      "reads": [
+        "n|tbl|fraud.account_limit_reservations",
+        "n|sch|fraud",
+        "n|col|fraud.account_limit_reservations.account_id",
+        "n|col|fraud.account_limit_reservations.status",
+        "n|col|fraud.account_limit_reservations.period_start"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "name": "account_limit_accounts",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "name": "account_limit_reservations",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "account_limit_accounts",
+        "name": "account_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "account_limit_accounts",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "account_limit_reservations",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "account_limit_reservations",
+        "name": "account_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "account_limit_reservations",
+        "name": "payment_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "account_limit_reservations",
+        "name": "amount",
+        "type": "numeric(19,2)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "account_limit_reservations",
+        "name": "account_type",
+        "type": "varchar(16)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "account_limit_reservations",
+        "name": "status",
+        "type": "varchar(16)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'ACTIVE'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "account_limit_reservations",
+        "name": "period_start",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "account_limit_reservations",
+        "name": "period_end",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "account_limit_reservations",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "account_limit_reservations",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "account_limit_reservations",
+        "name": "finalized_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "account_limit_reservations",
+        "name": "released_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "account_limit_reservations",
+        "name": "fraud_account_limit_payment_uq",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "payment_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "account_limit_reservations",
+        "name": "fraud_account_limit_account_status_period_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "account_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "period_start",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "account_limit_accounts",
+        "name": "account_limit_accounts_pkey",
+        "columns": [
+          "account_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "account_limit_reservations",
+        "name": "account_limit_reservations_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "account_limit_reservations",
+        "name": "fraud_account_limit_account_type_check",
+        "value": "\"account_type\" IN ('basic', 'verified')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "account_limit_reservations",
+        "name": "fraud_account_limit_status_check",
+        "value": "\"status\" IN ('ACTIVE', 'FINALIZED', 'RELEASED')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "fraud",
+        "table": "account_limit_reservations",
+        "name": "fraud_account_limit_amount_positive_ck",
+        "value": "\"amount\" > 0",
+        "entityType": "checks"
+      }
+    }
+  ]
+}
