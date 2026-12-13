@@ -41,5 +41,10 @@ export type {
   IdempotencyStore,
   StoredResponse,
 } from './application/idempotency-store.port.js';
+export {
+  PAYMENT_LIMIT_USAGE_PORT,
+  type PaymentLimitUsagePort,
+  type PaymentLimitUsageTransaction,
+} from './application/payment-limit-usage.port.js';
 export { computeRequestHash } from './application/request-hash.js';
 export type { RequestFingerprint } from './application/request-hash.js';

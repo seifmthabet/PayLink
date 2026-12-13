@@ -5,3 +5,8 @@ export {
 } from './application/get-current-account.service.js';
 export { LoginService, type LoginInput } from './application/login.service.js';
 export { RegisterCustomerService, type RegisterCustomerInput } from './application/register-customer.service.js';
+export {
+  ACCOUNT_VERIFICATION_PORT,
+  type AccountVerificationPort,
+  type AccountVerificationView,
+} from './application/account-verification.port.js';
