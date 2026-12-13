@@ -55,26 +55,29 @@ describeBillerAdapterContract('ElectroCo v1', async () => {
 });
 ```
 
-No other module changes. `test/contracts/fake-biller.adapter.ts` is a complete
-example in one small class.
+For adapters with no durable dependencies, these are the only registration
+steps. NetCo is the exception: it also wires a PostgreSQL-backed batch store and
+worker in `BillerIntegrationModule`. `test/contracts/fake-biller.adapter.ts`
+is a complete example in one small class.
 
 ## Implemented adapters
 
-| Biller | Class | Protocol | Status |
-|---|---|---|---|
-| ElectroCo v1 | `infrastructure/electroco/electroco-v1.adapter.ts` | REST, JSON | done (P2-30) |
-| AquaCo | | SOAP-style XML | P2-31 |
-| TopUpNet | | REST, JSON, async | P2-32 |
+| Biller       | Class                                              | Protocol          | Status       |
+| ------------ | -------------------------------------------------- | ----------------- | ------------ |
+| ElectroCo v1 | `infrastructure/electroco/electroco-v1.adapter.ts` | REST, JSON        | done (P2-30) |
+| AquaCo       | `infrastructure/aquaco/aquaco.adapter.ts`          | SOAP-style XML    | done (P2-31) |
+| TopUpNet     | `infrastructure/topupnet/topupnet.adapter.ts`       | REST, JSON, async | done (P2-32) |
+| NetCo        | `infrastructure/netco/netco.adapter.ts`            | daily CSV batch   | done (P2-34) |
 
 ### ElectroCo v1
 
 The wire contract is in `docs/design/electroco-v1-contract.md`. Settings come from
 the environment and are checked at startup:
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `ELECTROCO_BASE_URL` | `http://localhost:4001` | Where ElectroCo is. Compose sets `http://mock-billers:4001`. |
-| `ELECTROCO_TIMEOUT_MS` | `10000` | How long to wait before the answer is `TIMEOUT` (FR-13). |
+| Variable               | Default                 | Meaning                                                      |
+| ---------------------- | ----------------------- | ------------------------------------------------------------ |
+| `ELECTROCO_BASE_URL`   | `http://localhost:4001` | Where ElectroCo is. Compose sets `http://mock-billers:4001`. |
+| `ELECTROCO_TIMEOUT_MS` | `10000`                 | How long to wait before the answer is `TIMEOUT` (FR-13).     |
 
 The adapter spec runs the shared contract suite against an in-process stub on every
 test run. To run the same suite against the real mock in `apps/mock-billers`:
@@ -84,3 +87,66 @@ docker compose up -d mock-billers
 $env:ELECTROCO_MOCK_URL = "http://localhost:4001"
 pnpm exec vitest run --config ./vitest.config.e2e.ts test/electroco-mock.e2e-spec.ts
 ```
+
+### AquaCo
+
+AquaCo uses SOAP-style XML at `POST /ws`. The adapter serializes and parses the
+XML internally and returns only canonical `BillerAdapter` results. It maps
+`AQ-101`, `AQ-102`, and `AQ-103` to invalid-account, amount-not-accepted, and
+already-paid refusals; other AquaCo error codes map to a generic refusal.
+Timeouts and ambiguous server responses remain `TIMEOUT`, while connection
+refusals are definitive `BILLER_UNAVAILABLE` results. Its 10-second default
+timeout accommodates AquaCo's 2–4 second response delay.
+
+| Variable            | Default                 | Meaning                                                        |
+| ------------------- | ----------------------- | -------------------------------------------------------------- |
+| `AQUACO_BASE_URL`   | `http://localhost:4002` | Where AquaCo is. Compose sets `http://mock-billers:4002`.      |
+| `AQUACO_TIMEOUT_MS` | `10000`                 | How long to wait for the full SOAP response (1 to 120 000 ms). |
+
+### TopUpNet
+
+TopUpNet accepts a top-up at `POST /v1/topups` and answers `ACCEPTED_PENDING`;
+the API keeps the payment at `SENT_TO_BILLER` until the signed callback arrives.
+The callback route is `POST /v1/callbacks/topupnet`. It validates the HMAC-SHA256
+signature over the raw JSON request body, checks the payment reference, biller
+and amount, and applies the outcome through the payment outcome transaction.
+Duplicate `(biller, top-up id, status)` events are logged and acknowledged as
+no-ops. Callback identity and payment settlement commit atomically.
+
+| Variable                   | Default                                | Meaning |
+| -------------------------- | -------------------------------------- | ------- |
+| `TOPUPNET_BASE_URL`        | `http://localhost:4003`                | TopUpNet endpoint; Compose uses `http://mock-billers:4003`. |
+| `TOPUPNET_CALLBACK_URL`    | `http://localhost:3000/v1/callbacks/topupnet` | Callback URL sent with each top-up; Compose uses `http://api:3000/v1/callbacks/topupnet`. |
+| `TOPUPNET_CALLBACK_SECRET` | `test-secret-topupnet-callback`        | Shared HMAC secret. Set the same value in the API and mock; production requires at least 32 bytes. |
+| `TOPUPNET_TIMEOUT_MS`      | `10000`                                | Request timeout in milliseconds (1 to 120 000). |
+
+The adapter contract and callback event format are implemented by the local
+TopUpNet mock in `apps/mock-billers`. PostgreSQL integration tests verify that
+concurrent duplicate callbacks capture a hold and publish/audit only once.
+
+### NetCo
+
+NetCo has no live inquiry. `pay()` records an idempotent payment row in
+PostgreSQL and returns `ACCEPTED_PENDING`; it does not wait for the daily upload.
+The worker uploads each completed business day's CSV at the configured local
+time, polls the durable remote batch until its result is ready, validates that
+the result rows exactly match the uploaded references, and applies each
+confirmed outcome through `BillerOutcomeHandler`. Batch leases, upload files,
+remote batch IDs, parsed outcomes, and unapplied payment outcomes survive API
+restarts. Ambiguous uploads are retried with the same references, which the
+NetCo endpoint deduplicates.
+
+| Variable                         | Default                 | Meaning                                                                                            |
+| -------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------- |
+| `NETCO_BASE_URL`                 | `http://localhost:4004` | NetCo endpoint; Compose uses `http://mock-billers:4004`.                                           |
+| `NETCO_TIMEOUT_MS`               | `10000`                 | Timeout for an upload or result request (1 to 120 000 ms).                                         |
+| `NETCO_BATCH_UPLOAD_TIME`        | `00:00`                 | Daily upload time in 24-hour local business time.                                                  |
+| `TZ_BUSINESS`                    | `Africa/Cairo`          | IANA business timezone used to group and schedule daily files.                                     |
+| `NETCO_BATCH_POLL_INTERVAL_MS`   | `30000`                 | Result poll cadence.                                                                               |
+| `NETCO_BATCH_RETRY_DELAY_MS`     | `60000`                 | Base delay for ambiguous upload and result retries.                                                |
+| `NETCO_BATCH_MAX_RETRY_DELAY_MS` | `3600000`               | Maximum exponential retry delay.                                                                   |
+| `NETCO_BATCH_LEASE_MS`           | `180000`                | PostgreSQL work lease for multiple API instances and crash recovery; must exceed the HTTP timeout. |
+
+Apply the generated Drizzle migration before enabling the adapter. Daily queue
+rows are not uploaded until their business date has elapsed and the configured
+upload time has passed.

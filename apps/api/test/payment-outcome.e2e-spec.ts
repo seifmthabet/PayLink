@@ -16,7 +16,10 @@ import type { PaymentProps } from '../src/modules/payments/domain/payment.js';
 import { PaymentTrigger } from '../src/modules/payments/domain/payment-trigger.js';
 import { DrizzlePaymentOutcomeTransaction } from '../src/modules/payments/infrastructure/drizzle-payment-outcome.transaction.js';
 import { DrizzlePaymentRepository } from '../src/modules/payments/infrastructure/drizzle-payment.repository.js';
-import { WalletHoldService, WalletLedgerService } from '../src/modules/wallets/index.js';
+import {
+  WalletHoldService,
+  WalletLedgerService,
+} from '../src/modules/wallets/index.js';
 import { DrizzleWalletLedgerRepository } from '../src/modules/wallets/wallet-ledger/infrastructure/drizzle-wallet-ledger.repository.js';
 import {
   startPostgresTestDatabase,
@@ -400,9 +403,7 @@ describe('biller outcome handler (PostgreSQL)', () => {
   it('rejects a biller outcome on a durable FAILED row', async () => {
     const { payment } = await seedPayment('FAILED');
 
-    const result = await handler.applyBillerOutcome(
-      outcome(payment, 'FAILED'),
-    );
+    const result = await handler.applyBillerOutcome(outcome(payment, 'FAILED'));
 
     expect(result).toMatchObject({
       disposition: 'REJECTED',
@@ -467,6 +468,59 @@ describe('biller outcome handler (PostgreSQL)', () => {
       results.filter(
         (result) =>
           result.disposition === 'IGNORED' && result.reason === 'DUPLICATE',
+      ),
+    ).toHaveLength(1);
+    expect(
+      await rows(
+        `SELECT id FROM wallet.ledger_transactions WHERE reference = $1`,
+        [`capture:${payment.id}`],
+      ),
+    ).toHaveLength(1);
+    expect(
+      await rows(
+        `SELECT id FROM messaging.outbox_messages WHERE message_id = $1`,
+        [`payment-completed:${payment.id}`],
+      ),
+    ).toHaveLength(1);
+    expect(
+      await rows(
+        `SELECT id FROM audit.audit_log WHERE entity_id = $1 AND action = 'payment.outcome.applied'`,
+        [payment.id],
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('claims concurrent TopUpNet callback identities with one settlement', async () => {
+    const { payment } = await seedPayment('SENT_TO_BILLER');
+    const callbackOutcome = outcome(payment, 'COMPLETED', {
+      source: 'CALLBACK',
+      metadata: { billerReference: 'TN-E2E-1' },
+    });
+    const callback = {
+      billerCode: 'TOPUPNET',
+      externalReference: 'TN-E2E-1',
+      status: 'SUCCESS',
+      paymentId: payment.id,
+    };
+
+    const results = await Promise.all([
+      handler.applyBillerCallback(callbackOutcome, callback),
+      handler.applyBillerCallback(callbackOutcome, callback),
+    ]);
+
+    expect(
+      results.filter((result) => result.disposition === 'APPLIED'),
+    ).toHaveLength(1);
+    expect(
+      results.filter(
+        (result) =>
+          result.disposition === 'IGNORED' && result.reason === 'DUPLICATE',
+      ),
+    ).toHaveLength(1);
+    expect(
+      await rows(
+        `SELECT id FROM payments.biller_callback_events WHERE biller_code = $1 AND external_reference = $2 AND status = $3`,
+        ['TOPUPNET', 'TN-E2E-1', 'SUCCESS'],
       ),
     ).toHaveLength(1);
     expect(

@@ -9,6 +9,11 @@ services:
       DATABASE_URL: postgres://postgres:dev@db:5432/paylink
       RABBITMQ_URL: amqp://paylink:dev@rabbitmq:5672
       ELECTROCO_BASE_URL: http://mock-billers:4001
+      AQUACO_BASE_URL: http://mock-billers:4002
+      TOPUPNET_BASE_URL: http://mock-billers:4003
+      NETCO_BASE_URL: http://mock-billers:4004
+      TOPUPNET_CALLBACK_URL: http://api:3000/v1/callbacks/topupnet
+      TOPUPNET_CALLBACK_SECRET: ${TOPUPNET_CALLBACK_SECRET:-test-secret-topupnet-callback}
     ports:
       - "3000:3000"
     depends_on:
@@ -20,7 +25,7 @@ services:
         condition: service_completed_successfully
       mock-billers:
         condition: service_healthy
-  
+
   migrate:
     build:
       context: .
@@ -83,6 +88,7 @@ services:
       DB_PATH: /data/mock-billers.sqlite
       NETCO_PORT: "4004"
       TOPUPNET_CALLBACK_DELAY_MS: "5000"
+      TOPUPNET_CALLBACK_SECRET: ${TOPUPNET_CALLBACK_SECRET:-test-secret-topupnet-callback}
     volumes:
       - "mockdata:/data"
     healthcheck:

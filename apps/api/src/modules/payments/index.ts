@@ -18,10 +18,17 @@ export { PAYMENT_TRANSITIONS } from './domain/payment-transition-table.js';
 export type { PaymentTransitionTable } from './domain/payment-transition-table.js';
 export { BillerOutcomeHandler } from './application/biller-outcome.handler.js';
 export {
+  PAYMENT_QUERY_PORT,
+  type PaymentCoreView,
+  type PaymentQueryPort,
+} from './application/payment-query.port.js';
+export {
   BILLER_OUTCOME_LOGGER,
   PAYMENT_OUTCOME_HANDLER,
   PAYMENT_OUTCOME_TRANSACTION_PORT,
   type ApplyBillerOutcome,
+  type BillerCallbackEvent,
+  type BillerCallbackEventRepository,
   type BillerOutcomeLogger,
   type BillerOutcomeSettlement,
   type PaymentOutcomeRepository,
@@ -39,5 +46,10 @@ export type {
   IdempotencyStore,
   StoredResponse,
 } from './application/idempotency-store.port.js';
+export {
+  PAYMENT_LIMIT_USAGE_PORT,
+  type PaymentLimitUsagePort,
+  type PaymentLimitUsageTransaction,
+} from './application/payment-limit-usage.port.js';
 export { computeRequestHash } from './application/request-hash.js';
 export type { RequestFingerprint } from './application/request-hash.js';
