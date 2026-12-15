@@ -6,15 +6,16 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import {
-  SETTLEMENT_BILLER_CODES,
+  SETTLEMENT_SOURCE_REGISTRY,
+  type SettlementSourceRegistry,
+} from '../../biller-integration/index.js';
+import {
   SETTLEMENT_FILE_INGESTOR,
   SETTLEMENT_INGESTION_OPTIONS,
-  SETTLEMENT_SOURCE_CLIENT,
   SETTLEMENT_FILE_STORE,
   type SettlementFileIngestor,
   type SettlementFileStore,
   type SettlementIngestionOptions,
-  type SettlementSourceClient,
 } from '../application/settlement-file.port.js';
 
 @Injectable()
@@ -29,8 +30,8 @@ export class SettlementIngestionWorker
   constructor(
     @Inject(SETTLEMENT_FILE_STORE)
     private readonly store: SettlementFileStore,
-    @Inject(SETTLEMENT_SOURCE_CLIENT)
-    private readonly client: SettlementSourceClient,
+    @Inject(SETTLEMENT_SOURCE_REGISTRY)
+    private readonly sources: SettlementSourceRegistry,
     @Inject(SETTLEMENT_FILE_INGESTOR)
     private readonly ingestion: SettlementFileIngestor,
     @Inject(SETTLEMENT_INGESTION_OPTIONS)
@@ -77,17 +78,19 @@ export class SettlementIngestionWorker
     const businessDate = previousBusinessDate(now, this.options.timeZone);
 
     await Promise.all(
-      SETTLEMENT_BILLER_CODES.map(async (billerCode) => {
+      this.sources.sources.map(async (source) => {
         if (this.stopped) return;
+        const billerCode = source.billerCode;
 
         try {
           if (await this.store.hasFileForDate(billerCode, businessDate)) return;
-          const file = await this.client.fetch(billerCode, businessDate);
+          const file = await source.fetch(businessDate);
           await this.ingestion.ingest({
             billerCode,
             businessDate,
             fileName: file.fileName,
             content: file.content,
+            items: file.items,
           });
         } catch (error) {
           this.logger.warn(
