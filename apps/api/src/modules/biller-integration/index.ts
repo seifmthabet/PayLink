@@ -4,6 +4,10 @@ export {
   type BillerAdapter,
 } from './application/ports/biller-adapter.port.js';
 export type { BillerAdapterFactory } from './application/biller-adapter.factory.js';
+export type {
+  BillerCallbackEvent,
+  BillerCallbackStatus,
+} from './application/biller-callback.types.js';
 export {
   BILLER_CODE_PATTERN,
   REFUSAL_REASONS,
