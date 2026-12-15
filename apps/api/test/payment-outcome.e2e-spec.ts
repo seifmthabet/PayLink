@@ -499,7 +499,7 @@ describe('biller outcome handler (PostgreSQL)', () => {
     const callback = {
       billerCode: 'TOPUPNET',
       externalReference: 'TN-E2E-1',
-      status: 'SUCCESS',
+      status: 'COMPLETED',
       paymentId: payment.id,
     };
 
@@ -520,7 +520,7 @@ describe('biller outcome handler (PostgreSQL)', () => {
     expect(
       await rows(
         `SELECT id FROM payments.biller_callback_events WHERE biller_code = $1 AND external_reference = $2 AND status = $3`,
-        ['TOPUPNET', 'TN-E2E-1', 'SUCCESS'],
+        ['TOPUPNET', 'TN-E2E-1', 'COMPLETED'],
       ),
     ).toHaveLength(1);
     expect(

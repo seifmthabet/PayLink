@@ -420,9 +420,9 @@ describe('BillerOutcomeHandler', () => {
     const { transactions, settlement, handler, logger } =
       setup('SENT_TO_BILLER');
     const callback = {
-      billerCode: 'TOPUPNET',
+      billerCode: 'TESTBILLER',
       externalReference: 'TOPUP-1',
-      status: 'SUCCESS',
+      status: 'COMPLETED',
       paymentId: 'payment-1',
     };
     const callbackOutcome = outcome('COMPLETED', {
@@ -439,7 +439,7 @@ describe('BillerOutcomeHandler', () => {
       reason: 'DUPLICATE',
     });
     expect(transactions.callbackEventKeys).toEqual(
-      new Set(['TOPUPNET:TOPUP-1:SUCCESS']),
+      new Set(['TESTBILLER:TOPUP-1:COMPLETED']),
     );
     expect(settlement.captures).toHaveLength(1);
     expect(logger.entries.at(-1)).toMatchObject({
