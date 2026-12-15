@@ -1,9 +1,15 @@
 import { useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '../../components/Button'
+import { Card } from '../../components/Card'
+import {
+  AmountDisplay,
+  ReferenceId,
+  StatusBanner,
+} from '../../components/Financial'
+import { Spinner } from '../../components/Spinner'
 import type { Payment } from '../../api/types'
 import { en } from '../../i18n/en'
-import { formatEgp } from '../../lib/money'
 import type { PaymentOutcomeState } from './outcome'
 
 const strings = en.pages.pay.outcome
@@ -23,25 +29,33 @@ function PaymentTotals({ payment }: { payment: Payment }) {
       {payment.reference ? (
         <div className="pay-totals__row">
           <dt>{strings.reference}</dt>
-          <dd className="money">{payment.reference}</dd>
+          <dd>
+            <ReferenceId value={payment.reference} />
+          </dd>
         </div>
       ) : null}
       {payment.amount ? (
         <div className="pay-totals__row">
           <dt>{strings.amount}</dt>
-          <dd className="money">{formatEgp(payment.amount)}</dd>
+          <dd>
+            <AmountDisplay value={payment.amount} />
+          </dd>
         </div>
       ) : null}
       {payment.fee ? (
         <div className="pay-totals__row">
           <dt>{strings.fee}</dt>
-          <dd className="money">{formatEgp(payment.fee)}</dd>
+          <dd>
+            <AmountDisplay value={payment.fee} />
+          </dd>
         </div>
       ) : null}
       {payment.total ? (
         <div className="pay-totals__row pay-totals__row--total">
           <dt>{strings.total}</dt>
-          <dd className="money">{formatEgp(payment.total)}</dd>
+          <dd>
+            <AmountDisplay value={payment.total} size="lg" />
+          </dd>
         </div>
       ) : null}
     </dl>
@@ -76,9 +90,6 @@ export function PaymentOutcome({
   const processingReference =
     outcome.kind === 'processing' ? outcome.payment.reference : undefined
 
-  // Paying replaces the review step with this result. Move focus to it so a
-  // keyboard or screen-reader user lands on the outcome instead of the top of
-  // the document. Processing redirects on its own, so it keeps the focus.
   useEffect(() => {
     if (outcome.kind === 'processing') {
       return
@@ -100,33 +111,170 @@ export function PaymentOutcome({
 
   if (outcome.kind === 'completed') {
     return (
-      <section
-        ref={resultRef}
-        tabIndex={-1}
-        className="pay-outcome"
-        aria-labelledby="pay-outcome-heading"
-        role="status"
-      >
-        <h2 className="pay-outcome__title" id="pay-outcome-heading">
-          {strings.completedTitle}
-        </h2>
-        <p className="pay-outcome__description">
-          {strings.completedDescription}
-        </p>
-        <PaymentTotals payment={outcome.payment} />
-        <div className="pay-actions">
-          <Button variant="ghost" onClick={onStartOver}>
-            {strings.startOver}
-          </Button>
-          <PaymentLink payment={outcome.payment} />
-        </div>
-      </section>
+      <Card variant="elevated">
+        <section
+          ref={resultRef}
+          tabIndex={-1}
+          className="pay-outcome"
+          aria-labelledby="pay-outcome-heading"
+          role="status"
+        >
+          <StatusBanner
+            tone="success"
+            title={strings.completedTitle}
+            description={strings.completedDescription}
+          />
+          <h2 className="sr-only" id="pay-outcome-heading">
+            {strings.completedTitle}
+          </h2>
+          <PaymentTotals payment={outcome.payment} />
+          <div className="pay-actions">
+            <Button variant="secondary" onClick={onStartOver}>
+              {strings.startOver}
+            </Button>
+            <PaymentLink payment={outcome.payment} />
+          </div>
+        </section>
+      </Card>
     )
   }
 
   if (outcome.kind === 'failed' || outcome.kind === 'refunded') {
     const refunded = outcome.kind === 'refunded'
+    const title = refunded ? strings.refundedTitle : strings.failedTitle
     return (
+      <Card variant="elevated">
+        <section
+          ref={resultRef}
+          tabIndex={-1}
+          className="pay-outcome"
+          aria-labelledby="pay-outcome-heading"
+          role="status"
+        >
+          <StatusBanner
+            tone={refunded ? 'info' : 'error'}
+            title={title}
+            description={outcome.payment.failureReason ?? strings.defaultFailure}
+          >
+            <p className="pay-outcome__bannerNote">{strings.moneyReturned}</p>
+          </StatusBanner>
+          <h2 className="sr-only" id="pay-outcome-heading">
+            {title}
+          </h2>
+          <PaymentTotals payment={outcome.payment} />
+          <div className="pay-actions">
+            <Button variant="secondary" onClick={onStartOver}>
+              {strings.startOver}
+            </Button>
+            <PaymentLink payment={outcome.payment} />
+          </div>
+        </section>
+      </Card>
+    )
+  }
+
+  if (outcome.kind === 'unknown') {
+    return (
+      <Card variant="elevated">
+        <section
+          ref={resultRef}
+          tabIndex={-1}
+          className="pay-outcome"
+          aria-labelledby="pay-outcome-heading"
+          role="status"
+        >
+          <StatusBanner
+            tone="unknown"
+            title={strings.unknownTitle}
+            description={strings.unknownDescription}
+          >
+            <p className="pay-outcome__bannerNote">{strings.unknownNote}</p>
+          </StatusBanner>
+          <h2 className="sr-only" id="pay-outcome-heading">
+            {strings.unknownTitle}
+          </h2>
+          <PaymentTotals payment={outcome.payment} />
+          <div className="pay-actions">
+            <Link className="btn btn--secondary" to="/payments">
+              {strings.checkPayments}
+            </Link>
+            <PaymentLink payment={outcome.payment} />
+          </div>
+        </section>
+      </Card>
+    )
+  }
+
+  if (outcome.kind === 'rejected') {
+    return (
+      <Card variant="elevated">
+        <section
+          ref={resultRef}
+          tabIndex={-1}
+          className="pay-outcome"
+          aria-labelledby="pay-outcome-heading"
+          role="alert"
+        >
+          <StatusBanner
+            tone="error"
+            role="alert"
+            title={strings.rejectedTitle}
+            description={outcome.message}
+          >
+            <p className="pay-outcome__bannerNote">{strings.nothingCharged}</p>
+          </StatusBanner>
+          <h2 className="sr-only" id="pay-outcome-heading">
+            {strings.rejectedTitle}
+          </h2>
+          {outcome.requestId ? (
+            <p className="pay-outcome__meta">
+              <span>{strings.requestId}</span>{' '}
+              <span className="mono-sm">{outcome.requestId}</span>
+            </p>
+          ) : null}
+          <div className="pay-actions">
+            <Link className="btn btn--secondary" to="/payments">
+              {strings.checkPayments}
+            </Link>
+            <Button onClick={onStartOver}>{strings.startOver}</Button>
+          </div>
+        </section>
+      </Card>
+    )
+  }
+
+  if (outcome.kind === 'network') {
+    return (
+      <Card variant="elevated">
+        <section
+          ref={resultRef}
+          tabIndex={-1}
+          className="pay-outcome"
+          aria-labelledby="pay-outcome-heading"
+          role="alert"
+        >
+          <StatusBanner
+            tone="warning"
+            role="alert"
+            title={strings.networkTitle}
+            description={outcome.message}
+          />
+          <h2 className="sr-only" id="pay-outcome-heading">
+            {strings.networkTitle}
+          </h2>
+          <div className="pay-actions">
+            <Link className="btn btn--secondary" to="/payments">
+              {strings.checkPayments}
+            </Link>
+            <Button onClick={onRetry}>{strings.tryAgain}</Button>
+          </div>
+        </section>
+      </Card>
+    )
+  }
+
+  return (
+    <Card variant="elevated">
       <section
         ref={resultRef}
         tabIndex={-1}
@@ -134,92 +282,25 @@ export function PaymentOutcome({
         aria-labelledby="pay-outcome-heading"
         role="status"
       >
-        <h2 className="pay-outcome__title" id="pay-outcome-heading">
-          {refunded ? strings.refundedTitle : strings.failedTitle}
+        <StatusBanner
+          tone="info"
+          title={strings.processingTitle}
+          description={strings.processing}
+        >
+          <div className="pay-outcome__processingRow">
+            <Spinner size="sm" decorative />
+            <span className="pay-outcome__bannerNote">
+              {en.common.loading}…
+            </span>
+          </div>
+        </StatusBanner>
+        <h2 className="sr-only" id="pay-outcome-heading">
+          {strings.processingTitle}
         </h2>
-        <p className="pay-outcome__description">
-          {outcome.payment.failureReason ?? strings.defaultFailure}
-        </p>
-        <p className="pay-outcome__note">{strings.moneyReturned}</p>
-        <PaymentTotals payment={outcome.payment} />
         <div className="pay-actions">
-          <Button variant="ghost" onClick={onStartOver}>
-            {strings.startOver}
-          </Button>
           <PaymentLink payment={outcome.payment} />
         </div>
       </section>
-    )
-  }
-
-  if (outcome.kind === 'rejected') {
-    return (
-      <section
-        ref={resultRef}
-        tabIndex={-1}
-        className="pay-outcome"
-        aria-labelledby="pay-outcome-heading"
-        role="alert"
-      >
-        <h2 className="pay-outcome__title" id="pay-outcome-heading">
-          {strings.rejectedTitle}
-        </h2>
-        <p className="pay-outcome__description">{outcome.message}</p>
-        <p className="pay-outcome__note">{strings.nothingCharged}</p>
-        {outcome.requestId ? (
-          <p className="pay-outcome__meta">
-            <span>{strings.requestId}</span>{' '}
-            <span className="money">{outcome.requestId}</span>
-          </p>
-        ) : null}
-        <div className="pay-actions">
-          <Link className="btn btn--ghost" to="/payments">
-            {strings.checkPayments}
-          </Link>
-          <Button onClick={onStartOver}>{strings.startOver}</Button>
-        </div>
-      </section>
-    )
-  }
-
-  if (outcome.kind === 'network') {
-    return (
-      <section
-        ref={resultRef}
-        tabIndex={-1}
-        className="pay-outcome"
-        aria-labelledby="pay-outcome-heading"
-        role="alert"
-      >
-        <h2 className="pay-outcome__title" id="pay-outcome-heading">
-          {strings.networkTitle}
-        </h2>
-        <p className="pay-outcome__description">{outcome.message}</p>
-        <div className="pay-actions">
-          <Link className="btn btn--ghost" to="/payments">
-            {strings.checkPayments}
-          </Link>
-          <Button onClick={onRetry}>{strings.tryAgain}</Button>
-        </div>
-      </section>
-    )
-  }
-
-  return (
-    <section
-      ref={resultRef}
-      tabIndex={-1}
-      className="pay-outcome"
-      aria-labelledby="pay-outcome-heading"
-      role="status"
-    >
-      <h2 className="pay-outcome__title" id="pay-outcome-heading">
-        {strings.processingTitle}
-      </h2>
-      <p className="pay-outcome__description">{strings.processing}</p>
-      <div className="pay-actions">
-        <PaymentLink payment={outcome.payment} />
-      </div>
-    </section>
+    </Card>
   )
 }

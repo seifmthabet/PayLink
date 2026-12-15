@@ -1,10 +1,12 @@
 import { useState } from 'react'
+import { Card } from '../../components/Card'
 import { ErrorState } from '../../components/ErrorState'
 import { Field } from '../../components/Field'
-import { Spinner } from '../../components/Spinner'
+import { AmountDisplay } from '../../components/Financial'
+import { SkeletonCard } from '../../components/Skeleton'
+import { Table } from '../../components/Table'
 import { userMessage } from '../../api/errors'
 import { en } from '../../i18n/en'
-import { formatEgp } from '../../lib/money'
 import { useDailyTotalsQuery } from './queries'
 
 const strings = en.pages.admin.totals
@@ -19,93 +21,131 @@ export function DailyTotals() {
   const report = query.data
 
   return (
-    <section className="admin-section" aria-labelledby="admin-totals">
-      <h2 className="admin-heading" id="admin-totals">
-        {strings.title}
-      </h2>
-      <p className="admin-note">{strings.description}</p>
-
-      <div className="admin-date">
-        <Field
-          label={strings.dateLabel}
-          type="date"
-          value={date}
-          onChange={(event) => setDate(event.target.value)}
-        />
-      </div>
-
-      {query.isPending ? (
-        <div className="admin-loading">
-          <Spinner size="sm" decorative />
-          <p>{en.common.loading}…</p>
+    <Card variant="elevated">
+      <section aria-labelledby="admin-totals">
+        <div className="admin-section__head admin-section__head--totals">
+          <div>
+            <h2 className="admin-heading" id="admin-totals">
+              {strings.title}
+            </h2>
+            <p className="admin-note">{strings.description}</p>
+          </div>
+          <div className="admin-date">
+            <Field
+              label={strings.dateLabel}
+              type="date"
+              value={date}
+              onChange={(event) => setDate(event.target.value)}
+            />
+          </div>
         </div>
-      ) : query.isError ? (
-        <ErrorState
-          message={userMessage(query.error)}
-          onRetry={() => {
-            void query.refetch()
-          }}
-        />
-      ) : report ? (
-        <>
-          <dl className="admin-totals">
-            <div>
-              <dt>{strings.totalPayments}</dt>
-              <dd className="money">{report.totalPayments ?? 0}</dd>
-            </div>
-            <div>
-              <dt>{strings.completed}</dt>
-              <dd className="money">{report.completedPayments ?? 0}</dd>
-            </div>
-            <div>
-              <dt>{strings.failed}</dt>
-              <dd className="money">{report.failedPayments ?? 0}</dd>
-            </div>
-            <div>
-              <dt>{strings.paymentAmount}</dt>
-              <dd className="money">
-                {formatEgp(report.totalPaymentAmount ?? '0.00')}
-              </dd>
-            </div>
-            <div>
-              <dt>{strings.fees}</dt>
-              <dd className="money">{formatEgp(report.totalFees ?? '0.00')}</dd>
-            </div>
-            <div>
-              <dt>{strings.commissions}</dt>
-              <dd className="money">
-                {formatEgp(report.totalCommissions ?? '0.00')}
-              </dd>
-            </div>
-          </dl>
 
-          {(report.billerBreakdown ?? []).length > 0 ? (
-            <ul className="admin-rows">
-              {(report.billerBreakdown ?? []).map((row) => (
-                <li className="admin-row" key={row.billerCode ?? 'unknown'}>
-                  <span className="admin-row__main">
-                    <span>{row.billerCode ?? strings.unknownBiller}</span>
-                    <span className="admin-row__meta">
-                      {strings.breakdown(
-                        row.payments ?? 0,
-                        row.failures ?? 0,
-                      )}
-                    </span>
-                  </span>
-                  <span className="admin-row__side">
-                    <span className="money">{formatEgp(row.fees ?? '0.00')}</span>
-                    <span className="admin-row__meta">
-                      {strings.feeLabel}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="admin-note">{strings.empty}</p>
-          )}
-        </>
-      ) : null}
-    </section>
+        {query.isPending ? (
+          <div className="admin-loading">
+            <SkeletonCard rows={3} />
+          </div>
+        ) : query.isError ? (
+          <div className="admin-notice">
+            <ErrorState
+              message={userMessage(query.error)}
+              onRetry={() => {
+                void query.refetch()
+              }}
+            />
+          </div>
+        ) : report ? (
+          <>
+            <dl className="admin-totals">
+              <div className="admin-stat">
+                <dt>{strings.totalPayments}</dt>
+                <dd className="admin-stat__num tabular">
+                  {report.totalPayments ?? 0}
+                </dd>
+              </div>
+              <div className="admin-stat">
+                <dt>{strings.completed}</dt>
+                <dd className="admin-stat__num admin-stat__num--success tabular">
+                  {report.completedPayments ?? 0}
+                </dd>
+              </div>
+              <div className="admin-stat">
+                <dt>{strings.failed}</dt>
+                <dd className="admin-stat__num admin-stat__num--error tabular">
+                  {report.failedPayments ?? 0}
+                </dd>
+              </div>
+              <div className="admin-stat">
+                <dt>{strings.paymentAmount}</dt>
+                <dd>
+                  <AmountDisplay
+                    value={report.totalPaymentAmount ?? '0.00'}
+                    size="lg"
+                  />
+                </dd>
+              </div>
+              <div className="admin-stat">
+                <dt>{strings.fees}</dt>
+                <dd>
+                  <AmountDisplay value={report.totalFees ?? '0.00'} size="lg" />
+                </dd>
+              </div>
+              <div className="admin-stat">
+                <dt>{strings.commissions}</dt>
+                <dd>
+                  <AmountDisplay
+                    value={report.totalCommissions ?? '0.00'}
+                    size="lg"
+                  />
+                </dd>
+              </div>
+            </dl>
+
+            {(report.billerBreakdown ?? []).length > 0 ? (
+              <div className="admin-table-wrap">
+                <Table
+                  ariaLabel="Daily totals by biller"
+                  rows={report.billerBreakdown ?? []}
+                  getRowKey={(row) => row.billerCode ?? 'unknown'}
+                  columns={[
+                    {
+                      key: 'billerCode',
+                      header: 'Biller',
+                      render: (row) => (
+                        <span className="mono">
+                          {row.billerCode ?? strings.unknownBiller}
+                        </span>
+                      ),
+                    },
+                    {
+                      key: 'volume',
+                      header: 'Activity',
+                      render: (row) => (
+                        <span className="tabular">
+                          {strings.breakdown(
+                            row.payments ?? 0,
+                            row.failures ?? 0,
+                          )}
+                        </span>
+                      ),
+                    },
+                    {
+                      key: 'fees',
+                      header: strings.fees,
+                      align: 'end',
+                      numeric: true,
+                      render: (row) => (
+                        <AmountDisplay value={row.fees ?? '0.00'} />
+                      ),
+                    },
+                  ]}
+                />
+              </div>
+            ) : (
+              <p className="admin-note admin-notice">{strings.empty}</p>
+            )}
+          </>
+        ) : null}
+      </section>
+    </Card>
   )
 }

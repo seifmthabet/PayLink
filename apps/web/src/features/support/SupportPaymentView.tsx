@@ -1,7 +1,8 @@
+import { AmountDisplay, ReferenceId } from '../../components/Financial'
+import { Table } from '../../components/Table'
 import { Tag } from '../../components/Tag'
 import type { PaymentDetail } from '../../api/types'
 import { en } from '../../i18n/en'
-import { formatEgp } from '../../lib/money'
 import { formatPaymentDateTime } from '../payments/format'
 import { PaymentStatusTag } from '../payments/PaymentStatusTag'
 import { PaymentTimeline } from '../payments/PaymentTimeline'
@@ -11,10 +12,6 @@ const strings = en.pages.support
 
 interface SupportPaymentViewProps {
   payment: PaymentDetail
-}
-
-function signedAmount(direction: string | undefined, amount: string): string {
-  return `${direction === 'debit' ? '-' : '+'}${formatEgp(amount)}`
 }
 
 function notificationTone(status: string | undefined) {
@@ -34,7 +31,7 @@ export function SupportPaymentView({ payment }: SupportPaymentViewProps) {
         <div>
           <h2 className="support-heading">
             {strings.paymentTitle}{' '}
-            <span className="money">{payment.reference}</span>
+            <span className="mono">{payment.reference}</span>
           </h2>
           <p className="support-note">{view.explanation}</p>
         </div>
@@ -44,15 +41,21 @@ export function SupportPaymentView({ payment }: SupportPaymentViewProps) {
       <dl className="support-grid">
         <div>
           <dt>{strings.amount}</dt>
-          <dd className="money">{formatEgp(payment.amount ?? '0.00')}</dd>
+          <dd>
+            <AmountDisplay value={payment.amount ?? '0.00'} />
+          </dd>
         </div>
         <div>
           <dt>{strings.fee}</dt>
-          <dd className="money">{formatEgp(payment.fee ?? '0.00')}</dd>
+          <dd>
+            <AmountDisplay value={payment.fee ?? '0.00'} />
+          </dd>
         </div>
         <div>
           <dt>{strings.total}</dt>
-          <dd className="money">{formatEgp(payment.total ?? '0.00')}</dd>
+          <dd>
+            <AmountDisplay value={payment.total ?? '0.00'} size="lg" />
+          </dd>
         </div>
         <div>
           <dt>{strings.biller}</dt>
@@ -64,7 +67,9 @@ export function SupportPaymentView({ payment }: SupportPaymentViewProps) {
         {payment.customerId ? (
           <div>
             <dt>{strings.customer}</dt>
-            <dd className="money">{payment.customerId}</dd>
+            <dd>
+              <ReferenceId value={payment.customerId} />
+            </dd>
           </div>
         ) : null}
       </dl>
@@ -83,27 +88,53 @@ export function SupportPaymentView({ payment }: SupportPaymentViewProps) {
         {ledger.length === 0 ? (
           <p className="support-note">{strings.ledgerEmpty}</p>
         ) : (
-          <ul className="support-rows">
-            {ledger.map((entry, index) => (
-              <li className="support-row" key={entry.id ?? index}>
-                <span className="support-row__main">
-                  <span>{entry.entryType ?? strings.unknownValue}</span>
+          <Table
+            ariaLabel={strings.ledgerTitle}
+            rows={ledger}
+            getRowKey={(entry, index) => entry.id ?? `ledger-${index}`}
+            columns={[
+              {
+                key: 'entryType',
+                header: 'Entry',
+                render: (entry) => (
+                  <span className="mono-sm">
+                    {entry.entryType ?? strings.unknownValue}
+                  </span>
+                ),
+              },
+              {
+                key: 'wallet',
+                header: 'Wallet & bucket',
+                render: (entry) => (
                   <span className="support-row__meta">
                     {entry.walletType ?? strings.unknownValue} ·{' '}
                     {entry.bucket ?? strings.unknownValue}
                   </span>
-                </span>
-                <span className="support-row__side">
-                  <span className="money">
-                    {signedAmount(entry.direction, entry.amount ?? '0.00')}
-                  </span>
-                  <span className="support-row__meta">
+                ),
+              },
+              {
+                key: 'createdAt',
+                header: 'Recorded',
+                render: (entry) => (
+                  <span className="support-row__meta tabular">
                     {formatPaymentDateTime(entry.createdAt)}
                   </span>
-                </span>
-              </li>
-            ))}
-          </ul>
+                ),
+              },
+              {
+                key: 'amount',
+                header: 'Amount',
+                align: 'end',
+                numeric: true,
+                render: (entry) => (
+                  <AmountDisplay
+                    value={entry.amount ?? '0.00'}
+                    signed={entry.direction === 'debit' ? 'debit' : 'credit'}
+                  />
+                ),
+              },
+            ]}
+          />
         )}
       </section>
 
@@ -125,7 +156,9 @@ export function SupportPaymentView({ payment }: SupportPaymentViewProps) {
                   <span className="support-row__meta">
                     {notification.title ?? ''}
                     {notification.title ? ' · ' : ''}
-                    {formatPaymentDateTime(notification.createdAt)}
+                    <span className="tabular">
+                      {formatPaymentDateTime(notification.createdAt)}
+                    </span>
                   </span>
                 </span>
                 <Tag tone={notificationTone(notification.status)}>

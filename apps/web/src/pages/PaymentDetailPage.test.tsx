@@ -20,9 +20,9 @@ describe('PaymentDetailPage', () => {
         name: /Payment PL-2026-00000042/,
       }),
     ).toBeInTheDocument()
-    expect(await screen.findByText('215.00 EGP')).toBeInTheDocument()
-    expect(screen.getByText('210.00 EGP')).toBeInTheDocument()
-    expect(screen.getByText('5.00 EGP')).toBeInTheDocument()
+    expect(await screen.findByText('EGP 215.00')).toBeInTheDocument()
+    expect(screen.getByText('EGP 210.00')).toBeInTheDocument()
+    expect(screen.getByText('EGP 5.00')).toBeInTheDocument()
     expect(screen.getByText(strings.biller)).toBeInTheDocument()
     expect(screen.getByText('ElectroCo')).toBeInTheDocument()
     expect(screen.getByText('Prepaid meter')).toBeInTheDocument()
@@ -62,7 +62,7 @@ describe('PaymentDetailPage', () => {
     await authenticateAs('customer@example.com')
     const { queryClient } = renderApp([`/payments/${reference}`])
 
-    expect(await screen.findByText('305.00 EGP')).toBeInTheDocument()
+    expect(await screen.findByText('EGP 305.00')).toBeInTheDocument()
     expect(
       screen.getByText(strings.status.sentToBiller.explanation),
     ).toBeInTheDocument()

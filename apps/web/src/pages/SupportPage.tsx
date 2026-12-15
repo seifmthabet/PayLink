@@ -10,8 +10,10 @@ export function SupportPage() {
   return (
     <>
       <PageTitle title={strings.title} description={strings.description} />
-      <SupportSearch />
-      <AccountActions />
+      <div className="support-layout">
+        <SupportSearch />
+        <AccountActions />
+      </div>
     </>
   )
 }

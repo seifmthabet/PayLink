@@ -1,4 +1,12 @@
+import { createElement } from 'react'
 import type { SidebarItem } from '../../components/Sidebar'
+import {
+  AdminIcon,
+  PayIcon,
+  PaymentsIcon,
+  SupportIcon,
+  WalletIcon,
+} from '../../components/Icons'
 import type { UserRole } from '../../api/types'
 import { en } from '../../i18n/en'
 
@@ -11,17 +19,21 @@ const ROLE_HOME: Record<UserRole, string> = {
 
 const ROLE_NAV: Record<UserRole, SidebarItem[]> = {
   customer: [
-    { label: en.nav.wallet, to: '/wallet' },
-    { label: en.nav.pay, to: '/pay' },
-    { label: en.nav.payments, to: '/payments' },
+    { label: en.nav.wallet, to: '/wallet', icon: createElement(WalletIcon, { size: 17 }) },
+    { label: en.nav.pay, to: '/pay', icon: createElement(PayIcon, { size: 17 }) },
+    { label: en.nav.payments, to: '/payments', icon: createElement(PaymentsIcon, { size: 17 }) },
   ],
   agent: [
-    { label: en.nav.wallet, to: '/wallet' },
-    { label: en.nav.pay, to: '/pay' },
-    { label: en.nav.payments, to: '/payments' },
+    { label: en.nav.wallet, to: '/wallet', icon: createElement(WalletIcon, { size: 17 }) },
+    { label: en.nav.pay, to: '/pay', icon: createElement(PayIcon, { size: 17 }) },
+    { label: en.nav.payments, to: '/payments', icon: createElement(PaymentsIcon, { size: 17 }) },
   ],
-  support: [{ label: en.nav.support, to: '/support' }],
-  admin: [{ label: en.nav.admin, to: '/admin' }],
+  support: [
+    { label: en.nav.support, to: '/support', icon: createElement(SupportIcon, { size: 17 }) },
+  ],
+  admin: [
+    { label: en.nav.admin, to: '/admin', icon: createElement(AdminIcon, { size: 17 }) },
+  ],
 }
 
 export const CUSTOMER_ROLES: UserRole[] = ['customer', 'agent']

@@ -5,8 +5,8 @@ import { addMoney, formatEgp } from '../../lib/money'
 const strings = landing.hero.preview
 
 /**
- * A flat, decorative example of the review screen. It is hidden from assistive
- * technology because the hero copy already explains the same flow.
+ * Decorative preview of the bill review card. Hidden from assistive tech
+ * because the hero copy explains the same workflow.
  */
 export function LandingPreview() {
   const total = addMoney(strings.amount, strings.fee)
@@ -15,8 +15,11 @@ export function LandingPreview() {
     <div className="landing-preview" aria-hidden="true">
       <div className="landing-preview__card">
         <div className="landing-preview__header">
-          <span className="landing-preview__biller">{strings.biller}</span>
-          <Tag tone="blue">{strings.status}</Tag>
+          <div>
+            <span className="landing-preview__biller">{strings.biller}</span>
+            <p className="landing-preview__ref mono-sm">{strings.reference}</p>
+          </div>
+          <Tag tone="green">{strings.status}</Tag>
         </div>
 
         <dl className="landing-preview__rows">

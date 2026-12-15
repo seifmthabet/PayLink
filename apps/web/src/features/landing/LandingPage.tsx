@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import '../../components/Button.css'
+import { CheckCircleIcon } from '../../components/Icons'
 import { landing } from '../../i18n/landing.en'
 import { LandingHeader } from './LandingHeader'
 import { LandingPreview } from './LandingPreview'
@@ -19,20 +20,24 @@ export function LandingPage() {
 
       <main id="main-content" className="landing-main">
         <section className="landing-hero" aria-labelledby="landing-hero-title">
-          <h1 id="landing-hero-title" className="landing-hero__title">
-            {strings.hero.title}
-          </h1>
-          <p className="landing-hero__description">
-            {strings.hero.description}
-          </p>
-          <div className="landing-hero__actions">
-            <Link className="btn btn--primary" to="/register">
-              {strings.hero.primary}
-            </Link>
-            <Link className="btn btn--ghost" to="/login">
-              {strings.hero.secondary}
-            </Link>
+          <div className="landing-hero__copy">
+            <p className="landing-hero__eyebrow">{strings.hero.eyebrow}</p>
+            <h1 id="landing-hero-title" className="landing-hero__title">
+              {strings.hero.title}
+            </h1>
+            <p className="landing-hero__description">
+              {strings.hero.description}
+            </p>
+            <div className="landing-hero__actions">
+              <Link className="btn btn--primary" to="/register">
+                {strings.hero.primary}
+              </Link>
+              <Link className="btn btn--secondary" to="/login">
+                {strings.hero.secondary}
+              </Link>
+            </div>
           </div>
+
           <LandingPreview />
         </section>
 
@@ -70,11 +75,13 @@ export function LandingPage() {
           <ul className="landing-bills">
             {strings.bills.items.map((item) => (
               <li className="landing-bill" key={item.name}>
-                <span className="landing-bill__emoji" aria-hidden="true">
-                  {item.emoji}
+                <span className="landing-bill__code mono-sm" aria-hidden="true">
+                  {item.code}
                 </span>
-                <span className="landing-bill__name">{item.name}</span>
-                <span className="landing-bill__detail">{item.detail}</span>
+                <div className="landing-bill__text">
+                  <span className="landing-bill__name">{item.name}</span>
+                  <span className="landing-bill__detail">{item.detail}</span>
+                </div>
               </li>
             ))}
           </ul>
@@ -92,7 +99,7 @@ export function LandingPage() {
             {strings.reliable.items.map((item) => (
               <li className="landing-point" key={item}>
                 <span className="landing-point__mark" aria-hidden="true">
-                  ✓
+                  <CheckCircleIcon size={18} />
                 </span>
                 <span>{item}</span>
               </li>
@@ -130,9 +137,6 @@ export function LandingPage() {
                 <summary
                   className="landing-faq__question"
                   onKeyDown={(event) => {
-                    // jsdom does not synthesise summary activation from keys.
-                    // Handle it explicitly, and suppress the native click so a
-                    // browser does not toggle twice.
                     if (
                       !event.repeat &&
                       (event.key === 'Enter' || event.key === ' ')

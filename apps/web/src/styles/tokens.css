@@ -1,60 +1,144 @@
 /**
- * Design tokens. This is the only file allowed to contain raw colour values.
- * Light and dark use the same token names so components never branch on theme.
+ * PayLink — Mediterranean Summer Design System tokens.
+ * This is the single source of truth for palette, surfaces, typography,
+ * spacing, radii, elevation, and motion. Components consume semantic tokens
+ * rather than raw hex values.
  */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
-  --bg: #ffffff;
-  --bg-subtle: #f7f6f3;
-  --bg-hover: #efeeeb;
-  --text: #37352f;
-  --text-muted: #767673;
-  --border: #e9e9e7;
+  /* Raw brand & coastal palette */
+  --color-deep-ocean: #126b72;
+  --color-sea-teal: #35afa7;
+  --color-aqua-mist: #ddf3ed;
+  --color-ocean-blue: #75c9d0;
+  --color-beach-sand: #f2e8d5;
+  --color-soft-cream: #faf8f1;
+  --color-deep-ink: #203638;
+  --color-muted-slate: #7d9190;
+  --color-success-brand: #329b78;
+  --color-coral: #e58a72;
+  --color-primary-30: #004f55;
+  --color-primary-90: #a4eff7;
+  --color-neutral-30: #344b4d;
+  --color-neutral-40: #4c6264;
+  --color-neutral-variant-90: #dae4e5;
+  --color-neutral-variant-95: #e8f3f4;
+  --color-success-30: #00513b;
+  --color-success-95: #bcffe1;
+  --color-coral-30: #763220;
+  --color-coral-95: #ffede9;
 
-  --accent: #2383e2;
-  --on-accent: #191919;
-  --danger: #d73c3c;
-  --on-danger: #030303;
-  --success: #0f7b6c;
+  /* Semantic light surface & foreground tokens (WCAG AA compliant) */
+  --primary: #126b72;
+  --on-primary: #ffffff;
+  --primary-hover: #004f55;
+  --primary-container: #ddf3ed;
+  --on-primary-container: #002022;
+
+  --secondary: #006a65;
+  --on-secondary: #ffffff;
+  --secondary-container: #f2e8d5;
+  --on-secondary-container: #203638;
+
+  --tertiary: #00696f;
+  --on-tertiary: #ffffff;
+  --tertiary-container: #c4faff;
+  --on-tertiary-container: #002022;
+
+  --surface: #faf8f1;
+  --on-surface: #203638;
+  --surface-container: #ffffff;
+  --surface-container-low: #f3f1ea;
+  --surface-container-high: #ebe1cf;
+  --on-surface-variant: #4c6264;
+
+  --outline: #4c6264;
+  --outline-variant: #dae4e5;
+
+  /* Semantic status pairs */
+  --error: #ba1a1a;
+  --on-error: #ffffff;
+  --error-container: #ffedea;
+  --on-error-container: #410002;
+
+  --warning: #944935;
+  --on-warning: #ffffff;
+  --warning-container: #ffede9;
+  --on-warning-container: #3c0800;
+
+  --success: #006c50;
   --on-success: #ffffff;
-  --warning: #cb912f;
-  --on-warning: #343434;
+  --success-container: #bcffe1;
+  --on-success-container: #002116;
 
-  --tag-gray-bg: #e3e2e0;
-  --on-tag-gray-bg: #37352f;
-  --tag-green-bg: #dbeddb;
-  --on-tag-green-bg: #37352f;
-  --tag-red-bg: #ffe2dd;
-  --on-tag-red-bg: #37352f;
-  --tag-yellow-bg: #fdecc8;
-  --on-tag-yellow-bg: #37352f;
-  --tag-blue-bg: #d3e5ef;
-  --on-tag-blue-bg: #37352f;
+  --unknown: #344b4d;
+  --on-unknown: #ffffff;
+  --unknown-container: #e8f3f4;
+  --on-unknown-container: #141d1e;
 
-  --radius-sm: 4px;
-  --radius: 5px;
-  --radius-md: 6px;
-  --content-width: 760px;
-  --sidebar-width: 220px;
+  /* Semantic aliases used across shared primitives */
+  --bg: var(--surface);
+  --bg-card: var(--surface-container);
+  --bg-subtle: var(--surface-container-low);
+  --bg-hover: var(--color-neutral-variant-95);
+  --text: var(--on-surface);
+  --text-muted: var(--on-surface-variant);
+  --border: var(--outline-variant);
+  --border-strong: var(--outline);
 
+  --accent: var(--primary);
+  --on-accent: var(--on-primary);
+  --danger: var(--error);
+  --on-danger: var(--on-error);
+
+  --tag-gray-bg: var(--unknown-container);
+  --on-tag-gray-bg: var(--on-unknown-container);
+  --tag-green-bg: var(--success-container);
+  --on-tag-green-bg: var(--on-success-container);
+  --tag-red-bg: var(--error-container);
+  --on-tag-red-bg: var(--on-error-container);
+  --tag-yellow-bg: var(--warning-container);
+  --on-tag-yellow-bg: var(--on-warning-container);
+  --tag-blue-bg: var(--primary-container);
+  --on-tag-blue-bg: var(--on-primary-container);
+  --tag-unknown-bg: var(--unknown-container);
+  --on-tag-unknown-bg: var(--on-unknown-container);
+
+  /* Typography */
+  --font-display: 'Manrope', -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Inter', -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Red Hat Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* 8px spacing system with 4px half-step */
   --space-xs: 4px;
   --space-sm: 8px;
-  --space-md: 12px;
-  --space-lg: 16px;
-  --space-xl: 24px;
-  --space-2xl: 36px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-section: 48px;
+  --page-margin: 24px;
 
-  --font-sans: -apple-system, 'Segoe UI', Roboto, sans-serif;
-}
+  /* Radii */
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-full: 9999px;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #191919;
-    --bg-subtle: #202020;
-    --bg-hover: #2c2c2c;
-    --text: #e6e6e4;
-    --text-muted: #9b9a97;
-    --border: #2f2f2f;
-  }
+  /* Layout */
+  --sidebar-width: 256px;
+  --content-width: 1120px;
+  --content-width-narrow: 440px;
+  --content-width-wide: 1280px;
+
+  /* Elevation */
+  --shadow-ambient: 0 2px 8px rgba(18, 107, 114, 0.05);
+  --shadow-focus: 0 0 0 3px rgba(18, 107, 114, 0.16);
+
+  /* Motion */
+  --motion-state: 100ms ease-out;
+  --motion-enter: 220ms cubic-bezier(0.2, 0, 0, 1);
+  --motion-exit: 150ms cubic-bezier(0.3, 0, 1, 1);
 }

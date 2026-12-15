@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { Button } from '../../components/Button'
+import { Card } from '../../components/Card'
 import { ErrorState } from '../../components/ErrorState'
 import { Field } from '../../components/Field'
-import { Spinner } from '../../components/Spinner'
+import { AmountDisplay } from '../../components/Financial'
+import { CheckCircleIcon } from '../../components/Icons'
+import { SkeletonCard } from '../../components/Skeleton'
 import { Tag } from '../../components/Tag'
 import { userMessage } from '../../api/errors'
 import type { FeeRule } from '../../api/types'
@@ -20,34 +23,44 @@ export function FeeRules() {
   const query = useFeeRulesQuery()
 
   return (
-    <section className="admin-section" aria-labelledby="admin-fees">
-      <h2 className="admin-heading" id="admin-fees">
-        {strings.title}
-      </h2>
-      <p className="admin-note">{strings.description}</p>
+    <Card variant="elevated">
+      <section aria-labelledby="admin-fees">
+        <div className="admin-section__head">
+          <div>
+            <h2 className="admin-heading" id="admin-fees">
+              {strings.title}
+            </h2>
+            <p className="admin-note">{strings.description}</p>
+          </div>
+        </div>
 
-      {query.isPending ? (
-        <div className="admin-loading">
-          <Spinner size="sm" decorative />
-          <p>{en.common.loading}…</p>
-        </div>
-      ) : query.isError ? (
-        <ErrorState
-          message={userMessage(query.error)}
-          onRetry={() => {
-            void query.refetch()
-          }}
-        />
-      ) : (query.data ?? []).length === 0 ? (
-        <p className="admin-note">{strings.empty}</p>
-      ) : (
-        <div className="admin-rules">
-          {(query.data ?? []).map((rule) => (
-            <FeeRuleForm key={rule.id ?? `${rule.billerCode}-${rule.serviceCode}`} rule={rule} />
-          ))}
-        </div>
-      )}
-    </section>
+        {query.isPending ? (
+          <div className="admin-loading">
+            <SkeletonCard rows={3} />
+          </div>
+        ) : query.isError ? (
+          <div className="admin-notice">
+            <ErrorState
+              message={userMessage(query.error)}
+              onRetry={() => {
+                void query.refetch()
+              }}
+            />
+          </div>
+        ) : (query.data ?? []).length === 0 ? (
+          <p className="admin-note admin-notice">{strings.empty}</p>
+        ) : (
+          <div className="admin-rules">
+            {(query.data ?? []).map((rule) => (
+              <FeeRuleForm
+                key={rule.id ?? `${rule.billerCode}-${rule.serviceCode}`}
+                rule={rule}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+    </Card>
   )
 }
 
@@ -111,11 +124,13 @@ function FeeRuleForm({ rule }: { rule: FeeRule }) {
   }
 
   return (
-    <article className="admin-rule">
+    <article className="admin-rule card card--action card--pad-md">
       <div className="admin-rule__head">
         <div>
           <h3 className="admin-subheading">{code || strings.unnamedRule}</h3>
-          <p className="admin-row__meta">{strings.ruleId(rule.id ?? '')}</p>
+          <p className="admin-row__meta mono-sm">
+            {strings.ruleId(rule.id ?? '')}
+          </p>
         </div>
         <Tag tone="blue">{strings.types[rule.type ?? 'fixed']}</Tag>
       </div>
@@ -163,12 +178,13 @@ function FeeRuleForm({ rule }: { rule: FeeRule }) {
           )}
 
           <div className="admin-rule__actions">
-            <Button type="submit" loading={mutation.isPending}>
+            <Button type="submit" size="sm" loading={mutation.isPending}>
               {strings.save}
             </Button>
             {saved ? (
               <span className="admin-saved" role="status">
-                {strings.saved}
+                <CheckCircleIcon size={14} />
+                <span>{strings.saved}</span>
               </span>
             ) : null}
             {mutation.isError ? (
@@ -191,7 +207,7 @@ function FeeRuleForm({ rule }: { rule: FeeRule }) {
                       ? strings.upTo(formatEgp(tier.upTo))
                       : strings.noLimit}
                   </span>
-                  <span className="money">{formatEgp(tier.fee ?? '0.00')}</span>
+                  <AmountDisplay value={tier.fee ?? '0.00'} />
                 </li>
               ))}
             </ul>

@@ -41,11 +41,11 @@ describe('PaymentsPage', () => {
     expect(
       (await screen.findAllByText('ElectroCo · Prepaid')).length,
     ).toBeGreaterThan(0)
-    expect(screen.getByText('215.00 EGP')).toBeInTheDocument()
+    expect(screen.getByText('EGP 215.00')).toBeInTheDocument()
     expect(screen.getByText('Paid')).toBeInTheDocument()
     expect(screen.getByText('5 Jan 2026')).toBeInTheDocument()
 
-    expect(screen.getByText('305.00 EGP')).toBeInTheDocument()
+    expect(screen.getByText('EGP 305.00')).toBeInTheDocument()
     expect(screen.getByText('Processing')).toBeInTheDocument()
 
     expect(

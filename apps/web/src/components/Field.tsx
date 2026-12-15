@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import type { InputHTMLAttributes } from 'react'
+import type { InputHTMLAttributes, ReactNode } from 'react'
 import './Field.css'
 
 export interface FieldProps
@@ -8,6 +8,8 @@ export interface FieldProps
   label: string
   hint?: string
   error?: string
+  leadingIcon?: ReactNode
+  trailingIcon?: ReactNode
 }
 
 export function Field({
@@ -15,6 +17,8 @@ export function Field({
   label,
   hint,
   error,
+  leadingIcon,
+  trailingIcon,
   className,
   ...inputProps
 }: FieldProps) {
@@ -27,7 +31,13 @@ export function Field({
     [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(' ') ||
     undefined
 
-  const classes = ['field__input', error ? 'field__input--invalid' : '', className]
+  const inputClasses = [
+    'field__input',
+    leadingIcon ? 'field__input--with-leading' : '',
+    trailingIcon ? 'field__input--with-trailing' : '',
+    error ? 'field__input--invalid' : '',
+    className,
+  ]
     .filter(Boolean)
     .join(' ')
 
@@ -36,13 +46,25 @@ export function Field({
       <label className="field__label" htmlFor={fieldId}>
         {label}
       </label>
-      <input
-        {...inputProps}
-        id={fieldId}
-        className={classes}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy}
-      />
+      <div className="field__control">
+        {leadingIcon ? (
+          <span className="field__icon field__icon--leading" aria-hidden="true">
+            {leadingIcon}
+          </span>
+        ) : null}
+        <input
+          {...inputProps}
+          id={fieldId}
+          className={inputClasses}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy}
+        />
+        {trailingIcon ? (
+          <span className="field__icon field__icon--trailing" aria-hidden="true">
+            {trailingIcon}
+          </span>
+        ) : null}
+      </div>
       {hint ? (
         <p className="field__hint" id={hintId}>
           {hint}

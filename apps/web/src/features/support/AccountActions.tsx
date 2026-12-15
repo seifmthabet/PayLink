@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { Button } from '../../components/Button'
+import { Card } from '../../components/Card'
 import { Field } from '../../components/Field'
+import { ShieldIcon } from '../../components/Icons'
 import { Toast } from '../../components/Toast'
 import type { ToastTone } from '../../components/Toast'
 import { userMessage } from '../../api/errors'
@@ -104,85 +106,100 @@ export function AccountActions() {
   }
 
   return (
-    <section className="support-actions" aria-labelledby="support-actions">
-      <h2 className="support-heading" id="support-actions">
-        {strings.actionsTitle}
-      </h2>
-      <p className="support-note">{strings.actionsDescription}</p>
-
-      {notice ? (
-        <div className="support-notice">
-          <Toast
-            tone={notice.tone}
-            message={notice.message}
-            onDismiss={() => setNotice(null)}
-          />
+    <Card variant="action" className="support-actions">
+      <section aria-labelledby="support-actions">
+        <div className="support-actions__header">
+          <span className="support-actions__icon" aria-hidden="true">
+            <ShieldIcon size={18} />
+          </span>
+          <div>
+            <h2 className="support-heading" id="support-actions">
+              {strings.actionsTitle}
+            </h2>
+            <p className="support-note">{strings.actionsDescription}</p>
+          </div>
         </div>
-      ) : null}
 
-      <form
-        className="support-form"
-        onSubmit={(event) => {
-          event.preventDefault()
-          start('block')
-        }}
-      >
-        <Field
-          label={strings.userIdLabel}
-          hint={strings.userIdHint}
-          value={userId}
-          error={errors.userId}
-          onChange={(event) => changeUserId(event.target.value)}
-          placeholder="11111111-1111-4111-8111-111111111111"
-          autoComplete="off"
-        />
-        <Field
-          label={strings.reasonLabel}
-          hint={strings.reasonHint}
-          value={reason}
-          error={errors.reason}
-          onChange={(event) => changeReason(event.target.value)}
-          maxLength={500}
-        />
+        {notice ? (
+          <div className="support-notice">
+            <Toast
+              tone={notice.tone}
+              message={notice.message}
+              onDismiss={() => setNotice(null)}
+            />
+          </div>
+        ) : null}
 
-        {confirm ? (
-          <div className="support-confirm" role="group" aria-label={strings.confirmLabel}>
-            <p>
-              {confirm === 'block'
-                ? strings.confirmBlock(userId.trim())
-                : strings.confirmUnblock(userId.trim())}
-            </p>
-            {confirm === 'block' ? (
-              <p className="support-note">{reason.trim()}</p>
-            ) : null}
-            <div className="support-confirm__buttons">
-              <Button
-                variant={confirm === 'block' ? 'danger' : 'primary'}
-                loading={mutation.isPending}
-                onClick={confirmAction}
-              >
+        <form
+          className="support-form"
+          onSubmit={(event) => {
+            event.preventDefault()
+            start('block')
+          }}
+        >
+          <Field
+            label={strings.userIdLabel}
+            hint={strings.userIdHint}
+            value={userId}
+            error={errors.userId}
+            onChange={(event) => changeUserId(event.target.value)}
+            placeholder="11111111-1111-4111-8111-111111111111"
+            autoComplete="off"
+          />
+          <Field
+            label={strings.reasonLabel}
+            hint={strings.reasonHint}
+            value={reason}
+            error={errors.reason}
+            onChange={(event) => changeReason(event.target.value)}
+            maxLength={500}
+          />
+
+          {confirm ? (
+            <div
+              className="support-confirm"
+              role="group"
+              aria-label={strings.confirmLabel}
+            >
+              <p className="support-confirm__title">
                 {confirm === 'block'
-                  ? strings.confirmBlockButton
-                  : strings.confirmUnblockButton}
+                  ? strings.confirmBlock(userId.trim())
+                  : strings.confirmUnblock(userId.trim())}
+              </p>
+              {confirm === 'block' ? (
+                <p className="support-note">{reason.trim()}</p>
+              ) : null}
+              <div className="support-confirm__buttons">
+                <Button
+                  variant={confirm === 'block' ? 'danger' : 'primary'}
+                  loading={mutation.isPending}
+                  onClick={confirmAction}
+                >
+                  {confirm === 'block'
+                    ? strings.confirmBlockButton
+                    : strings.confirmUnblockButton}
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={mutation.isPending}
+                  onClick={() => setConfirm(null)}
+                >
+                  {en.common.cancel}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="support-form__actions">
+              <Button variant="danger" type="submit">
+                {strings.block}
               </Button>
-              <Button
-                variant="ghost"
-                disabled={mutation.isPending}
-                onClick={() => setConfirm(null)}
-              >
-                {en.common.cancel}
+              <Button variant="secondary" onClick={() => start('unblock')}>
+                {strings.unblock}
               </Button>
             </div>
-          </div>
-        ) : (
-          <div className="support-form__actions">
-            <Button type="submit">{strings.block}</Button>
-            <Button variant="ghost" onClick={() => start('unblock')}>
-              {strings.unblock}
-            </Button>
-          </div>
-        )}
-      </form>
-    </section>
+          )}
+        </form>
+      </section>
+    </Card>
   )
 }

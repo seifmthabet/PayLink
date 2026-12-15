@@ -2,6 +2,7 @@
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   min-height: 100dvh;
+  background: var(--surface);
 }
 
 .layout__skip {
@@ -9,11 +10,13 @@
   inset-block-start: -48px;
   inset-inline-start: 12px;
   z-index: 50;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg);
-  color: var(--text);
+  padding: 8px 14px;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-md);
+  background: var(--surface-container);
+  color: var(--on-surface);
+  font-weight: 500;
+  box-shadow: var(--shadow-ambient);
 }
 
 .layout__skip:focus {
@@ -25,19 +28,40 @@
 }
 
 .layout__wordmark {
-  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--on-surface);
+}
+
+.layout__wordmarkMark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .layout__menu {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg);
-  color: var(--text);
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-md);
+  background: var(--surface-container);
+  color: var(--on-surface);
   font-size: 14px;
+  font-weight: 500;
+  transition: background-color var(--motion-state);
 }
 
 .layout__menu:hover {
@@ -49,20 +73,24 @@
   inset-block-start: 0;
   height: 100dvh;
   overflow-y: auto;
-  background: var(--bg-subtle);
-  border-inline-end: 1px solid var(--border);
+  background: var(--surface-container);
+  border-inline-end: 1px solid var(--outline-variant);
 }
 
 .layout__main {
   display: flex;
   justify-content: center;
   min-width: 0;
-  padding: 36px 32px;
+  padding: var(--space-xl) var(--space-xl) var(--space-section);
 }
 
 .layout__content {
   width: 100%;
   max-width: var(--content-width);
+}
+
+.layout__content--wide {
+  max-width: var(--content-width-wide);
 }
 
 .layout__scrim {
@@ -73,9 +101,10 @@
   display: none;
 }
 
-@media (max-width: 799px) {
+@media (max-width: 1023px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
   .layout__topbar {
@@ -86,9 +115,9 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 10px 16px;
-    border-block-end: 1px solid var(--border);
-    background: var(--bg);
+    padding: 12px var(--space-md);
+    border-block-end: 1px solid var(--outline-variant);
+    background: var(--surface-container);
   }
 
   .layout[data-sidebar-open='true'] .layout__topbar {
@@ -103,9 +132,10 @@
     width: min(84vw, 300px);
     visibility: hidden;
     transform: translateX(-100%);
+    box-shadow: var(--shadow-ambient);
     transition:
-      transform 0.18s ease,
-      visibility 0.18s ease;
+      transform var(--motion-enter),
+      visibility var(--motion-enter);
   }
 
   .layout__sidebar[data-open='true'] {
@@ -115,25 +145,23 @@
 
   .layout__close {
     position: absolute;
-    inset-block-start: 10px;
-    inset-inline-end: 10px;
+    inset-block-start: 16px;
+    inset-inline-end: 12px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
+    width: 32px;
+    height: 32px;
     padding: 0;
-    border: 0;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--text-muted);
-    font-size: 20px;
-    line-height: 1;
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius);
+    background: var(--surface-container);
+    color: var(--on-surface-variant);
   }
 
   .layout__close:hover {
     background: var(--bg-hover);
-    color: var(--text);
+    color: var(--on-surface);
   }
 
   [dir='rtl'] .layout__sidebar {
@@ -151,10 +179,20 @@
     display: block;
     padding: 0;
     border: 0;
-    background: color-mix(in srgb, var(--text) 18%, transparent);
+    background: color-mix(in srgb, var(--on-surface) 24%, transparent);
+    animation: layout-scrim-fade var(--motion-enter);
   }
 
   .layout__main {
-    padding: 24px 16px 56px;
+    padding: var(--space-lg) var(--space-md) var(--space-section);
+  }
+}
+
+@keyframes layout-scrim-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }

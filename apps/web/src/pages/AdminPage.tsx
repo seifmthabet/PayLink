@@ -11,9 +11,11 @@ export function AdminPage() {
   return (
     <>
       <PageTitle title={strings.title} description={strings.description} />
-      <AdminBillers />
-      <FeeRules />
-      <DailyTotals />
+      <div className="admin-stack">
+        <DailyTotals />
+        <AdminBillers />
+        <FeeRules />
+      </div>
     </>
   )
 }

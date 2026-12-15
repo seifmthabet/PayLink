@@ -2,66 +2,114 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 36px;
-  padding: 6px 14px;
+  gap: var(--space-sm);
+  min-height: 40px;
+  padding: 8px var(--space-md);
   border: 1px solid transparent;
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   background: transparent;
-  color: var(--text);
+  color: var(--on-surface);
+  font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 500;
   line-height: 20px;
+  text-decoration: none;
+  white-space: nowrap;
   transition:
-    background-color 100ms ease-out,
-    border-color 100ms ease-out,
-    opacity 100ms ease-out;
+    background-color var(--motion-state),
+    border-color var(--motion-state),
+    color var(--motion-state),
+    box-shadow var(--motion-state),
+    transform var(--motion-state);
+}
+
+.btn--sm {
+  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(0.5px);
 }
 
 .btn--primary {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--primary);
+  color: var(--on-primary);
 }
 
 .btn--primary:hover:not(:disabled) {
-  opacity: 0.88;
+  background: var(--primary-hover);
+  color: var(--on-primary);
+  text-decoration: none;
 }
 
+.btn--secondary,
 .btn--ghost {
-  border-color: var(--border);
-  color: var(--text);
+  border-color: var(--outline-variant);
+  background: var(--surface-container);
+  color: var(--on-surface);
 }
 
+.btn--secondary:hover:not(:disabled),
 .btn--ghost:hover:not(:disabled) {
+  border-color: var(--outline);
   background: var(--bg-hover);
+  color: var(--on-surface);
+  text-decoration: none;
 }
 
 .btn--danger {
-  background: var(--danger);
-  color: var(--on-danger);
+  background: var(--error);
+  color: var(--on-error);
 }
 
 .btn--danger:hover:not(:disabled) {
-  opacity: 0.88;
+  background: color-mix(in srgb, var(--error) 88%, #000);
+  color: var(--on-error);
+  text-decoration: none;
+}
+
+.btn--icon {
+  width: 40px;
+  min-width: 40px;
+  padding: 0;
+  border-color: var(--outline-variant);
+  background: var(--surface-container);
+  color: var(--on-surface-variant);
+}
+
+.btn--icon.btn--sm {
+  width: 32px;
+  min-width: 32px;
+}
+
+.btn--icon:hover:not(:disabled) {
+  border-color: var(--outline);
+  background: var(--bg-hover);
+  color: var(--on-surface);
 }
 
 .btn:disabled {
   cursor: not-allowed;
 }
 
-/* A disabled choice is muted; a loading action stays recognisable. */
+/* Disabled controls stay readable; loading buttons keep brand intent. */
 .btn:disabled:not(.btn--loading) {
-  border-color: var(--border);
-  background: var(--bg-subtle);
-  color: var(--text-muted);
-  opacity: 1;
+  border-color: var(--outline-variant);
+  background: var(--surface-container-low);
+  color: var(--on-surface-variant);
+  opacity: 0.72;
 }
 
 .btn--loading:disabled {
   cursor: progress;
+  opacity: 0.9;
 }
 
 .btn:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }

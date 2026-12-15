@@ -1,8 +1,10 @@
-import { Button } from '../components/Button'
+import { Link } from 'react-router-dom'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorState } from '../components/ErrorState'
+import { PayIcon, PaymentsIcon } from '../components/Icons'
 import { PageTitle } from '../components/PageTitle'
-import { Spinner } from '../components/Spinner'
+import { Pagination } from '../components/Pagination'
+import { SkeletonCard } from '../components/Skeleton'
 import { userMessage } from '../api/errors'
 import { en } from '../i18n/en'
 import { useBillersQuery } from '../features/pay/queries'
@@ -28,12 +30,21 @@ export function PaymentsPage() {
 
   return (
     <>
-      <PageTitle title={strings.title} description={strings.description} />
+      <PageTitle
+        title={strings.title}
+        description={strings.description}
+        actions={
+          <Link className="btn btn--primary" to="/pay">
+            <PayIcon size={16} />
+            <span>{en.nav.pay}</span>
+          </Link>
+        }
+      />
 
       {paymentsQuery.isPending ? (
-        <div className="payment-loading">
-          <Spinner size="sm" decorative />
-          <p>{en.common.loading}…</p>
+        <div className="payment-skeletons">
+          <SkeletonCard rows={2} />
+          <SkeletonCard rows={2} />
         </div>
       ) : listFailed ? (
         <ErrorState
@@ -45,8 +56,14 @@ export function PaymentsPage() {
         />
       ) : payments.length === 0 ? (
         <EmptyState
+          icon={<PaymentsIcon size={20} />}
           title={strings.emptyTitle}
           description={strings.emptyDescription}
+          action={
+            <Link className="btn btn--primary" to="/pay">
+              {en.nav.pay}
+            </Link>
+          }
         />
       ) : (
         <>
@@ -63,21 +80,15 @@ export function PaymentsPage() {
             </div>
           ) : null}
 
-          {paymentsQuery.hasNextPage ? (
-            <div className="payment-list__more">
-              <Button
-                variant="ghost"
-                loading={paymentsQuery.isFetchingNextPage}
-                onClick={() => {
-                  void paymentsQuery.fetchNextPage()
-                }}
-              >
-                {paymentsQuery.isFetchingNextPage
-                  ? strings.loadingMore
-                  : strings.loadMore}
-              </Button>
-            </div>
-          ) : null}
+          <Pagination
+            hasMore={paymentsQuery.hasNextPage}
+            loading={paymentsQuery.isFetchingNextPage}
+            label={strings.loadMore}
+            loadingLabel={strings.loadingMore}
+            onLoadMore={() => {
+              void paymentsQuery.fetchNextPage()
+            }}
+          />
         </>
       )}
     </>

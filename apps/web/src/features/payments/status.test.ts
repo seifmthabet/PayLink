@@ -6,10 +6,10 @@ const copy = en.pages.paymentDetail.status
 
 describe('paymentStatusView', () => {
   it.each([
-    ['INITIATED', copy.initiated.label, 'yellow'],
-    ['FUNDS_HELD', copy.fundsHeld.label, 'yellow'],
-    ['SENT_TO_BILLER', copy.sentToBiller.label, 'yellow'],
-    ['UNKNOWN', copy.unknown.label, 'yellow'],
+    ['INITIATED', copy.initiated.label, 'blue'],
+    ['FUNDS_HELD', copy.fundsHeld.label, 'blue'],
+    ['SENT_TO_BILLER', copy.sentToBiller.label, 'blue'],
+    ['UNKNOWN', copy.unknown.label, 'unknown'],
     ['COMPLETED', copy.completed.label, 'green'],
     ['FAILED', copy.failed.label, 'red'],
     ['REFUNDED', copy.refunded.label, 'gray'],

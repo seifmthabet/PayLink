@@ -31,7 +31,7 @@ export function PaymentTimeline({ history }: PaymentTimelineProps) {
             </p>
             <div className="payment-timeline__meta">
               <PaymentStatusTag status={entry.toStatus} />
-              <time dateTime={entry.occurredAt}>
+              <time className="tabular" dateTime={entry.occurredAt}>
                 {formatPaymentDateTime(entry.occurredAt)}
               </time>
             </div>
