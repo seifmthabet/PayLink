@@ -396,4 +396,86 @@ describe('wallet ledger (PostgreSQL)', () => {
       .where(eq(ledgerTransactions.reference, reference));
     expect(rows).toHaveLength(0);
   });
+
+  it('rejects a self-transfer on the same wallet and leaves the balance unchanged', async () => {
+    const walletId = await createWallet();
+    const fundingWalletId = await createWallet();
+
+    await ledger.createLedgerTransaction({
+      reference: randomUUID(),
+      entries: [
+        { walletId, amount: '1000.00' },
+        { walletId: fundingWalletId, amount: '-1000.00' },
+      ],
+    });
+
+    expect(() =>
+      ledger.createLedgerTransaction({
+        reference: randomUUID(),
+        description: 'Self transfer',
+        entries: [
+          { walletId, amount: '-1000.00', bucket: 'AVAILABLE' },
+          { walletId, amount: '1000.00', bucket: 'AVAILABLE' },
+        ],
+      }),
+    ).toThrow(
+      expect.objectContaining({ code: 'LEDGER_SELF_TRANSFER_NOT_ALLOWED' }),
+    );
+
+    await expect(ledger.getWalletBalance(walletId)).resolves.toBe('1000.00');
+  });
+
+  it('credits the wallet on a simulated card top-up with idempotent replay and audit trail', async () => {
+    const accountId = randomUUID();
+    await testDb.pool.query(
+      `INSERT INTO accounts.account (id, role, name, email) VALUES ($1, 'customer', 'Card Customer', $2)`,
+      [accountId, `${accountId}@example.test`],
+    );
+    const wallet = await ledger.createWalletForAccount(accountId);
+
+    const first = await ledger.topUpWithCard({
+      accountId,
+      amount: '250.00',
+      actorId: accountId,
+      idempotencyKey: 'sim-card-1',
+      cardToken: 'tok_sim_visa',
+    });
+
+    expect(first).toMatchObject({
+      amount: '250.00',
+      method: 'card',
+      currency: 'EGP',
+      status: 'completed',
+    });
+    await expect(ledger.getWalletBalance(wallet.id)).resolves.toBe('250.00');
+
+    const replay = await ledger.topUpWithCard({
+      accountId,
+      amount: '250.00',
+      actorId: accountId,
+      idempotencyKey: 'sim-card-1',
+    });
+    expect(replay.id).toBe(first.id);
+    await expect(ledger.getWalletBalance(wallet.id)).resolves.toBe('250.00');
+
+    await expect(
+      ledger.topUpWithCard({
+        accountId,
+        amount: '300.00',
+        actorId: accountId,
+        idempotencyKey: 'sim-card-1',
+      }),
+    ).rejects.toMatchObject({ code: 'TOPUP_IDEMPOTENCY_KEY_REUSED' });
+
+    const auditRows = await testDb.pool.query(
+      `SELECT action, details FROM audit.audit_log WHERE entity_id = $1 AND action = 'wallet.topup.succeeded'`,
+      [first.id],
+    );
+    expect(auditRows.rows).toHaveLength(1);
+    expect(auditRows.rows[0]?.details).toMatchObject({
+      method: 'card',
+      simulated: true,
+      amount: '250.00',
+    });
+  });
 });

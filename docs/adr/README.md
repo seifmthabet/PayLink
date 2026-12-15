@@ -18,4 +18,5 @@
 | [0014](./0014-payment-reference-lookup.md) | Payment lookup by reference with complete history | Accepted |
 | [0015](./0015-idempotent-rabbitmq-consumers.md) | Idempotent RabbitMQ consumers and dead-letter handling | Accepted |
 | [0016](./0016-notifications-infrastructure.md) | Notifications infrastructure, channel ports, templates, and persistence | Accepted |
+| [0017](./0017-biller-integration-owns-provider-protocols.md) | Biller integration owns all provider protocols and credentials | Accepted |
 

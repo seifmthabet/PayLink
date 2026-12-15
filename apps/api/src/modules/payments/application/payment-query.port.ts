@@ -1,6 +1,10 @@
 import type { PaymentStatus } from '@repo/contracts';
 
 import type { BillerIdentityView } from '../../biller-catalog/index.js';
+import type {
+  NotificationChannel,
+  NotificationStatus,
+} from '../../notifications/index.js';
 import type { PaymentEventPublicationView } from '../../outbox/index.js';
 import type { PaymentLedgerEntryView } from '../../wallets/index.js';
 
@@ -19,8 +23,7 @@ export type PaymentAccessScope =
   | { readonly role: 'agent'; readonly agentId: string }
   | { readonly role: 'support' };
 
-export type NotificationChannel = 'sms' | 'email' | 'push';
-export type NotificationStatus = 'pending' | 'sent' | 'failed' | 'undelivered';
+export type { NotificationChannel, NotificationStatus };
 
 /**
  * A customer-facing notification record. No notification consumer persists

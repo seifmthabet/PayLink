@@ -29,8 +29,29 @@ describe('WalletPage', () => {
     expect(screen.getByText('-EGP 215.00')).toBeInTheDocument()
   })
 
-  it('shows agent cash instructions instead of a working card top-up for customers', async () => {
+  it('allows a customer to select simulated card or agent cash instructions and complete a card top-up', async () => {
     const user = userEvent.setup()
+    let submittedBody: Record<string, unknown> | null = null
+    let idempotencyHeader: string | null = null
+
+    server.use(
+      http.post('*/v1/wallet/top-ups', async ({ request }) => {
+        idempotencyHeader = request.headers.get('idempotency-key')
+        submittedBody = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json(
+          {
+            id: crypto.randomUUID(),
+            reference: 'TU-2026-000101',
+            amount: submittedBody.amount,
+            method: submittedBody.method,
+            status: 'completed',
+            createdAt: new Date().toISOString(),
+          },
+          { status: 201 },
+        )
+      }),
+    )
+
     await authenticateAs('customer@example.com')
     renderApp(['/wallet'])
 
@@ -40,10 +61,100 @@ describe('WalletPage', () => {
     expect(
       await screen.findByRole('heading', { name: strings.customerTopUpTitle }),
     ).toBeInTheDocument()
+
+    const cardRadio = screen.getByRole('radio', { name: /Simulated card/i })
+    const agentCashRadio = screen.getByRole('radio', { name: /Agent cash/i })
+    expect(cardRadio).toBeChecked()
+    expect(agentCashRadio).not.toBeChecked()
+
+    await user.click(agentCashRadio)
     expect(screen.getByText(CUSTOMER_ID)).toBeInTheDocument()
     expect(
-      screen.queryByRole('radio', { name: /Card/i }),
+      screen.queryByRole('button', { name: strings.cardSubmit }),
     ).not.toBeInTheDocument()
+
+    await user.click(cardRadio)
+    await user.type(screen.getByLabelText(strings.amount), '125')
+    await user.type(screen.getByLabelText(strings.cardToken), 'tok_sim_4242')
+    await user.click(screen.getByRole('button', { name: strings.cardSubmit }))
+
+    expect(await screen.findByText(strings.success)).toBeInTheDocument()
+    expect(idempotencyHeader).toBeTruthy()
+    expect(submittedBody).toEqual({
+      amount: '125.00',
+      method: 'card',
+      cardToken: 'tok_sim_4242',
+    })
+  })
+
+  it('validates card top-up amount and updates the wallet balance via the simulated handler', async () => {
+    const user = userEvent.setup()
+    await authenticateAs('customer@example.com')
+    renderApp(['/wallet'])
+
+    await screen.findAllByText('EGP 350.00')
+    await user.click(screen.getByRole('button', { name: strings.topUp }))
+
+    await user.type(screen.getByLabelText(strings.amount), '0')
+    await user.click(screen.getByRole('button', { name: strings.cardSubmit }))
+    expect(screen.getByText(strings.amountError)).toBeInTheDocument()
+
+    await user.clear(screen.getByLabelText(strings.amount))
+    await user.type(screen.getByLabelText(strings.amount), '150')
+    await user.click(screen.getByRole('button', { name: strings.cardSubmit }))
+
+    expect(await screen.findByText(strings.success)).toBeInTheDocument()
+    expect(await screen.findAllByText('EGP 500.00')).toHaveLength(2)
+  })
+
+  it('reuses the idempotency key when a failed customer card top-up is retried', async () => {
+    const user = userEvent.setup()
+    const keys: string[] = []
+    let attempts = 0
+
+    server.use(
+      http.post('*/v1/wallet/top-ups', ({ request }) => {
+        keys.push(request.headers.get('idempotency-key') ?? '')
+        attempts += 1
+        if (attempts === 1) {
+          return HttpResponse.json(
+            {
+              code: 'SERVER_ERROR',
+              message: 'Temporary error.',
+            },
+            { status: 500 },
+          )
+        }
+        return HttpResponse.json(
+          {
+            id: crypto.randomUUID(),
+            reference: 'TU-2026-000102',
+            amount: '75.00',
+            method: 'card',
+            status: 'completed',
+            createdAt: new Date().toISOString(),
+          },
+          { status: 201 },
+        )
+      }),
+    )
+
+    await authenticateAs('customer@example.com')
+    renderApp(['/wallet'])
+
+    await screen.findAllByText('EGP 350.00')
+    await user.click(screen.getByRole('button', { name: strings.topUp }))
+    await user.type(screen.getByLabelText(strings.amount), '75')
+    await user.click(screen.getByRole('button', { name: strings.cardSubmit }))
+
+    expect(await screen.findByText(en.errors.server)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: strings.cardSubmit }))
+
+    expect(await screen.findByText(strings.success)).toBeInTheDocument()
+    expect(keys).toHaveLength(2)
+    expect(keys[0]).toBe(keys[1])
+    expect(keys[0]).not.toBe('')
   })
 
   it('closes the customer top-up panel with Close or Escape and restores focus', async () => {

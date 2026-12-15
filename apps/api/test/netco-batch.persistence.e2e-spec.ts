@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { DrizzleNetCoBatchStore } from '../src/modules/biller-integration/infrastructure/netco/drizzle-netco-batch.store.js';
 import {
   startPostgresTestDatabase,
@@ -15,6 +15,12 @@ describe('NetCo batch persistence (PostgreSQL)', () => {
       migrationsFolder: resolve(import.meta.dirname, '../drizzle'),
     });
     store = new DrizzleNetCoBatchStore(testDb.db);
+  });
+
+  beforeEach(async () => {
+    await testDb.pool.query(
+      'TRUNCATE TABLE "biller_integration"."netco_batch_items", "biller_integration"."netco_batches"',
+    );
   });
 
   afterAll(async () => {

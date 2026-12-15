@@ -45,7 +45,12 @@ export class TopUpNetAdapter implements BillerAdapter {
     asyncPayments: true,
   };
 
-  constructor(private readonly config: TopUpNetConfig = readTopUpNetConfig()) {}
+  constructor(
+    private readonly config: Pick<
+      TopUpNetConfig,
+      'baseUrl' | 'callbackUrl' | 'timeoutMs'
+    > = readTopUpNetConfig(),
+  ) {}
 
   async inquire(_request: BillInquiryRequest): Promise<BillInquiryResult> {
     return { status: 'NOT_SUPPORTED' };

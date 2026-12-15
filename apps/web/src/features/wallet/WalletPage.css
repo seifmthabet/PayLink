@@ -120,6 +120,73 @@
   line-height: 18px;
 }
 
+.wallet-methods {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm);
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.wallet-methods__legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.wallet-method-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px var(--space-md);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-md);
+  background: var(--surface-container);
+  cursor: pointer;
+  transition:
+    border-color var(--motion-state),
+    background-color var(--motion-state),
+    box-shadow var(--motion-state);
+}
+
+.wallet-method-option:hover {
+  border-color: var(--primary);
+  background: var(--bg-hover);
+}
+
+.wallet-method-option--selected {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary-container) 45%, var(--surface-container));
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+.wallet-method-option__input {
+  margin-block-start: 3px;
+  accent-color: var(--primary);
+}
+
+.wallet-method-option__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wallet-method-option__title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--on-surface);
+}
+
+.wallet-method-option__hint {
+  color: var(--on-surface-variant);
+  font-size: 13px;
+  line-height: 18px;
+}
+
 .wallet-form__fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -252,7 +319,8 @@
     border-block-start: 0;
   }
 
-  .wallet-form__fields {
+  .wallet-form__fields,
+  .wallet-methods {
     grid-template-columns: minmax(0, 1fr);
   }
 }

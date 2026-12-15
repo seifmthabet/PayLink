@@ -12,11 +12,13 @@ no manual build step is required.
 
 ```sh
 pnpm install
-pnpm --filter api lint        # oxlint --type-aware; 0 warnings
-pnpm --filter api test        # vitest unit/integration suite
-pnpm --filter api check-types # tsc --noEmit
-pnpm --filter api build       # nest build
-pnpm --filter api test:e2e    # requires Docker (Postgres + RabbitMQ testcontainers)
+pnpm --filter api lint             # oxlint --type-aware; 0 warnings
+pnpm --filter api test             # vitest unit/integration suite
+pnpm --filter api check-types      # tsc --noEmit
+pnpm --filter api build            # nest build
+pnpm --filter api openapi:generate # write docs/openapi.json from Nest metadata
+pnpm --filter api openapi:check    # fail if docs/openapi.json drifts from code
+pnpm --filter api test:e2e         # requires Docker (Postgres + RabbitMQ testcontainers)
 ```
 
 Focused e2e run:
@@ -74,6 +76,8 @@ formats and provider URLs) belong in `biller-integration`.
 
 ## Documentation
 
+- [OpenAPI specification (generated)](../../docs/openapi.json) — implemented routes & schemas
+- [Planned OpenAPI roadmap](../../docs/roadmap/openapi.planned.yaml) — deferred routes (out of scope for current baseline)
 - [API gap report](../../docs/api-gap-report.md) — contract coverage vs OpenAPI 1.1.0
 - [Module and boundary review](../../docs/api-modules-report.md)
 - [Refactor and hardening plan](../../docs/refactor-plan.md)

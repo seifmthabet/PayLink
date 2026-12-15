@@ -107,4 +107,42 @@ describe('LedgerTransaction', () => {
 
     expect(transaction.entries).toHaveLength(3);
   });
+
+  it('rejects self-transfers targeting the same wallet and bucket', () => {
+    expectCode(
+      () =>
+        LedgerTransaction.create({
+          reference: 'self-transfer-1',
+          entries: [
+            { walletId: 'wallet-1', amount: '-1000.00' },
+            { walletId: 'wallet-1', amount: '1000.00' },
+          ],
+        }),
+      'LEDGER_SELF_TRANSFER_NOT_ALLOWED',
+    );
+
+    expectCode(
+      () =>
+        LedgerTransaction.create({
+          reference: 'self-transfer-2',
+          entries: [
+            { walletId: 'wallet-1', bucket: 'AVAILABLE', amount: '-10.00' },
+            { walletId: ' wallet-1 ', amount: '10.00' },
+          ],
+        }),
+      'LEDGER_SELF_TRANSFER_NOT_ALLOWED',
+    );
+  });
+
+  it('allows same-wallet transfers across different buckets such as AVAILABLE and HELD', () => {
+    const transaction = LedgerTransaction.create({
+      reference: 'hold-1',
+      entries: [
+        { walletId: 'wallet-1', bucket: 'AVAILABLE', amount: '-100.00' },
+        { walletId: 'wallet-1', bucket: 'HELD', amount: '100.00' },
+      ],
+    });
+
+    expect(transaction.entries).toHaveLength(2);
+  });
 });

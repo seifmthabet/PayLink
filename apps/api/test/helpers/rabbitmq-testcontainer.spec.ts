@@ -12,8 +12,13 @@ const rabbitMocks = vi.hoisted(() => {
   };
 
   const start = vi.fn().mockResolvedValue(startedContainer);
+  const builder = {
+    withStartupTimeout: vi.fn(),
+    start,
+  };
+  builder.withStartupTimeout.mockReturnValue(builder);
   const RabbitMQContainer = vi.fn(function () {
-    return { start };
+    return builder;
   });
 
   const connectionClose = vi
@@ -23,6 +28,7 @@ const rabbitMocks = vi.hoisted(() => {
 
   return {
     RabbitMQContainer,
+    builder,
     startedContainer,
     start,
     stop,
@@ -45,6 +51,7 @@ import { startRabbitMqTestBroker } from './rabbitmq-testcontainer.js';
 describe('startRabbitMqTestBroker', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    rabbitMocks.builder.withStartupTimeout.mockReturnValue(rabbitMocks.builder);
     rabbitMocks.start.mockResolvedValue(rabbitMocks.startedContainer);
     rabbitMocks.stop.mockResolvedValue(undefined);
     rabbitMocks.connect.mockResolvedValue({
@@ -59,6 +66,7 @@ describe('startRabbitMqTestBroker', () => {
     expect(rabbitMocks.RabbitMQContainer).toHaveBeenCalledWith(
       'rabbitmq:4-management-alpine',
     );
+    expect(rabbitMocks.builder.withStartupTimeout).toHaveBeenCalledWith(90_000);
     expect(rabbitMocks.start).toHaveBeenCalledTimes(1);
     expect(rabbitMocks.connect).toHaveBeenCalledWith(
       'amqp://guest:guest@localhost:56721',

@@ -44,8 +44,10 @@ import {
     },
     {
       provide: BILLER_CALLBACK_PROTOCOL,
-      useFactory: (config: { callbackSecret: string }) =>
-        new TopUpNetCallbackProtocol(config),
+      useFactory: (config: {
+        callbackSecret: string;
+        callbackMaxAgeMs: number;
+      }) => new TopUpNetCallbackProtocol(config),
       inject: [TOPUPNET_CONFIG],
     },
     {

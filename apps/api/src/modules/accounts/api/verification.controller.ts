@@ -30,7 +30,10 @@ export class VerificationController {
     private readonly verifyCustomer: VerifyCustomerService,
   ) {}
 
-  @ApiOperation({ summary: 'Change customer verification level' })
+  @ApiOperation({
+    operationId: 'verifyCustomer',
+    summary: 'Change customer verification level',
+  })
   @Post(':id/verification')
   @HttpCode(200)
   verify(

@@ -4,7 +4,7 @@ import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { EmptyState } from '../../components/EmptyState'
 import { ErrorState } from '../../components/ErrorState'
-import { AmountDisplay, ReferenceId, StatusBanner } from '../../components/Financial'
+import { AmountDisplay, StatusBanner } from '../../components/Financial'
 import { PayIcon, PlusIcon, WalletIcon } from '../../components/Icons'
 import { PageTitle } from '../../components/PageTitle'
 import { Pagination } from '../../components/Pagination'
@@ -14,7 +14,6 @@ import { Toast } from '../../components/Toast'
 import { userMessage } from '../../api/errors'
 import { en } from '../../i18n/en'
 import { compareMoney } from '../../lib/money'
-import { useAuth } from '../auth/useAuth'
 import { TopUpForm } from './TopUpForm'
 import { TransactionList } from './TransactionList'
 import { useWalletQuery, useWalletTransactionsQuery } from './queries'
@@ -22,59 +21,7 @@ import './WalletPage.css'
 
 const strings = en.pages.wallet
 
-function CustomerTopUpInfo({
-  accountId,
-  onClose,
-}: {
-  accountId?: string
-  onClose: () => void
-}) {
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose()
-      }
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
-
-  return (
-    <Card variant="action" className="wallet-topup-card">
-      <div className="wallet-form__intro">
-        <h2 className="wallet-form__heading" id="wallet-topup-heading">
-          {strings.customerTopUpTitle}
-        </h2>
-        <p className="wallet-form__description">
-          {strings.customerTopUpDescription}
-        </p>
-      </div>
-
-      {accountId ? (
-        <div className="wallet-account-box">
-          <span className="wallet-account-box__label">
-            {strings.yourAccountId}
-          </span>
-          <ReferenceId
-            value={accountId}
-            copyable
-            copyLabel={strings.copyAccountId}
-            copiedLabel={strings.copiedAccountId}
-          />
-        </div>
-      ) : null}
-
-      <div className="wallet-form__actions">
-        <Button variant="secondary" onClick={onClose}>
-          {strings.close}
-        </Button>
-      </div>
-    </Card>
-  )
-}
-
 export function WalletPage() {
-  const { user } = useAuth()
   const walletQuery = useWalletQuery()
   const transactionsQuery = useWalletTransactionsQuery()
   const [topUpOpen, setTopUpOpen] = useState(false)
@@ -108,7 +55,6 @@ export function WalletPage() {
   const held = wallet?.heldBalance ?? '0.00'
   const total = wallet?.totalBalance ?? available
   const hasHeld = compareMoney(held, '0.00') > 0
-  const isAgent = user?.role === 'agent'
 
   const transactions =
     transactionsQuery.data?.pages.flatMap((page) => page.data ?? []) ?? []
@@ -207,11 +153,7 @@ export function WalletPage() {
 
       {topUpOpen ? (
         <div id="wallet-topup" className="wallet-topup">
-          {isAgent ? (
-            <TopUpForm onCancel={closeTopUp} onSuccess={finishTopUp} />
-          ) : (
-            <CustomerTopUpInfo accountId={user?.id} onClose={closeTopUp} />
-          )}
+          <TopUpForm onCancel={closeTopUp} onSuccess={finishTopUp} />
         </div>
       ) : null}
 

@@ -72,6 +72,19 @@ export class LedgerTransaction {
     }
 
     const entries = input.entries.map((entry) => LedgerEntry.create(entry));
+    const seenWalletBuckets = new Set<string>();
+    for (const entry of entries) {
+      const bucket = entry.bucket ?? 'AVAILABLE';
+      const key = `${entry.walletId}:${bucket}`;
+      if (seenWalletBuckets.has(key)) {
+        throw new DomainValidationError(
+          'A ledger transaction cannot contain multiple entries for the same wallet and bucket.',
+          'LEDGER_SELF_TRANSFER_NOT_ALLOWED',
+        );
+      }
+      seenWalletBuckets.add(key);
+    }
+
     const total = entries.reduce(
       (sum, entry) => sum.add(entry.amount),
       LedgerAmount.zero(),

@@ -17,9 +17,9 @@ import { BillerIntegrationModule } from '../../biller-integration.module.js';
 import { ElectroCoV1Adapter } from './electroco-v1.adapter.js';
 
 /** Short, so the timeout checks stay fast. The real default is 10 seconds. */
-const TIMEOUT_MS = 100;
+const TIMEOUT_MS = 500;
 /** How long the stub keeps a "slow" request before answering. Longer than the timeout. */
-const STUB_DELAY_MS = 400;
+const STUB_DELAY_MS = 1500;
 
 // The shared contract every biller adapter must pass, run against ElectroCo v1.
 describeBillerAdapterContract(

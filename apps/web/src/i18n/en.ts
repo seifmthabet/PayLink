@@ -164,9 +164,9 @@ export const en = {
       topUpTitle: 'Add money',
       topUpDescription:
         'Record an agent cash top-up for a customer wallet.',
-      customerTopUpTitle: 'Top up via an authorized agent',
+      customerTopUpTitle: 'Top up your wallet',
       customerTopUpDescription:
-        'PayLink currently supports cash top-ups through authorized agents. Share your account ID with an agent when handing over cash. Card top-ups are not currently available.',
+        'Add funds immediately with a simulated card payment, or share your account ID with an authorized agent to top up in cash.',
       yourAccountId: 'Your account ID',
       copyAccountId: 'Copy account ID',
       copiedAccountId: 'Copied',
@@ -175,8 +175,16 @@ export const en = {
       amountError:
         'Enter an amount greater than 0 with at most two decimal places.',
       method: 'Top-up method',
+      cardMethod: 'Simulated card (card)',
+      cardMethodHint: 'Simulate an instant card payment into your wallet.',
+      cardToken: 'Card reference (optional)',
+      cardTokenHint: 'Leave blank to use a simulated card payment, or enter a test card token.',
+      cardSubmit: 'Top up with card',
+      cardSubmitting: 'Processing card top-up…',
       agentCash: 'Agent cash (agent_cash)',
       agentCashHint: 'Record cash received from a customer in person.',
+      agentCashCustomerHint:
+        'Share your account ID with an authorized PayLink agent when paying cash.',
       customerId: 'Customer account ID',
       customerIdHint: 'The PayLink account UUID of the customer paying cash.',
       customerIdError: 'Enter the customer account ID (a UUID).',

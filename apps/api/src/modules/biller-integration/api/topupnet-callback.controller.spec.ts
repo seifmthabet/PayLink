@@ -4,7 +4,9 @@ import type { RawBodyRequest } from '@nestjs/common';
 import type { Request } from 'express';
 
 import {
+  ConflictDomainError,
   DomainValidationError,
+  EntityNotFoundError,
   UnauthorizedDomainError,
 } from '../../../common/errors/domain.error.js';
 import type { ApplyBillerCallbackService } from '../../payments/index.js';
@@ -54,8 +56,9 @@ describe('TopUpNetCallbackController', () => {
     await expect(
       controller.receive(request, signature, callback),
     ).resolves.toEqual({
-      accepted: true,
+      applied: true,
       duplicate: false,
+      reason: 'COMPLETED',
     });
     expect(parse).toHaveBeenCalledWith(rawBody, signature, callback);
     expect(apply).toHaveBeenCalledWith(event);
@@ -69,8 +72,71 @@ describe('TopUpNetCallbackController', () => {
     await expect(
       controller.receive(request, signature, callback),
     ).resolves.toEqual({
-      accepted: true,
+      applied: false,
       duplicate: true,
+      reason: 'DUPLICATE',
+    });
+  });
+
+  it('acknowledges callbacks for payments already in a different final state as ignored', async () => {
+    apply.mockResolvedValue({
+      disposition: 'IGNORED',
+      reason: 'FINAL_STATE',
+    });
+    await expect(
+      controller.receive(request, signature, callback),
+    ).resolves.toEqual({
+      applied: false,
+      duplicate: false,
+      reason: 'FINAL_STATE',
+    });
+  });
+
+  it.each(['SETTLEMENT_CONFLICT', 'VERSION_CONFLICT'] as const)(
+    'returns 409 conflict when outcome disposition is REJECTED with %s',
+    async (reason) => {
+      apply.mockResolvedValue({
+        disposition: 'REJECTED',
+        reason,
+      });
+
+      await expect(
+        controller.receive(request, signature, callback),
+      ).rejects.toMatchObject({
+        constructor: ConflictDomainError,
+        kind: 'CONFLICT',
+        code: reason,
+      });
+    },
+  );
+
+  it('returns 422 validation error when outcome disposition is REJECTED with ILLEGAL_TRANSITION', async () => {
+    apply.mockResolvedValue({
+      disposition: 'REJECTED',
+      reason: 'ILLEGAL_TRANSITION',
+    });
+
+    await expect(
+      controller.receive(request, signature, callback),
+    ).rejects.toMatchObject({
+      constructor: DomainValidationError,
+      kind: 'VALIDATION',
+      code: 'ILLEGAL_TRANSITION',
+    });
+  });
+
+  it('returns 404 not found when outcome disposition is REJECTED with NOT_FOUND', async () => {
+    apply.mockResolvedValue({
+      disposition: 'REJECTED',
+      reason: 'NOT_FOUND',
+    });
+
+    await expect(
+      controller.receive(request, signature, callback),
+    ).rejects.toMatchObject({
+      constructor: EntityNotFoundError,
+      kind: 'NOT_FOUND',
+      code: 'PAYMENT_NOT_FOUND',
     });
   });
 

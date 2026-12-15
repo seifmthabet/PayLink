@@ -36,7 +36,10 @@ export class WalletController {
     private readonly walletLedger: WalletLedgerService,
   ) {}
 
-  @ApiOperation({ summary: 'Get the authenticated wallet balance' })
+  @ApiOperation({
+    operationId: 'getWallet',
+    summary: 'Get the authenticated wallet balance',
+  })
   @Get()
   async getWallet(@CurrentUser() user: AuthenticatedUser) {
     const wallet = await this.walletLedger.getWallet(user.id);
@@ -51,7 +54,10 @@ export class WalletController {
     };
   }
 
-  @ApiOperation({ summary: 'Get the authenticated wallet ledger history' })
+  @ApiOperation({
+    operationId: 'getWalletTransactions',
+    summary: 'Get the authenticated wallet ledger history',
+  })
   @Get('transactions')
   async getTransactions(
     @CurrentUser() user: AuthenticatedUser,
@@ -73,7 +79,10 @@ export class WalletController {
     };
   }
 
-  @ApiOperation({ summary: 'Record an authorized agent cash top-up' })
+  @ApiOperation({
+    operationId: 'topUpWallet',
+    summary: 'Record an authorized agent cash top-up',
+  })
   @Post('top-ups')
   @HttpCode(201)
   async topUp(
@@ -81,22 +90,6 @@ export class WalletController {
     @Headers('Idempotency-Key') idempotencyKey: string | undefined,
     @Body({ schema: topUpSchema }) body: TopUpBody,
   ) {
-    if (body.method === 'card') {
-      return this.walletLedger.rejectCardTopUp();
-    }
-    if (user.role !== Role.Agent) {
-      throw new DomainValidationError(
-        'Only an authenticated agent can submit an agent cash top-up.',
-        'TOPUP_AGENT_REQUIRED',
-      );
-    }
-    if (!body.customerId) {
-      throw new DomainValidationError(
-        'customerId is required for an agent cash top-up.',
-        'TOPUP_CUSTOMER_REQUIRED',
-      );
-    }
-
     const key = idempotencyKey?.trim();
     if (!key) {
       throw new DomainValidationError(
@@ -108,6 +101,37 @@ export class WalletController {
       throw new DomainValidationError(
         'The Idempotency-Key cannot exceed 200 characters.',
         'TOPUP_IDEMPOTENCY_KEY_TOO_LONG',
+      );
+    }
+
+    if (body.method === 'card') {
+      if (body.customerId !== undefined && body.customerId !== user.id) {
+        throw new DomainValidationError(
+          'customerId is only supported for agent_cash top-ups.',
+          'TOPUP_CUSTOMER_NOT_ALLOWED_FOR_CARD',
+        );
+      }
+
+      return this.walletLedger.topUpWithCard({
+        accountId: user.id,
+        amount: body.amount,
+        actorId: user.id,
+        idempotencyKey: key,
+        ...(body.cardToken ? { cardToken: body.cardToken } : {}),
+        ...(body.reason ? { reason: body.reason } : {}),
+      });
+    }
+
+    if (user.role !== Role.Agent) {
+      throw new DomainValidationError(
+        'Only an authenticated agent can submit an agent cash top-up.',
+        'TOPUP_AGENT_REQUIRED',
+      );
+    }
+    if (!body.customerId) {
+      throw new DomainValidationError(
+        'customerId is required for an agent cash top-up.',
+        'TOPUP_CUSTOMER_REQUIRED',
       );
     }
 

@@ -176,6 +176,24 @@ domain errors handle invariant violations (422).
 - `test/architecture-boundaries.spec.ts` enforces module location, layer
   purity, cross-module imports and domain-only rules. Extend it when adding a
   new architectural rule.
+
+## Provider protocols and biller integration
+
+- All provider-specific code (outbound adapters, inbound callback controllers/wire
+  schemas/HMAC checks, settlement CSV sources, and provider URLs/timeouts/secrets)
+  belongs exclusively in `src/modules/biller-integration/infrastructure/<biller>/`
+  and `src/modules/biller-integration/api/` (see ADR 0017).
+- Never reference concrete provider tokens (`TOPUPNET`, `ELECTROCO`, `AQUACO`,
+  `NETCO`) in `payments`, `reconciliation`, or any other feature module outside
+  `biller-integration`. `test/architecture-boundaries.spec.ts` fails on violations.
+- Inbound callbacks follow `BillerCallbackProtocol` (in `biller-integration`,
+  verifying raw-body signatures, replay window, and wire schema) → canonical
+  `BillerCallbackEvent` → `ApplyBillerCallbackService` (in `payments`) →
+  `BillerOutcomeHandler.applyBillerCallback`. Controllers map outcome
+  dispositions (`APPLIED`/`IGNORED` → 200, `SETTLEMENT_CONFLICT`/`VERSION_CONFLICT`
+  → 409, `ILLEGAL_TRANSITION` → 422, `NOT_FOUND` → 404).
+- Settlement ingestion in `reconciliation` consumes normalized rows through
+  `SETTLEMENT_SOURCE_REGISTRY` exported by `biller-integration/index.js`.
 - Run focused checks from the repository root:
 
 ```sh

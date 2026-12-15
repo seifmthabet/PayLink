@@ -15,6 +15,10 @@ import {
  * The unique index on `(user_id, key)` is the authority for "one key, one
  * effect": the application claims a row with an atomic insert instead of
  * checking first, so concurrent requests cannot both proceed.
+ *
+ * Note (ADR 0003): `idempotency_keys` intentionally remains in the `public`
+ * PostgreSQL schema for backwards compatibility with existing migrations until
+ * a dedicated data-checked move into `payments`.
  */
 export const idempotencyKeys = pgTable(
   'idempotency_keys',

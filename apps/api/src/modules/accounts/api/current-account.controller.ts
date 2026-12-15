@@ -19,7 +19,10 @@ export class CurrentAccountController {
     private readonly getCurrentAccount: GetCurrentAccountService,
   ) {}
 
-  @ApiOperation({ summary: 'Get the current account and its limits' })
+  @ApiOperation({
+    operationId: 'getCurrentAccount',
+    summary: 'Get the current account and its limits',
+  })
   @Get('me')
   me(@CurrentUser() user: AuthenticatedUser): Promise<CurrentAccountResult> {
     return this.getCurrentAccount.getCurrent(user.id);

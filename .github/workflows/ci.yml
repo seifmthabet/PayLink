@@ -61,6 +61,9 @@ jobs:
       - name: Type-check
         run: pnpm check-types
 
+      - name: Check OpenAPI contract
+        run: pnpm --filter api openapi:check
+
   build:
     name: build
     runs-on: ubuntu-latest

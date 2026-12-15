@@ -38,7 +38,10 @@ export class HealthController {
 
   @Public()
   @Get('/health')
-  @ApiOperation({ summary: 'Check application health' })
+  @ApiOperation({
+    operationId: 'getHealth',
+    summary: 'Check application health',
+  })
   @ApiOkResponse({
     description: 'Application is healthy',
     schema: {

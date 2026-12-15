@@ -565,3 +565,42 @@ describe('shared audit module boundaries', () => {
     expect(violations, violations.join('\n')).toEqual([]);
   });
 });
+
+describe('biller provider ownership boundaries', () => {
+  const PROVIDER_TOKENS = /\b(?:TOPUPNET|ELECTROCO|AQUACO|NETCO)\b/i;
+
+  it('keeps provider tokens out of feature modules other than biller-integration', () => {
+    if (!existsSync(MODULES_DIR)) {
+      return;
+    }
+
+    const moduleNames = readdirSync(MODULES_DIR, { withFileTypes: true })
+      .filter(
+        (entry) => entry.isDirectory() && entry.name !== 'biller-integration',
+      )
+      .map((entry) => entry.name);
+
+    const violations: string[] = [];
+
+    for (const moduleName of moduleNames) {
+      const files = listTypeScriptFiles(join(MODULES_DIR, moduleName)).filter(
+        (filePath) => !filePath.endsWith('.spec.ts'),
+      );
+
+      for (const filePath of files) {
+        const source = readFileSync(filePath, 'utf8');
+        const match = PROVIDER_TOKENS.exec(source);
+        if (match) {
+          violations.push(
+            describeViolation(
+              filePath,
+              `provider token "${match[0]}" belongs only in biller-integration/`,
+            ),
+          );
+        }
+      }
+    }
+
+    expect(violations, violations.join('\n')).toEqual([]);
+  });
+});

@@ -28,7 +28,11 @@
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "pretest:e2e": "pnpm run build:deps",
-    "test:e2e": "vitest run --config ./vitest.config.e2e.ts"
+    "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
+    "preopenapi:generate": "pnpm run build:deps",
+    "openapi:generate": "pnpm run build && node scripts/openapi.mjs --write",
+    "preopenapi:check": "pnpm run build:deps",
+    "openapi:check": "pnpm run build && node scripts/openapi.mjs --check"
   },
   "dependencies": {
     "@nestjs/authentication": "^0.1.8",

@@ -19,7 +19,10 @@ import { loginSchema, type LoginBody } from './account.schemas.js';
 export class LoginController {
   constructor(private readonly loginService: LoginService) {}
 
-  @ApiOperation({ summary: 'Log in' })
+  @ApiOperation({
+    operationId: 'login',
+    summary: 'Log in',
+  })
   @Post('login')
   @HttpCode(200)
   login(@Body({ schema: loginSchema }) body: LoginBody): Promise<AuthResult> {

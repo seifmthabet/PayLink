@@ -85,6 +85,8 @@ export interface WalletBalancesView {
   readonly updatedAt: Date;
 }
 
+export type TopUpMethod = 'card' | 'agent_cash';
+
 export interface AgentCashTopUpInput {
   readonly accountId: string;
   readonly amount: string;
@@ -93,10 +95,20 @@ export interface AgentCashTopUpInput {
   readonly reason?: string;
 }
 
+export interface CardTopUpInput {
+  readonly accountId: string;
+  readonly amount: string;
+  readonly actorId: string;
+  readonly idempotencyKey: string;
+  readonly cardToken?: string;
+  readonly reason?: string;
+}
+
 export interface TopUpView {
   readonly id: string;
   readonly reference: string;
   readonly amount: string;
+  readonly method?: TopUpMethod;
   readonly currency: 'EGP';
   readonly status: 'completed';
   readonly createdAt: Date;
@@ -135,6 +147,7 @@ export interface WalletLedgerPort {
   getWalletByAccount(accountId: string): Promise<WalletView>;
   getWalletBalancesByAccount(accountId: string): Promise<WalletBalancesView>;
   topUpWithAgentCash(input: AgentCashTopUpInput): Promise<TopUpView>;
+  topUpWithCard(input: CardTopUpInput): Promise<TopUpView>;
   listWalletHistory(
     accountId: string,
     page: number,
