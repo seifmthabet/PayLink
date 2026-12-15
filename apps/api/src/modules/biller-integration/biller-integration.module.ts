@@ -18,6 +18,13 @@ import {
   type NetCoConfig,
 } from './infrastructure/netco/netco.config.js';
 import { NetCoBatchWorker } from './infrastructure/netco/netco-batch.worker.js';
+import { TopUpNetCallbackController } from './api/topupnet-callback.controller.js';
+import { BILLER_CALLBACK_PROTOCOL } from './application/biller-callback.port.js';
+import { TopUpNetCallbackProtocol } from './infrastructure/topupnet/topupnet-callback.js';
+import {
+  readTopUpNetConfig,
+  TOPUPNET_CONFIG,
+} from './infrastructure/topupnet/topupnet.config.js';
 
 /**
  * Biller Integration module: one adapter per biller behind the BillerAdapter
@@ -27,7 +34,18 @@ import { NetCoBatchWorker } from './infrastructure/netco/netco-batch.worker.js';
  */
 @Module({
   imports: [DatabaseModule, BillerCatalogModule, PaymentsModule],
+  controllers: [TopUpNetCallbackController],
   providers: [
+    {
+      provide: TOPUPNET_CONFIG,
+      useFactory: () => readTopUpNetConfig(),
+    },
+    {
+      provide: BILLER_CALLBACK_PROTOCOL,
+      useFactory: (config: { callbackSecret: string }) =>
+        new TopUpNetCallbackProtocol(config),
+      inject: [TOPUPNET_CONFIG],
+    },
     DrizzleNetCoBatchStore,
     {
       provide: NETCO_BATCH_STORE,
