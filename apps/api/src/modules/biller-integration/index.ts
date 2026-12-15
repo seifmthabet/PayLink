@@ -9,6 +9,13 @@ export type {
   BillerCallbackStatus,
 } from './application/biller-callback.types.js';
 export {
+  SETTLEMENT_SOURCE_REGISTRY,
+  SettlementSourceRegistry,
+  type SettlementItemInput,
+  type SettlementSourceFile,
+  type SettlementSourcePort,
+} from './application/settlement-source.port.js';
+export {
   BILLER_CODE_PATTERN,
   REFUSAL_REASONS,
   type BillerCapabilities,
