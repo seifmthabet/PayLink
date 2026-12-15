@@ -19,7 +19,6 @@ describe('validateEnv', () => {
       JWT_EXPIRES_IN: '15m',
       OBSERVE_APP_KEY: 'YOUR_APP_KEY',
       OBSERVE_APP_SECRET: 'YOUR_APP_SECRET',
-      TOPUPNET_CALLBACK_SECRET: 'test-secret-topupnet-callback',
     });
   });
 
@@ -57,22 +56,5 @@ describe('validateEnv', () => {
         PORT: 'not-a-port',
       }),
     ).toThrow('Invalid PORT');
-  });
-
-  it('requires a strong TopUpNet callback secret in production', () => {
-    expect(() =>
-      validateEnv({
-        ...validBase(),
-        NODE_ENV: 'production',
-      }),
-    ).toThrow('production requires at least 32 bytes');
-
-    expect(
-      validateEnv({
-        ...validBase(),
-        NODE_ENV: 'production',
-        TOPUPNET_CALLBACK_SECRET: randomBytes(32).toString('hex'),
-      }).TOPUPNET_CALLBACK_SECRET,
-    ).toHaveLength(64);
   });
 });

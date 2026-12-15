@@ -10,7 +10,6 @@ export interface ValidatedEnv {
   JWT_AUDIENCE?: string;
   OBSERVE_APP_KEY: string;
   OBSERVE_APP_SECRET: string;
-  TOPUPNET_CALLBACK_SECRET: string;
   RABBITMQ_URL?: string;
 }
 
@@ -79,17 +78,6 @@ export function validateEnv(config: Record<string, unknown>): ValidatedEnv {
   const observeAppSecret =
     readOptionalNonEmptyString(config, 'OBSERVE_APP_SECRET') ??
     'YOUR_APP_SECRET';
-  const topupnetCallbackSecret =
-    readOptionalNonEmptyString(config, 'TOPUPNET_CALLBACK_SECRET') ??
-    'test-secret-topupnet-callback';
-  if (
-    rawNodeEnv === 'production' &&
-    Buffer.byteLength(topupnetCallbackSecret, 'utf8') < 32
-  ) {
-    throw new Error(
-      'Invalid TOPUPNET_CALLBACK_SECRET: production requires at least 32 bytes.',
-    );
-  }
   // Optional: when omitted, MessagingModule falls back to in-memory implementations.
   // Reserved for the messaging module; optional until RabbitMQ is wired in.
   const rabbitmqUrl = readOptionalNonEmptyString(config, 'RABBITMQ_URL');
@@ -104,7 +92,6 @@ export function validateEnv(config: Record<string, unknown>): ValidatedEnv {
     ...(jwtAudience ? { JWT_AUDIENCE: jwtAudience } : {}),
     OBSERVE_APP_KEY: observeAppKey,
     OBSERVE_APP_SECRET: observeAppSecret,
-    TOPUPNET_CALLBACK_SECRET: topupnetCallbackSecret,
     ...(rabbitmqUrl ? { RABBITMQ_URL: rabbitmqUrl } : {}),
   };
 }
