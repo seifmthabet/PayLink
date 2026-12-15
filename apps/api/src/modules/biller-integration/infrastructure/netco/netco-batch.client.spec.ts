@@ -29,11 +29,15 @@ describe('HttpNetCoBatchClient', () => {
         body += chunk;
       });
       request.on('end', () => {
+        const contentType = request.headers['content-type'];
+        const fileName = request.headers['x-file-name'];
         requests.push({
           method: request.method ?? '',
           url: request.url ?? '',
-          contentType: request.headers['content-type'],
-          fileName: request.headers['x-file-name'],
+          contentType: Array.isArray(contentType)
+            ? contentType[0]
+            : contentType,
+          fileName: Array.isArray(fileName) ? fileName[0] : fileName,
           body,
         });
 

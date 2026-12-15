@@ -46,8 +46,12 @@ export function createTopUpNetContractSubject(
     unknownAccountInputs: { msisdn: '01000000002' },
     acceptedAmount: new Money('10.00', 'EGP'),
     arrange: async (scenario) => {
-      unreachable = scenario === 'UNREACHABLE';
-      if (!unreachable) await options.arrange(scenario);
+      if (scenario === 'UNREACHABLE') {
+        unreachable = true;
+        return;
+      }
+      unreachable = false;
+      await options.arrange(scenario);
     },
     dispose: () => options.dispose?.(),
   };

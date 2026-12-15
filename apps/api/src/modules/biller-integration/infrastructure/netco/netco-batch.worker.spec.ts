@@ -52,9 +52,9 @@ describe('NetCoBatchWorker', () => {
     outcomeMocks = createOutcomeMocks();
     store = storeMocks as unknown as NetCoBatchStore;
     client = clientMocks;
-    payments = paymentMocks;
-    catalog = catalogMocks;
-    outcomes = outcomeMocks;
+    payments = paymentMocks as unknown as PaymentQueryPort;
+    catalog = catalogMocks as unknown as CatalogQueryPort;
+    outcomes = outcomeMocks as unknown as BillerOutcomeHandler;
     worker = new NetCoBatchWorker(
       store,
       client,

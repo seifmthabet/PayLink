@@ -15,6 +15,8 @@
     "start:debug": "nest start --debug --watch --env-file .env",
     "start:prod": "node dist/main",
     "build:deps": "pnpm --filter @repo/contracts build && pnpm --filter @repo/shared-kernel build",
+    "check-types": "tsc --noEmit -p tsconfig.json",
+    "precheck-types": "pnpm run build:deps",
     "prelint": "pnpm run build:deps",
     "lint": "oxlint --type-aware src/ test/",
     "db:generate": "drizzle-kit generate",

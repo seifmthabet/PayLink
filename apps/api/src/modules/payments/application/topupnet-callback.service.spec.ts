@@ -1,5 +1,6 @@
 import type { PaymentOutcomeResult } from '@repo/contracts';
 import { Money } from '@repo/shared-kernel';
+import type { Mock } from 'vitest';
 import {
   DomainValidationError,
   EntityNotFoundError,
@@ -42,22 +43,28 @@ const callback = {
 };
 
 describe('TopUpNetCallbackService', () => {
-  let findByReference: ReturnType<typeof vi.fn>;
-  let findBillerById: ReturnType<typeof vi.fn>;
-  let applyBillerCallback: ReturnType<typeof vi.fn>;
+  let findByReference: Mock<PaymentQueryPort['findByReference']>;
+  let findBillerById: Mock<CatalogQueryPort['findBillerById']>;
+  let applyBillerCallback: Mock<
+    BillerOutcomeHandler['applyBillerCallback']
+  >;
   let service: TopUpNetCallbackService;
 
   beforeEach(() => {
-    findByReference = vi.fn().mockResolvedValue(payment);
+    findByReference = vi
+      .fn<PaymentQueryPort['findByReference']>()
+      .mockResolvedValue(payment);
     findBillerById = vi
-      .fn()
+      .fn<CatalogQueryPort['findBillerById']>()
       .mockResolvedValue({
         id: 'biller-1',
         code: 'TOPUPNET',
         name: 'TopUpNet',
         isActive: true,
       });
-    applyBillerCallback = vi.fn().mockResolvedValue({
+    applyBillerCallback = vi
+      .fn<BillerOutcomeHandler['applyBillerCallback']>()
+      .mockResolvedValue({
       paymentId: payment.id,
       reference: payment.reference,
       outcomeStatus: 'COMPLETED',

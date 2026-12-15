@@ -58,6 +58,9 @@ jobs:
       - name: Run automated tests
         run: pnpm --filter api test
 
+      - name: Type-check
+        run: pnpm check-types
+
   build:
     name: build
     runs-on: ubuntu-latest
