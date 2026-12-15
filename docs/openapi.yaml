@@ -662,6 +662,11 @@ paths:
       description: |
         Processes asynchronous payment results from TopUpNet.
         Duplicate callbacks must be ignored and acknowledged.
+        Ownership: the `biller-integration` module owns this route, the
+        `x-topupnet-signature` HMAC-SHA256 verification over the raw body and
+        the TopUpNet wire schema/translation. `payments` owns reference
+        resolution, biller/amount matching, callback identity dedup and outcome
+        application through the shared biller outcome handler.
       requestBody:
         required: true
         content:

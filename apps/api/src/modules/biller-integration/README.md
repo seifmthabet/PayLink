@@ -107,11 +107,14 @@ timeout accommodates AquaCo's 2–4 second response delay.
 
 TopUpNet accepts a top-up at `POST /v1/topups` and answers `ACCEPTED_PENDING`;
 the API keeps the payment at `SENT_TO_BILLER` until the signed callback arrives.
-The callback route is `POST /v1/callbacks/topupnet`. It validates the HMAC-SHA256
-signature over the raw JSON request body, checks the payment reference, biller
-and amount, and applies the outcome through the payment outcome transaction.
-Duplicate `(biller, top-up id, status)` events are logged and acknowledged as
-no-ops. Callback identity and payment settlement commit atomically.
+The callback route `POST /v1/callbacks/topupnet` is owned by this module: the
+protocol adapter verifies the `x-topupnet-signature` HMAC-SHA256 header over the
+raw JSON body, validates the wire schema and translates it to a canonical
+`BillerCallbackEvent`. `payments` owns the rest: `ApplyBillerCallbackService`
+resolves the reference, matches the biller and amount, and applies the outcome
+through `BillerOutcomeHandler`. Duplicate `(biller, top-up id, status)` events
+are logged and acknowledged as no-ops, and callback identity commits atomically
+with payment settlement.
 
 | Variable                   | Default                                | Meaning |
 | -------------------------- | -------------------------------------- | ------- |
