@@ -6,6 +6,7 @@ export type PaymentOutcomeState =
   | { kind: 'completed'; payment: Payment }
   | { kind: 'failed'; payment: Payment }
   | { kind: 'refunded'; payment: Payment }
+  | { kind: 'unknown'; payment: Payment }
   | { kind: 'processing'; payment: Payment }
   | { kind: 'rejected'; message: string; requestId: string }
   | { kind: 'network'; message: string }
@@ -26,6 +27,8 @@ export function outcomeForPayment(payment: Payment): PaymentOutcomeState {
         message: payment.failureReason ?? strings.defaultFailure,
         requestId: '',
       }
+    case 'UNKNOWN':
+      return { kind: 'unknown', payment }
     default:
       return { kind: 'processing', payment }
   }

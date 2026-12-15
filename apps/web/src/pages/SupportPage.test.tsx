@@ -29,7 +29,7 @@ describe('SupportPage', () => {
     expect(screen.getByText(strings.historyTitle)).toBeInTheDocument()
     expect(screen.getByText('Payment created')).toBeInTheDocument()
     expect(screen.getByText('PAYMENT_DEBIT')).toBeInTheDocument()
-    expect(screen.getByText('-215.00 EGP')).toBeInTheDocument()
+    expect(screen.getByText('-EGP 215.00')).toBeInTheDocument()
     expect(screen.getByText('SMS')).toBeInTheDocument()
     expect(screen.getByText('Sent')).toBeInTheDocument()
     expect(screen.getByText('Undelivered')).toBeInTheDocument()

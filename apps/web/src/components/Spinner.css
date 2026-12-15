@@ -3,7 +3,7 @@
   flex: none;
   width: 18px;
   height: 18px;
-  border: 2px solid color-mix(in srgb, currentColor 20%, transparent);
+  border: 2px solid color-mix(in srgb, currentColor 22%, transparent);
   border-block-start-color: currentColor;
   border-radius: 50%;
   animation: spinner-rotate 0.7s linear infinite;

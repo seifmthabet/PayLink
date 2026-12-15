@@ -123,9 +123,9 @@ describe('PayPage', () => {
     await renderPay()
     await reachReview(user)
 
-    expect(screen.getByText('180.00 EGP')).toBeInTheDocument()
-    expect(screen.getByText('5.00 EGP')).toBeInTheDocument()
-    expect(screen.getByText('185.00 EGP')).toBeInTheDocument()
+    expect(screen.getByText('EGP 180.00')).toBeInTheDocument()
+    expect(screen.getByText('EGP 5.00')).toBeInTheDocument()
+    expect(screen.getByText('EGP 185.00')).toBeInTheDocument()
     expect(
       screen.getByText(new RegExp(strings.validUntil)),
     ).toBeInTheDocument()
@@ -188,8 +188,8 @@ describe('PayPage', () => {
     await payAndWait(user, outcome.completedTitle)
 
     expect(screen.getByText(outcome.completedDescription)).toBeInTheDocument()
-    expect(screen.getByText('180.00 EGP')).toBeInTheDocument()
-    expect(screen.getByText('185.00 EGP')).toBeInTheDocument()
+    expect(screen.getByText('EGP 180.00')).toBeInTheDocument()
+    expect(screen.getByText('EGP 185.00')).toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: outcome.viewPayment }),
     ).toBeInTheDocument()
@@ -346,14 +346,14 @@ describe('PayPage', () => {
     await renderPay()
     await reachReview(user)
 
-    expect(screen.getByText('185.00 EGP')).toBeInTheDocument()
+    expect(screen.getByText('EGP 185.00')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: strings.payNow }))
 
     expect(
       await screen.findByText(strings.priceRefreshed),
     ).toBeInTheDocument()
-    expect(screen.getByText('195.00 EGP')).toBeInTheDocument()
+    expect(screen.getByText('EGP 195.00')).toBeInTheDocument()
     expect(inquiryCalls).toBe(2)
     expect(paymentRequests(fetchSpy)).toHaveLength(0)
 
@@ -361,5 +361,30 @@ describe('PayPage', () => {
 
     expect(paymentRequests(fetchSpy)).toHaveLength(1)
     expect(sentInquiryId).toBe(newId)
+  })
+
+  it('communicates UNKNOWN state honestly without encouraging duplicate submission', async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.post('*/v1/payments', ({ request }) =>
+        ok(request, {
+          ...completedPayment(),
+          status: 'UNKNOWN',
+        }),
+      ),
+    )
+
+    await renderPay()
+    await reachReview(user)
+    await payAndWait(user, outcome.unknownTitle)
+
+    expect(screen.getByText(outcome.unknownDescription)).toBeInTheDocument()
+    expect(screen.getByText(outcome.unknownNote)).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: outcome.tryAgain }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: outcome.viewPayment }),
+    ).toBeInTheDocument()
   })
 })

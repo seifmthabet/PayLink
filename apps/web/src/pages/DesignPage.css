@@ -1,69 +1,90 @@
 .design-section {
-  margin-block-end: 44px;
+  margin-block-end: var(--space-section);
 }
 
 .design-section__title {
-  margin-block-end: 16px;
-  padding-block-end: 8px;
-  border-block-end: 1px solid var(--border);
-  color: var(--text-muted);
+  margin-block-end: var(--space-md);
+  padding-block-end: var(--space-sm);
+  border-block-end: 1px solid var(--outline-variant);
+  color: var(--on-surface-variant);
+  font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 600;
-  line-height: 18px;
-  letter-spacing: 0.4px;
+  line-height: 16px;
+  letter-spacing: 0.25px;
   text-transform: uppercase;
+}
+
+.design-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-md);
+}
+
+.design-swatch {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 84px;
+  padding: var(--space-md);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-lg);
+}
+
+.design-swatch__name {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .design-stack {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--space-md);
 }
 
 .design-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .design-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 16px;
+  gap: var(--space-md);
 }
 
 .design-note {
-  color: var(--text-muted);
+  color: var(--on-surface-variant);
   font-size: 13px;
+  line-height: 18px;
+}
+
+.design-display-sample {
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 48px;
+  letter-spacing: -0.5px;
+  font-variant-numeric: tabular-nums;
 }
 
 .design-money {
   display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg-subtle);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding: var(--space-md);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-md);
+  background: var(--surface-container-low);
 }
 
 .design-money__label {
-  color: var(--text-muted);
+  color: var(--on-surface-variant);
   font-size: 13px;
-}
-
-.design-money__amount {
-  font-size: 22px;
-  font-weight: 600;
-}
-
-.design-money__currency {
-  color: var(--text-muted);
-  font-size: 13px;
-  font-weight: 400;
-}
-
-.design-money__amount .money {
-  margin-inline-end: 4px;
+  font-weight: 500;
 }

@@ -32,7 +32,7 @@ describe('LandingPage', () => {
     }
 
     expect(screen.getByText(landing.footer.note)).toBeInTheDocument()
-    expect(screen.getByText('352.50 EGP')).toBeInTheDocument()
+    expect(screen.getByText('EGP 352.50')).toBeInTheDocument()
     expect(screen.getByRole('banner')).toBeInTheDocument()
     expect(screen.getByRole('main')).toHaveAttribute('id', 'main-content')
     expect(screen.getByRole('contentinfo')).toBeInTheDocument()

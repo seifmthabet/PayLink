@@ -75,7 +75,7 @@ export function formatMoney(value: string): string {
 }
 
 export function formatEgp(value: string): string {
-  return `${formatMoney(value)} ${en.common.currency}`
+  return `${en.common.currency} ${formatMoney(value)}`
 }
 
 /** Compares two decimal strings by value. Throws RangeError on bad input. */

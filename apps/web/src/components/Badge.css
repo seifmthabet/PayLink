@@ -1,0 +1,82 @@
+.badge-numeric {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding-inline: 6px;
+  border-radius: var(--radius-full);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.25px;
+}
+
+.badge--primary {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.badge--success {
+  background: var(--success);
+  color: var(--on-success);
+}
+
+.badge--warning {
+  background: var(--warning);
+  color: var(--on-warning);
+}
+
+.badge--error {
+  background: var(--error);
+  color: var(--on-error);
+}
+
+.badge--neutral,
+.badge--unknown {
+  background: var(--unknown);
+  color: var(--on-unknown);
+}
+
+.badge-dot-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.badge-dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+}
+
+.badge-dot--primary {
+  background: var(--primary);
+}
+
+.badge-dot--success {
+  background: var(--success);
+}
+
+.badge-dot--warning {
+  background: var(--warning);
+}
+
+.badge-dot--error {
+  background: var(--error);
+}
+
+.badge-dot--neutral,
+.badge-dot--unknown {
+  background: var(--unknown);
+}
+
+.badge-dot__label {
+  color: var(--on-surface);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}

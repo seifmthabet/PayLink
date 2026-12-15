@@ -1,7 +1,9 @@
 import { Button } from '../../components/Button'
+import { Card } from '../../components/Card'
+import { AmountDisplay, StatusBanner } from '../../components/Financial'
+import { XCircleIcon } from '../../components/Icons'
 import type { InquiryResponse } from '../../api/types'
 import { en } from '../../i18n/en'
-import { formatEgp } from '../../lib/money'
 import { formatExpiry } from './format'
 
 const strings = en.pages.pay
@@ -31,55 +33,73 @@ export function ReviewStep({
   const expiry = formatExpiry(inquiry.expiresAt)
 
   return (
-    <section className="pay-step" aria-labelledby="pay-review-heading">
-      <h2 className="pay-step__heading" id="pay-review-heading">
-        {strings.reviewTitle}
-      </h2>
+    <Card variant="elevated" className="pay-step">
+      <section aria-labelledby="pay-review-heading">
+        <h2 className="pay-step__heading" id="pay-review-heading">
+          {strings.reviewTitle}
+        </h2>
 
-      {refreshed ? (
-        <p className="pay-notice" role="status">
-          {strings.priceRefreshed}
-        </p>
-      ) : null}
+        {refreshed ? (
+          <div className="pay-notice">
+            <StatusBanner
+              tone="warning"
+              title="Price updated"
+              description={strings.priceRefreshed}
+            />
+          </div>
+        ) : null}
 
-      {error ? (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      ) : null}
+        {error ? (
+          <p className="form-error pay-notice" role="alert">
+            <span className="form-error__icon" aria-hidden="true">
+              <XCircleIcon size={16} />
+            </span>
+            <span>{error}</span>
+          </p>
+        ) : null}
 
-      <dl className="pay-totals">
-        <div className="pay-totals__row">
-          <dt>{topUp ? strings.topUpAmount : strings.billAmount}</dt>
-          <dd className="money">{formatEgp(billAmount)}</dd>
+        <dl className="pay-totals">
+          <div className="pay-totals__row">
+            <dt>{topUp ? strings.topUpAmount : strings.billAmount}</dt>
+            <dd>
+              <AmountDisplay value={billAmount} size="md" />
+            </dd>
+          </div>
+          <div className="pay-totals__row">
+            <dt>{strings.serviceFee}</dt>
+            <dd>
+              <AmountDisplay value={serviceFee} size="md" />
+            </dd>
+          </div>
+          <div className="pay-totals__row pay-totals__row--total">
+            <dt>{strings.total}</dt>
+            <dd>
+              <AmountDisplay value={total} size="lg" />
+            </dd>
+          </div>
+        </dl>
+
+        {expiry ? (
+          <p className="pay-note">
+            {strings.validUntil}{' '}
+            <time className="tabular" dateTime={inquiry.expiresAt}>
+              {expiry}
+            </time>
+            .
+          </p>
+        ) : null}
+
+        <p className="pay-note">{strings.reviewNote}</p>
+
+        <div className="pay-actions">
+          <Button variant="secondary" onClick={onBack} disabled={pending}>
+            {strings.back}
+          </Button>
+          <Button onClick={onPay} loading={pending}>
+            {pending ? strings.paying : strings.payNow}
+          </Button>
         </div>
-        <div className="pay-totals__row">
-          <dt>{strings.serviceFee}</dt>
-          <dd className="money">{formatEgp(serviceFee)}</dd>
-        </div>
-        <div className="pay-totals__row pay-totals__row--total">
-          <dt>{strings.total}</dt>
-          <dd className="money">{formatEgp(total)}</dd>
-        </div>
-      </dl>
-
-      {expiry ? (
-        <p className="pay-note">
-          {strings.validUntil}{' '}
-          <time dateTime={inquiry.expiresAt}>{expiry}</time>.
-        </p>
-      ) : null}
-
-      <p className="pay-note">{strings.reviewNote}</p>
-
-      <div className="pay-actions">
-        <Button variant="ghost" onClick={onBack} disabled={pending}>
-          {strings.back}
-        </Button>
-        <Button onClick={onPay} loading={pending}>
-          {pending ? strings.paying : strings.payNow}
-        </Button>
-      </div>
-    </section>
+      </section>
+    </Card>
   )
 }

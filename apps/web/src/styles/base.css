@@ -16,11 +16,12 @@ html {
 
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--text);
+  background: var(--surface);
+  color: var(--on-surface);
   font-family: var(--font-sans);
-  font-size: 15px;
-  line-height: 1.5;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -41,9 +42,37 @@ h1,
 h2,
 h3,
 h4 {
+  font-family: var(--font-display);
+  color: var(--on-surface);
+}
+
+h1 {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 36px;
+  letter-spacing: -0.25px;
+}
+
+h2 {
+  font-size: 22px;
   font-weight: 600;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
+  line-height: 28px;
+  letter-spacing: -0.15px;
+}
+
+h3 {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 26px;
+  letter-spacing: 0;
+}
+
+h4 {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: 0;
 }
 
 ul,
@@ -59,12 +88,14 @@ svg {
 }
 
 a {
-  color: var(--accent);
+  color: var(--primary);
   text-decoration: none;
   text-underline-offset: 2px;
+  transition: color var(--motion-state);
 }
 
 a:hover {
+  color: var(--primary-hover);
   text-decoration: underline;
 }
 
@@ -85,21 +116,40 @@ button:disabled {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
 }
 
 ::selection {
-  background: var(--tag-blue-bg);
-  color: var(--text);
+  background: var(--primary-container);
+  color: var(--on-primary-container);
 }
 
-/* Money is always a decimal string, rendered with tabular figures. */
-.money {
+/* Tabular numerals for all financial amounts, timestamps, and references. */
+.money,
+.tabular {
   font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum' 1;
   white-space: nowrap;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.mono-sm {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
 }
 
 .sr-only {
@@ -116,36 +166,45 @@ button:disabled {
 
 .page-narrow {
   width: 100%;
-  max-width: 400px;
+  max-width: var(--content-width-narrow);
   margin-inline: auto;
-  padding: 64px 20px 96px;
+  padding: var(--space-section) var(--space-md) 80px;
 }
 
 .form-stack {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--space-md);
 }
 
 .form-error {
-  padding: 8px 10px;
-  border: 1px solid var(--tag-red-bg);
-  border-radius: var(--radius);
-  background: var(--tag-red-bg);
-  color: var(--on-tag-red-bg);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  padding: 12px var(--space-md);
+  border: 1px solid color-mix(in srgb, var(--error) 24%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--error-container);
+  color: var(--on-error-container);
   font-size: 13px;
-  line-height: 19.5px;
+  line-height: 18px;
+}
+
+.form-error__icon {
+  flex: none;
+  margin-block-start: 1px;
+  color: var(--error);
 }
 
 .page-actions {
-  margin-block-start: 16px;
+  margin-block-start: var(--space-md);
 }
 
 .page-note {
-  margin-block-start: 16px;
-  color: var(--text-muted);
+  margin-block-start: var(--space-md);
+  color: var(--on-surface-variant);
   font-size: 13px;
-  line-height: 19.5px;
+  line-height: 18px;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,12 +1,15 @@
 import { useId, useState } from 'react'
+import type { ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import type { User } from '../api/types'
 import { en } from '../i18n/en'
+import { ChevronDownIcon, LogoutIcon } from './Icons'
 import './Sidebar.css'
 
 export interface SidebarItem {
   label: string
   to: string
+  icon?: ReactNode
 }
 
 interface SidebarProps {
@@ -37,14 +40,23 @@ export function Sidebar({
 
   return (
     <div className="sidebar">
-      <NavLink className="sidebar__brand" to={homePath} onClick={handleNavigate}>
-        <span className="sidebar__mark" aria-hidden="true">
-          P
-        </span>
-        {en.app.name}
-      </NavLink>
+      <div className="sidebar__header">
+        <NavLink
+          className="sidebar__brand"
+          to={homePath}
+          onClick={handleNavigate}
+        >
+          <span className="sidebar__mark" aria-hidden="true">
+            P
+          </span>
+          <span className="sidebar__brandText">
+            <span className="sidebar__brandName">{en.app.name}</span>
+            <span className="sidebar__brandSub">{en.app.description}</span>
+          </span>
+        </NavLink>
+      </div>
 
-      <nav aria-label={en.nav.label}>
+      <nav className="sidebar__nav" aria-label={en.nav.label}>
         <ul className="sidebar__list">
           {items.map((item) => (
             <li key={item.to}>
@@ -53,7 +65,12 @@ export function Sidebar({
                 className="sidebar__link"
                 onClick={handleNavigate}
               >
-                {item.label}
+                {item.icon ? (
+                  <span className="sidebar__linkIcon" aria-hidden="true">
+                    {item.icon}
+                  </span>
+                ) : null}
+                <span>{item.label}</span>
               </NavLink>
             </li>
           ))}
@@ -78,12 +95,21 @@ export function Sidebar({
                 <span className="sidebar__userRole">{roleLabel}</span>
               ) : null}
             </span>
+            <span
+              className={`sidebar__chevron ${accountOpen ? 'sidebar__chevron--open' : ''}`}
+              aria-hidden="true"
+            >
+              <ChevronDownIcon size={14} />
+            </span>
           </button>
 
           {accountOpen ? (
             <div className="sidebar__menu" id={menuId}>
               {user.email ? (
                 <p className="sidebar__menuEmail">{user.email}</p>
+              ) : null}
+              {user.id ? (
+                <p className="sidebar__menuId mono-sm">{user.id}</p>
               ) : null}
               {onLogout ? (
                 <button
@@ -94,7 +120,8 @@ export function Sidebar({
                     onLogout()
                   }}
                 >
-                  {en.auth.logout}
+                  <LogoutIcon size={15} />
+                  <span>{en.auth.logout}</span>
                 </button>
               ) : null}
             </div>

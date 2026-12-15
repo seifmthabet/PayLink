@@ -1,36 +1,56 @@
 .tag {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
-  border-radius: 999px;
-  color: var(--text);
+  gap: var(--space-xs);
+  padding: 3px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 500;
   line-height: 16px;
+  letter-spacing: 0.1px;
   white-space: nowrap;
 }
 
+.tag__icon {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
 .tag--gray {
-  background: var(--tag-gray-bg);
-  color: var(--on-tag-gray-bg);
+  border-color: var(--outline-variant);
+  background: var(--surface-container-low);
+  color: var(--on-surface);
 }
 
 .tag--green {
-  background: var(--tag-green-bg);
-  color: var(--on-tag-green-bg);
+  border-color: color-mix(in srgb, var(--success) 20%, transparent);
+  background: var(--success-container);
+  color: var(--on-success-container);
 }
 
 .tag--red {
-  background: var(--tag-red-bg);
-  color: var(--on-tag-red-bg);
+  border-color: color-mix(in srgb, var(--error) 20%, transparent);
+  background: var(--error-container);
+  color: var(--on-error-container);
 }
 
 .tag--yellow {
-  background: var(--tag-yellow-bg);
-  color: var(--on-tag-yellow-bg);
+  border-color: color-mix(in srgb, var(--warning) 20%, transparent);
+  background: var(--warning-container);
+  color: var(--on-warning-container);
 }
 
 .tag--blue {
-  background: var(--tag-blue-bg);
-  color: var(--on-tag-blue-bg);
+  border-color: color-mix(in srgb, var(--primary) 20%, transparent);
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.tag--unknown {
+  border-color: var(--outline-variant);
+  background: var(--unknown-container);
+  color: var(--on-unknown-container);
 }

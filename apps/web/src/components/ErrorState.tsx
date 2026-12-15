@@ -1,4 +1,5 @@
 import { Button } from './Button'
+import { XCircleIcon } from './Icons'
 import { en } from '../i18n/en'
 import './ErrorState.css'
 
@@ -17,11 +18,20 @@ export function ErrorState({
 }: ErrorStateProps) {
   return (
     <div className="error-state" role="alert">
-      <p className="error-state__title">{title ?? en.components.error.title}</p>
-      <p className="error-state__message">{message}</p>
+      <div className="error-state__head">
+        <span className="error-state__icon" aria-hidden="true">
+          <XCircleIcon size={18} />
+        </span>
+        <div>
+          <p className="error-state__title">
+            {title ?? en.components.error.title}
+          </p>
+          <p className="error-state__message">{message}</p>
+        </div>
+      </div>
       {onRetry ? (
         <div className="error-state__action">
-          <Button variant="ghost" onClick={onRetry}>
+          <Button variant="secondary" size="sm" onClick={onRetry}>
             {retryLabel ?? en.common.retry}
           </Button>
         </div>

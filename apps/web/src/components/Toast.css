@@ -1,38 +1,87 @@
 .toast {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-inline-start: 3px solid var(--accent);
-  border-radius: var(--radius);
-  background: var(--bg-subtle);
+  padding: 12px var(--space-md);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-md);
+  background: var(--surface-container);
+  color: var(--on-surface);
+  box-shadow: var(--shadow-ambient);
+  animation: toast-enter var(--motion-enter);
+}
+
+.toast__icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.toast--info {
+  border-color: color-mix(in srgb, var(--primary) 24%, transparent);
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.toast--info .toast__icon {
+  color: var(--primary);
 }
 
 .toast--success {
-  border-inline-start-color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 24%, transparent);
+  background: var(--success-container);
+  color: var(--on-success-container);
+}
+
+.toast--success .toast__icon {
+  color: var(--success);
 }
 
 .toast--danger {
-  border-inline-start-color: var(--danger);
+  border-color: color-mix(in srgb, var(--error) 24%, transparent);
+  background: var(--error-container);
+  color: var(--on-error-container);
+}
+
+.toast--danger .toast__icon {
+  color: var(--error);
 }
 
 .toast__message {
   flex: 1;
   font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
 }
 
 .toast__close {
-  padding: 0 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   background: transparent;
-  color: var(--text-muted);
-  font-size: 18px;
-  line-height: 1.2;
+  color: currentColor;
+  opacity: 0.75;
+  transition:
+    background-color var(--motion-state),
+    opacity var(--motion-state);
 }
 
 .toast__close:hover {
-  background: var(--bg-hover);
-  color: var(--text);
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }

@@ -12,97 +12,70 @@ const strings = en.pages.wallet
 const CUSTOMER_ID = '11111111-1111-4111-8111-111111111111'
 
 describe('WalletPage', () => {
-  it('shows available and held balances with signed activity', async () => {
+  it('shows available, held, and total balances with signed activity', async () => {
     await authenticateAs('customer@example.com')
     renderApp(['/wallet'])
 
-    expect(await screen.findByText('350.00')).toBeInTheDocument()
+    expect(await screen.findAllByText('EGP 350.00')).toHaveLength(2)
+    expect(screen.getByText(strings.available)).toBeInTheDocument()
     expect(screen.getByText(strings.held)).toBeInTheDocument()
-    expect(screen.getByText('0.00')).toBeInTheDocument()
+    expect(screen.getByText(strings.total)).toBeInTheDocument()
+    expect(screen.getByText('EGP 0.00')).toBeInTheDocument()
 
     expect(
       screen.getByRole('heading', { name: strings.activityTitle }),
     ).toBeInTheDocument()
-    expect(screen.getByText('+565.00 EGP')).toBeInTheDocument()
-    expect(screen.getByText('-215.00 EGP')).toBeInTheDocument()
+    expect(screen.getByText('+EGP 565.00')).toBeInTheDocument()
+    expect(screen.getByText('-EGP 215.00')).toBeInTheDocument()
   })
 
-  it('tops up a customer wallet and refreshes balance and activity', async () => {
+  it('shows agent cash instructions instead of a working card top-up for customers', async () => {
     const user = userEvent.setup()
     await authenticateAs('customer@example.com')
     renderApp(['/wallet'])
 
-    await screen.findByText('350.00')
+    await screen.findAllByText('EGP 350.00')
     await user.click(screen.getByRole('button', { name: strings.topUp }))
-    await user.type(screen.getByLabelText(strings.amount), '100')
-    await user.click(screen.getByRole('button', { name: strings.submit }))
 
     expect(
-      await screen.findByText(strings.success),
+      await screen.findByRole('heading', { name: strings.customerTopUpTitle }),
     ).toBeInTheDocument()
-    expect(await screen.findByText('450.00')).toBeInTheDocument()
-    expect(await screen.findByText('+100.00 EGP')).toBeInTheDocument()
+    expect(screen.getByText(CUSTOMER_ID)).toBeInTheDocument()
+    expect(
+      screen.queryByRole('radio', { name: /Card/i }),
+    ).not.toBeInTheDocument()
   })
 
-  it('validates the amount before sending a request', async () => {
+  it('closes the customer top-up panel with Close or Escape and restores focus', async () => {
     const user = userEvent.setup()
     await authenticateAs('customer@example.com')
     renderApp(['/wallet'])
 
-    await screen.findByText('350.00')
-    await user.click(screen.getByRole('button', { name: strings.topUp }))
-    await user.type(screen.getByLabelText(strings.amount), '1.234')
-    await user.click(screen.getByRole('button', { name: strings.submit }))
-
-    expect(screen.getByText(strings.amountError)).toBeInTheDocument()
-    expect(screen.queryByText(strings.success)).not.toBeInTheDocument()
-  })
-
-  it('closes the top-up with Cancel or Escape and keeps focus on the trigger', async () => {
-    const user = userEvent.setup()
-    await authenticateAs('customer@example.com')
-    renderApp(['/wallet'])
-
-    await screen.findByText('350.00')
+    await screen.findAllByText('EGP 350.00')
     const trigger = screen.getByRole('button', { name: strings.topUp })
     await user.click(trigger)
 
-    screen.getByRole('button', { name: strings.cancel }).focus()
+    screen.getByRole('button', { name: strings.close }).focus()
     await user.keyboard('{Enter}')
 
     expect(
-      screen.queryByRole('heading', { name: strings.topUpTitle }),
+      screen.queryByRole('heading', { name: strings.customerTopUpTitle }),
     ).not.toBeInTheDocument()
     expect(trigger).toHaveFocus()
 
     await user.keyboard('{Enter}')
     expect(
-      await screen.findByRole('heading', { name: strings.topUpTitle }),
+      await screen.findByRole('heading', { name: strings.customerTopUpTitle }),
     ).toBeInTheDocument()
 
     await user.keyboard('{Escape}')
     expect(
-      screen.queryByRole('heading', { name: strings.topUpTitle }),
+      screen.queryByRole('heading', { name: strings.customerTopUpTitle }),
     ).not.toBeInTheDocument()
     expect(trigger).toHaveFocus()
   })
 
-  it('offers only the card method to a customer', async () => {    const user = userEvent.setup()
-    await authenticateAs('customer@example.com')
-    renderApp(['/wallet'])
-
-    await screen.findByText('350.00')
-    await user.click(screen.getByRole('button', { name: strings.topUp }))
-
-    expect(
-      screen.getByRole('radio', { name: /^Card/ }),
-    ).toBeInTheDocument()
-    expect(
-      screen.queryByRole('radio', { name: /Agent cash/ }),
-    ).not.toBeInTheDocument()
-  })
-
-  it('records an agent cash top-up for a customer id', async () => {
+  it('records an agent cash top-up for a customer id and refreshes balances', async () => {
     const user = userEvent.setup()
     let body: Record<string, unknown> | null = null
     server.use(
@@ -125,11 +98,13 @@ describe('WalletPage', () => {
     await authenticateAs('agent@example.com')
     renderApp(['/wallet'])
 
-    await screen.findByText('1,250.00')
+    await screen.findAllByText('EGP 1,250.00')
     await user.click(screen.getByRole('button', { name: strings.topUp }))
-    await user.type(screen.getByLabelText(strings.amount), '50')
-    await user.click(screen.getByRole('radio', { name: /Agent cash/ }))
+    expect(
+      screen.queryByRole('radio', { name: /Card/i }),
+    ).not.toBeInTheDocument()
 
+    await user.type(screen.getByLabelText(strings.amount), '50')
     await user.click(screen.getByRole('button', { name: strings.submit }))
     expect(screen.getByText(strings.customerIdError)).toBeInTheDocument()
 
@@ -144,7 +119,22 @@ describe('WalletPage', () => {
     })
   })
 
-  it('reuses the idempotency key when a failed top-up is retried', async () => {
+  it('validates the amount before sending a request', async () => {
+    const user = userEvent.setup()
+    await authenticateAs('agent@example.com')
+    renderApp(['/wallet'])
+
+    await screen.findAllByText('EGP 1,250.00')
+    await user.click(screen.getByRole('button', { name: strings.topUp }))
+    await user.type(screen.getByLabelText(strings.amount), '1.234')
+    await user.type(screen.getByLabelText(strings.customerId), CUSTOMER_ID)
+    await user.click(screen.getByRole('button', { name: strings.submit }))
+
+    expect(screen.getByText(strings.amountError)).toBeInTheDocument()
+    expect(screen.queryByText(strings.success)).not.toBeInTheDocument()
+  })
+
+  it('reuses the idempotency key when a failed agent top-up is retried', async () => {
     const user = userEvent.setup()
     const keys: string[] = []
     let attempts = 0
@@ -156,10 +146,10 @@ describe('WalletPage', () => {
         if (attempts === 1) {
           return HttpResponse.json(
             {
-              code: 'TOPUP_PROVIDER_NOT_CONFIGURED',
-              message: 'No provider.',
+              code: 'WALLET_NOT_FOUND',
+              message: 'No wallet.',
             },
-            { status: 422 },
+            { status: 404 },
           )
         }
         return HttpResponse.json(
@@ -167,7 +157,7 @@ describe('WalletPage', () => {
             id: crypto.randomUUID(),
             reference: 'TU-2026-000010',
             amount: '10.00',
-            method: 'card',
+            method: 'agent_cash',
             status: 'completed',
             createdAt: new Date().toISOString(),
           },
@@ -176,16 +166,17 @@ describe('WalletPage', () => {
       }),
     )
 
-    await authenticateAs('customer@example.com')
+    await authenticateAs('agent@example.com')
     renderApp(['/wallet'])
 
-    await screen.findByText('350.00')
+    await screen.findAllByText('EGP 1,250.00')
     await user.click(screen.getByRole('button', { name: strings.topUp }))
     await user.type(screen.getByLabelText(strings.amount), '10')
+    await user.type(screen.getByLabelText(strings.customerId), CUSTOMER_ID)
     await user.click(screen.getByRole('button', { name: strings.submit }))
 
     expect(
-      await screen.findByText(en.errors.topUpProvider),
+      await screen.findByText(en.errors.topUpWalletNotFound),
     ).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: strings.submit }))
@@ -196,7 +187,7 @@ describe('WalletPage', () => {
     expect(keys[0]).not.toBe('')
   })
 
-  it('disables the form while the top-up is in flight', async () => {
+  it('disables the agent top-up form while in flight', async () => {
     const user = userEvent.setup()
     let release: () => void = () => undefined
     const gate = new Promise<void>((resolve) => {
@@ -211,7 +202,7 @@ describe('WalletPage', () => {
             id: crypto.randomUUID(),
             reference: 'TU-2026-000011',
             amount: '25.00',
-            method: 'card',
+            method: 'agent_cash',
             status: 'completed',
             createdAt: new Date().toISOString(),
           },
@@ -220,12 +211,13 @@ describe('WalletPage', () => {
       }),
     )
 
-    await authenticateAs('customer@example.com')
+    await authenticateAs('agent@example.com')
     renderApp(['/wallet'])
 
-    await screen.findByText('350.00')
+    await screen.findAllByText('EGP 1,250.00')
     await user.click(screen.getByRole('button', { name: strings.topUp }))
     await user.type(screen.getByLabelText(strings.amount), '25')
+    await user.type(screen.getByLabelText(strings.customerId), CUSTOMER_ID)
     await user.click(screen.getByRole('button', { name: strings.submit }))
 
     const submit = screen.getByRole('button', { name: strings.submitting })

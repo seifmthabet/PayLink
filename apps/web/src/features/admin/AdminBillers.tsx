@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '../../components/Button'
+import { Card } from '../../components/Card'
 import { ErrorState } from '../../components/ErrorState'
-import { Spinner } from '../../components/Spinner'
+import { SkeletonCard } from '../../components/Skeleton'
+import { Table } from '../../components/Table'
 import { Tag } from '../../components/Tag'
 import { Toast } from '../../components/Toast'
 import { AppError, userMessage } from '../../api/errors'
@@ -51,107 +53,150 @@ export function AdminBillers() {
     query.error instanceof AppError && query.error.status === 403
 
   return (
-    <section className="admin-section" aria-labelledby="admin-billers">
-      <h2 className="admin-heading" id="admin-billers">
-        {strings.title}
-      </h2>
-      <p className="admin-note">{strings.description}</p>
-
-      {notice ? (
-        <div className="admin-notice">
-          <Toast
-            tone="success"
-            message={notice}
-            onDismiss={() => setNotice(null)}
-          />
+    <Card variant="elevated">
+      <section aria-labelledby="admin-billers">
+        <div className="admin-section__head">
+          <div>
+            <h2 className="admin-heading" id="admin-billers">
+              {strings.title}
+            </h2>
+            <p className="admin-note">{strings.description}</p>
+          </div>
         </div>
-      ) : null}
 
-      {mutation.isError ? (
-        <p className="admin-error" role="alert">
-          {userMessage(mutation.error)}
-        </p>
-      ) : null}
+        {notice ? (
+          <div className="admin-notice">
+            <Toast
+              tone="success"
+              message={notice}
+              onDismiss={() => setNotice(null)}
+            />
+          </div>
+        ) : null}
 
-      {query.isPending ? (
-        <div className="admin-loading">
-          <Spinner size="sm" decorative />
-          <p>{en.common.loading}…</p>
-        </div>
-      ) : query.isError ? (
-        <ErrorState
-          message={
-            forbidden ? strings.forbidden : userMessage(query.error)
-          }
-          onRetry={() => {
-            void query.refetch()
-          }}
-        />
-      ) : (query.data ?? []).length === 0 ? (
-        <p className="admin-note">{strings.empty}</p>
-      ) : (
-        <ul className="admin-list">
-          {(query.data ?? []).map((biller) => {
-            const active = biller.isActive !== false
-            const current =
-              pending?.id === biller.id ? pending : null
+        {mutation.isError ? (
+          <p className="admin-error admin-notice" role="alert">
+            {userMessage(mutation.error)}
+          </p>
+        ) : null}
 
-            return (
-              <li className="admin-row" key={biller.id ?? biller.code}>
-                <span className="admin-row__main">
-                  <span>{biller.name ?? biller.code}</span>
-                  <span className="admin-row__meta">{biller.code}</span>
-                </span>
-                <span className="admin-row__side">
-                  <Tag tone={active ? 'green' : 'gray'}>
-                    {active ? strings.active : strings.disabled}
-                  </Tag>
-
-                  {current ? (
-                    <span
-                      className="admin-confirm"
-                      role="group"
-                      aria-label={strings.confirmLabel}
-                    >
-                      <span className="admin-row__meta">
-                        {current.nextActive
-                          ? strings.confirmEnable
-                          : strings.confirmDisable}
+        {query.isPending ? (
+          <div className="admin-loading">
+            <SkeletonCard rows={2} />
+          </div>
+        ) : query.isError ? (
+          <div className="admin-notice">
+            <ErrorState
+              message={
+                forbidden ? strings.forbidden : userMessage(query.error)
+              }
+              onRetry={() => {
+                void query.refetch()
+              }}
+            />
+          </div>
+        ) : (query.data ?? []).length === 0 ? (
+          <p className="admin-note admin-notice">{strings.empty}</p>
+        ) : (
+          <div className="admin-table-wrap">
+            <Table
+              ariaLabel={strings.title}
+              rows={query.data ?? []}
+              getRowKey={(biller) => biller.id ?? biller.code ?? ''}
+              columns={[
+                {
+                  key: 'biller',
+                  header: 'Biller',
+                  render: (biller) => (
+                    <div className="admin-billerCell">
+                      <span className="admin-billerCell__name">
+                        {biller.name ?? biller.code}
                       </span>
-                      <Button
-                        variant={current.nextActive ? 'primary' : 'danger'}
-                        loading={mutation.isPending}
-                        onClick={() => mutation.mutate(current)}
+                      {biller.description ? (
+                        <span className="admin-row__meta">
+                          {biller.description}
+                        </span>
+                      ) : null}
+                    </div>
+                  ),
+                },
+                {
+                  key: 'code',
+                  header: 'Code',
+                  render: (biller) => (
+                    <span className="mono-sm">{biller.code}</span>
+                  ),
+                },
+                {
+                  key: 'status',
+                  header: 'Status',
+                  render: (biller) => {
+                    const active = biller.isActive !== false
+                    return (
+                      <Tag tone={active ? 'green' : 'gray'}>
+                        {active ? strings.active : strings.disabled}
+                      </Tag>
+                    )
+                  },
+                },
+                {
+                  key: 'action',
+                  header: 'Action',
+                  align: 'end',
+                  render: (biller) => {
+                    const active = biller.isActive !== false
+                    const current =
+                      pending?.id === biller.id ? pending : null
+
+                    return current ? (
+                      <span
+                        className="admin-confirm"
+                        role="group"
+                        aria-label={strings.confirmLabel}
                       >
-                        {strings.confirm}
-                      </Button>
+                        <span className="admin-row__meta">
+                          {current.nextActive
+                            ? strings.confirmEnable
+                            : strings.confirmDisable}
+                        </span>
+                        <Button
+                          size="sm"
+                          variant={current.nextActive ? 'primary' : 'danger'}
+                          loading={mutation.isPending}
+                          onClick={() => mutation.mutate(current)}
+                        >
+                          {strings.confirm}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={mutation.isPending}
+                          onClick={() => setPending(null)}
+                        >
+                          {en.common.cancel}
+                        </Button>
+                      </span>
+                    ) : (
                       <Button
-                        variant="ghost"
-                        disabled={mutation.isPending}
-                        onClick={() => setPending(null)}
+                        size="sm"
+                        variant="secondary"
+                        aria-label={`${active ? strings.disable : strings.enable} ${
+                          biller.name ?? biller.code
+                        }`}
+                        onClick={() =>
+                          setPending({ id: biller.id ?? '', nextActive: !active })
+                        }
                       >
-                        {en.common.cancel}
+                        {active ? strings.disable : strings.enable}
                       </Button>
-                    </span>
-                  ) : (
-                    <Button
-                      variant="ghost"
-                      aria-label={`${active ? strings.disable : strings.enable} ${
-                        biller.name ?? biller.code
-                      }`}
-                      onClick={() =>
-                        setPending({ id: biller.id ?? '', nextActive: !active })
-                      }
-                    >
-                      {active ? strings.disable : strings.enable}
-                    </Button>
-                  )}
-                </span>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-    </section>
+                    )
+                  },
+                },
+              ]}
+            />
+          </div>
+        )}
+      </section>
+    </Card>
   )
 }

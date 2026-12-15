@@ -1,10 +1,12 @@
+import { Card } from '../../components/Card'
+import { AmountDisplay } from '../../components/Financial'
+import { ArrowDownLeftIcon, ArrowUpRightIcon } from '../../components/Icons'
 import { Tag } from '../../components/Tag'
 import type { WalletTransaction } from '../../api/types'
 import { en } from '../../i18n/en'
 import { formatEgp } from '../../lib/money'
 import {
   formatTransactionDate,
-  signedAmount,
   statusTag,
   transactionDirection,
   typeLabel,
@@ -18,48 +20,65 @@ interface TransactionListProps {
 
 export function TransactionList({ transactions }: TransactionListProps) {
   return (
-    <ul className="txn-list" aria-label={strings.activityLabel}>
-      {transactions.map((transaction, index) => {
-        const direction = transactionDirection(transaction.type)
-        const tag = statusTag(transaction.status)
-        const amount = transaction.amount ?? '0.00'
-        const title =
-          transaction.description?.trim() || typeLabel(transaction.type)
-        const date = formatTransactionDate(transaction.createdAt)
+    <Card padding="sm" className="txn-card">
+      <ul className="txn-list" aria-label={strings.activityLabel}>
+        {transactions.map((transaction, index) => {
+          const direction = transactionDirection(transaction.type)
+          const tag = statusTag(transaction.status)
+          const amount = transaction.amount ?? '0.00'
+          const title =
+            transaction.description?.trim() || typeLabel(transaction.type)
+          const date = formatTransactionDate(transaction.createdAt)
 
-        return (
-          <li
-            className="txn"
-            key={transaction.id ?? `${transaction.reference}-${index}`}
-          >
-            <div className="txn__text">
-              <p className="txn__title">{title}</p>
-              <p className="txn__meta">
-                {date ? (
-                  <time dateTime={transaction.createdAt}>{date}</time>
-                ) : null}
-                {date && transaction.reference ? (
-                  <span aria-hidden="true"> · </span>
-                ) : null}
-                {transaction.reference ? (
-                  <span>{transaction.reference}</span>
-                ) : null}
-              </p>
-            </div>
-
-            {tag ? <Tag tone={tag.tone}>{tag.label}</Tag> : null}
-
-            <p className={`txn__amount txn__amount--${direction}`}>
-              <span aria-hidden="true" className="money">
-                {`${signedAmount(transaction.type, amount)} ${en.common.currency}`}
+          return (
+            <li
+              className="txn"
+              key={transaction.id ?? `${transaction.reference}-${index}`}
+            >
+              <span
+                className={`txn__direction txn__direction--${direction}`}
+                aria-hidden="true"
+              >
+                {direction === 'credit' ? (
+                  <ArrowDownLeftIcon size={16} />
+                ) : (
+                  <ArrowUpRightIcon size={16} />
+                )}
               </span>
-              <span className="sr-only">
-                {`${direction === 'debit' ? strings.debit : strings.credit} ${formatEgp(amount)}`}
-              </span>
-            </p>
-          </li>
-        )
-      })}
-    </ul>
+
+              <div className="txn__text">
+                <p className="txn__title">{title}</p>
+                <p className="txn__meta">
+                  {date ? (
+                    <time className="tabular" dateTime={transaction.createdAt}>
+                      {date}
+                    </time>
+                  ) : null}
+                  {date && transaction.reference ? (
+                    <span aria-hidden="true"> · </span>
+                  ) : null}
+                  {transaction.reference ? (
+                    <span className="mono-sm">{transaction.reference}</span>
+                  ) : null}
+                </p>
+              </div>
+
+              <div className="txn__right">
+                {tag ? <Tag tone={tag.tone}>{tag.label}</Tag> : null}
+
+                <p className="txn__amount">
+                  <span aria-hidden="true">
+                    <AmountDisplay value={amount} signed={direction} />
+                  </span>
+                  <span className="sr-only">
+                    {`${direction === 'debit' ? strings.debit : strings.credit} ${formatEgp(amount)}`}
+                  </span>
+                </p>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </Card>
   )
 }

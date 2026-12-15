@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { CloseIcon, MenuIcon } from './Icons'
 import { Sidebar } from './Sidebar'
 import type { SidebarItem } from './Sidebar'
 import type { User } from '../api/types'
@@ -11,6 +12,7 @@ interface LayoutProps {
   user?: User | null
   onLogout?: () => void
   homePath?: string
+  wide?: boolean
   children: ReactNode
 }
 
@@ -19,6 +21,7 @@ export function Layout({
   user,
   onLogout,
   homePath,
+  wide = false,
   children,
 }: LayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -62,7 +65,12 @@ export function Layout({
       </a>
 
       <header className="layout__topbar">
-        <span className="layout__wordmark">{en.app.name}</span>
+        <span className="layout__wordmark">
+          <span className="layout__wordmarkMark" aria-hidden="true">
+            P
+          </span>
+          {en.app.name}
+        </span>
         <button
           ref={menuButtonRef}
           type="button"
@@ -71,20 +79,7 @@ export function Layout({
           aria-controls="app-sidebar"
           onClick={() => setSidebarOpen((open) => !open)}
         >
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 16 16"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <path
-              d="M2 4h12M2 8h12M2 12h12"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-            />
-          </svg>
+          <MenuIcon size={16} />
           {en.nav.menu}
         </button>
       </header>
@@ -100,7 +95,7 @@ export function Layout({
           aria-label={en.nav.closeMenu}
           onClick={closeSidebarAndRestoreFocus}
         >
-          ×
+          <CloseIcon size={16} />
         </button>
         <Sidebar
           items={sidebarItems}
@@ -120,7 +115,11 @@ export function Layout({
       ) : null}
 
       <main id="main-content" className="layout__main">
-        <div className="layout__content">{children}</div>
+        <div
+          className={`layout__content ${wide ? 'layout__content--wide' : ''}`}
+        >
+          {children}
+        </div>
       </main>
     </div>
   )

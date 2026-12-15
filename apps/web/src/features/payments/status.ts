@@ -17,10 +17,10 @@ const COPY_KEY: Record<ApiStatus, CopyKey> = {
 }
 
 const TONE: Record<ApiStatus, TagTone> = {
-  INITIATED: 'yellow',
-  FUNDS_HELD: 'yellow',
-  SENT_TO_BILLER: 'yellow',
-  UNKNOWN: 'yellow',
+  INITIATED: 'blue',
+  FUNDS_HELD: 'blue',
+  SENT_TO_BILLER: 'blue',
+  UNKNOWN: 'unknown',
   COMPLETED: 'green',
   FAILED: 'red',
   REJECTED: 'red',
@@ -40,6 +40,7 @@ export function isFinal(status: string | undefined): boolean {
 }
 
 export interface PaymentStatusView {
+  apiStatus: ApiStatus
   label: string
   tone: TagTone
   explanation: string
@@ -53,6 +54,7 @@ export function paymentStatusView(
   const copy = en.pages.paymentDetail.status[COPY_KEY[apiStatus]]
 
   return {
+    apiStatus,
     label: copy.label,
     tone: TONE[apiStatus],
     explanation: copy.explanation,

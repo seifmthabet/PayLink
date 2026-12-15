@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { Button } from '../../components/Button'
+import { Card } from '../../components/Card'
 import { ErrorState } from '../../components/ErrorState'
 import { Field } from '../../components/Field'
-import { Spinner } from '../../components/Spinner'
+import { SearchIcon } from '../../components/Icons'
+import { SkeletonCard } from '../../components/Skeleton'
 import { AppError, userMessage } from '../../api/errors'
 import { en } from '../../i18n/en'
 import { useSupportPaymentQuery } from './queries'
@@ -23,46 +25,52 @@ export function SupportSearch() {
   }
 
   return (
-    <section className="support-lookup" aria-labelledby="support-lookup">
-      <h2 className="support-heading" id="support-lookup">
-        {strings.lookupTitle}
-      </h2>
+    <Card variant="elevated" className="support-lookup">
+      <section aria-labelledby="support-lookup">
+        <h2 className="support-heading" id="support-lookup">
+          {strings.lookupTitle}
+        </h2>
 
-      <form className="support-form" onSubmit={submit}>
-        <Field
-          label={strings.referenceLabel}
-          hint={strings.referenceHint}
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          placeholder="PL-2026-00000042"
-          autoComplete="off"
-        />
-        <div>
-          <Button type="submit" loading={query.isFetching}>
-            {strings.search}
-          </Button>
-        </div>
-      </form>
+        <form className="support-form support-form--inline" onSubmit={submit}>
+          <div className="support-form__grow">
+            <Field
+              label={strings.referenceLabel}
+              hint={strings.referenceHint}
+              value={value}
+              onChange={(event) => setValue(event.target.value)}
+              placeholder="PL-2026-00000042"
+              leadingIcon={<SearchIcon size={16} />}
+              autoComplete="off"
+            />
+          </div>
+          <div className="support-form__submit">
+            <Button type="submit" loading={query.isFetching}>
+              {strings.search}
+            </Button>
+          </div>
+        </form>
 
-      {reference === '' ? null : query.isPending ? (
-        <div className="support-loading">
-          <Spinner size="sm" decorative />
-          <p>{en.common.loading}…</p>
-        </div>
-      ) : notFound ? (
-        <p className="support-note" role="status">
-          {strings.notFound}
-        </p>
-      ) : query.isError ? (
-        <ErrorState
-          message={userMessage(query.error)}
-          onRetry={() => {
-            void query.refetch()
-          }}
-        />
-      ) : query.data ? (
-        <SupportPaymentView payment={query.data} />
-      ) : null}
-    </section>
+        {reference === '' ? null : query.isPending ? (
+          <div className="support-loading">
+            <SkeletonCard rows={3} />
+          </div>
+        ) : notFound ? (
+          <p className="support-note" role="status">
+            {strings.notFound}
+          </p>
+        ) : query.isError ? (
+          <div className="support-loading">
+            <ErrorState
+              message={userMessage(query.error)}
+              onRetry={() => {
+                void query.refetch()
+              }}
+            />
+          </div>
+        ) : query.data ? (
+          <SupportPaymentView payment={query.data} />
+        ) : null}
+      </section>
+    </Card>
   )
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { CloseIcon, MenuIcon } from '../../components/Icons'
 import { landing } from '../../i18n/landing.en'
 
 const strings = landing.nav
@@ -37,7 +38,10 @@ export function LandingHeader() {
     <header className="landing-header">
       <div className="landing-header__inner">
         <a className="landing-wordmark" href="#top" onClick={close}>
-          {landing.brand}
+          <span className="landing-wordmark__mark" aria-hidden="true">
+            P
+          </span>
+          <span>{landing.brand}</span>
         </a>
 
         <button
@@ -48,7 +52,8 @@ export function LandingHeader() {
           aria-controls="landing-nav"
           onClick={() => setOpen((current) => !current)}
         >
-          {strings.menu}
+          {open ? <CloseIcon size={16} /> : <MenuIcon size={16} />}
+          <span>{strings.menu}</span>
         </button>
 
         <nav
@@ -68,7 +73,7 @@ export function LandingHeader() {
           </ul>
 
           <div className="landing-nav__actions">
-            <Link className="btn btn--ghost" to="/login" onClick={close}>
+            <Link className="btn btn--secondary" to="/login" onClick={close}>
               {strings.login}
             </Link>
             <Link className="btn btn--primary" to="/register" onClick={close}>

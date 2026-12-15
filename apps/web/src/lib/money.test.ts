@@ -65,8 +65,8 @@ describe('formatMoney', () => {
 })
 
 describe('formatEgp', () => {
-  it('appends the currency', () => {
-    expect(formatEgp('350')).toBe('350.00 EGP')
+  it('formats with EGP prefix', () => {
+    expect(formatEgp('350')).toBe('EGP 350.00')
   })
 })
 

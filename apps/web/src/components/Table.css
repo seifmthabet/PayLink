@@ -1,0 +1,77 @@
+.pl-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-lg);
+  background: var(--surface-container);
+}
+
+.pl-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.pl-table th {
+  padding: 12px var(--space-md);
+  border-block-end: 1px solid var(--outline-variant);
+  background: var(--surface-container-low);
+  color: var(--on-surface-variant);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.1px;
+  text-align: start;
+  white-space: nowrap;
+}
+
+.pl-table td {
+  padding: 14px var(--space-md);
+  border-block-end: 1px solid var(--outline-variant);
+  color: var(--on-surface);
+  vertical-align: middle;
+}
+
+.pl-table tbody tr:last-child td {
+  border-block-end: 0;
+}
+
+.pl-table__cell--end {
+  text-align: end !important;
+}
+
+.pl-table__check {
+  width: 44px;
+  text-align: center;
+}
+
+.pl-table__check input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.pl-table--interactive tbody tr {
+  cursor: pointer;
+  transition: background-color var(--motion-state);
+}
+
+.pl-table--interactive tbody tr:hover,
+.pl-table--interactive tbody tr:focus-visible {
+  background: var(--bg-hover);
+  outline: none;
+}
+
+.pl-table--selectable tbody tr {
+  transition: background-color var(--motion-state);
+}
+
+.pl-table--selectable tbody tr:hover {
+  background: var(--bg-hover);
+}
+
+.pl-table--selectable tbody tr[data-selected='true'] {
+  background: color-mix(in srgb, var(--primary-container) 55%, var(--surface-container));
+}

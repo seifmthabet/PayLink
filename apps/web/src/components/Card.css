@@ -1,0 +1,62 @@
+.card {
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-lg);
+  background: var(--surface-container);
+  color: var(--on-surface);
+  transition:
+    border-color var(--motion-state),
+    background-color var(--motion-state),
+    box-shadow var(--motion-state);
+}
+
+.card--pad-sm {
+  padding: var(--space-md);
+}
+
+.card--pad-md {
+  padding: var(--space-lg);
+}
+
+.card--pad-lg {
+  padding: var(--space-xl);
+}
+
+.card--elevated {
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-ambient);
+}
+
+.card--action {
+  background: var(--surface-container-low);
+}
+
+.card--sand {
+  border-color: color-mix(in srgb, var(--outline-variant) 70%, var(--surface-container-high));
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.card--interactive {
+  cursor: pointer;
+}
+
+.card--interactive:hover {
+  border-color: var(--primary);
+  background: var(--bg-hover);
+}
+
+.card--selected {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary-container) 45%, var(--surface-container));
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+@media (max-width: 599px) {
+  .card--pad-md {
+    padding: var(--space-md);
+  }
+
+  .card--pad-lg {
+    padding: var(--space-lg);
+  }
+}
