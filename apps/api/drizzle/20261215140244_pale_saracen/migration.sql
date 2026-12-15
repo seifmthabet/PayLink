@@ -1,0 +1,1 @@
+ALTER TABLE "reconciliation"."settlement_files" DROP CONSTRAINT "settlement_files_biller_code_check", ADD CONSTRAINT "settlement_files_biller_code_check" CHECK (length("biller_code") > 0);

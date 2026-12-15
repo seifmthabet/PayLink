@@ -1,0 +1,39 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "c8e524cb-9547-4b47-84ea-3b893dc79100",
+  "prevIds": [
+    "2191ad2b-9ca2-4662-a4c1-9cac3052daf1",
+    "886a4288-eae1-4e58-9696-da43a6a2af62"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "reconciliation",
+        "settlement_files"
+      ],
+      "writes": [
+        "s|ck|reconciliation.settlement_files.settlement_files_biller_code_check"
+      ],
+      "reads": [
+        "n|tbl|reconciliation.settlement_files",
+        "n|sch|reconciliation",
+        "n|col|reconciliation.settlement_files.biller_code",
+        "e|col|reconciliation.settlement_files.biller_code"
+      ],
+      "sqlHash": "85a5401a09401dce"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"reconciliation\",\"settlement_files\",\"settlement_files_biller_code_check\"]",
+      "set": {
+        "value": "length(\"biller_code\") > 0"
+      }
+    }
+  ]
+}

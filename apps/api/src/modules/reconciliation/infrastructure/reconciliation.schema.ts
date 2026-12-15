@@ -35,7 +35,7 @@ export const settlementFiles = reconciliationSchema.table(
   (table) => [
     check(
       'settlement_files_biller_code_check',
-      sql`${table.billerCode} IN ('ELECTROCO', 'AQUACO', 'TOPUPNET', 'NETCO')`,
+      sql`length(${table.billerCode}) > 0`,
     ),
     check('settlement_files_item_count_check', sql`${table.itemCount} >= 0`),
     uniqueIndex('settlement_files_identity_uq').on(

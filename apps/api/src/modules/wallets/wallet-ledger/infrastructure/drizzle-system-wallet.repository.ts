@@ -1,5 +1,8 @@
 import { eq } from 'drizzle-orm';
-import { ConflictDomainError, EntityNotFoundError } from '../../../../common/errors/domain.error.js';
+import {
+  ConflictDomainError,
+  EntityNotFoundError,
+} from '../../../../common/errors/domain.error.js';
 import type { DatabaseExecutor } from '../../../../database/index.js';
 import { wallets } from '../../infrastructure/wallet-ledger.schema.js';
 
@@ -14,7 +17,12 @@ export class DrizzleSystemWalletRepository {
   ): Promise<typeof wallets.$inferSelect> {
     const [created] = await executor
       .insert(wallets)
-      .values({ accountId: null, systemKey: key, walletType: type, currency: 'EGP' })
+      .values({
+        accountId: null,
+        systemKey: key,
+        walletType: type,
+        currency: 'EGP',
+      })
       .onConflictDoNothing()
       .returning();
     const [wallet] = created
@@ -22,10 +30,16 @@ export class DrizzleSystemWalletRepository {
       : await executor.select().from(wallets).where(eq(wallets.systemKey, key));
 
     if (!wallet) {
-      throw new EntityNotFoundError('The system wallet could not be loaded.', 'SYSTEM_WALLET_NOT_FOUND');
+      throw new EntityNotFoundError(
+        'The system wallet could not be loaded.',
+        'SYSTEM_WALLET_NOT_FOUND',
+      );
     }
     if (wallet.walletType !== type || wallet.accountId !== null) {
-      throw new ConflictDomainError('The system wallet key is assigned to a different wallet type.', 'SYSTEM_WALLET_TYPE_MISMATCH');
+      throw new ConflictDomainError(
+        'The system wallet key is assigned to a different wallet type.',
+        'SYSTEM_WALLET_TYPE_MISMATCH',
+      );
     }
     return wallet;
   }

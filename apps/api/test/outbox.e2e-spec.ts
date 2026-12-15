@@ -18,7 +18,10 @@ import {
   MESSAGING_HEALTH,
   type MessagingHealth,
 } from '../src/messaging/index.js';
-import { OUTBOX_WRITER, type OutboxWriter } from '../src/modules/outbox/index.js';
+import {
+  OUTBOX_WRITER,
+  type OutboxWriter,
+} from '../src/modules/outbox/index.js';
 import { DrizzleOutboxStore } from '../src/modules/outbox/infrastructure/drizzle-outbox.store.js';
 import { OutboxRelay } from '../src/modules/outbox/infrastructure/outbox-relay.worker.js';
 import { outboxMessages } from '../src/modules/outbox/infrastructure/outbox.schema.js';
@@ -76,7 +79,9 @@ async function consumeMessages(
         }
         channel.ack(msg);
         received.push(
-          JSON.parse(msg.content.toString('utf8')) as Envelope<PaymentCompleted>,
+          JSON.parse(
+            msg.content.toString('utf8'),
+          ) as Envelope<PaymentCompleted>,
         );
 
         if (received.length >= expectedCount) {
@@ -374,9 +379,13 @@ describe('Transactional Outbox (e2e)', () => {
 
     expect(countA + countB).toBe(batchEnvelopes.length);
     const delivered = await delivery;
-    const deliveredIds = delivered.map((event) => event.messageId).sort();
+    const deliveredIds = delivered
+      .map((event) => event.messageId)
+      .sort((a, b) => a.localeCompare(b));
     expect(deliveredIds).toEqual(
-      batchEnvelopes.map((event) => event.messageId).sort(),
+      batchEnvelopes
+        .map((event) => event.messageId)
+        .sort((a, b) => a.localeCompare(b)),
     );
 
     // No further unclaimed rows remain.
@@ -399,8 +408,7 @@ describe('Transactional Outbox (e2e)', () => {
       inMemoryApp.enableShutdownHooks();
       await inMemoryApp.init();
 
-      const inMemoryHealth =
-        inMemoryApp.get<MessagingHealth>(MESSAGING_HEALTH);
+      const inMemoryHealth = inMemoryApp.get<MessagingHealth>(MESSAGING_HEALTH);
       expect(inMemoryHealth.isEnabled()).toBe(false);
 
       const envelope = createPaymentEnvelope('evt-in-memory-skip');

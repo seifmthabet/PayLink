@@ -43,8 +43,12 @@ export function createAquaCoContractSubject(
     unknownAccountInputs: { accountNumber: 'WA-000000' },
     acceptedAmount: new Money('100.00', 'EGP'),
     arrange: async (scenario) => {
-      unreachable = scenario === 'UNREACHABLE';
-      if (!unreachable) await options.arrange(scenario);
+      if (scenario === 'UNREACHABLE') {
+        unreachable = true;
+        return;
+      }
+      unreachable = false;
+      await options.arrange(scenario);
     },
     dispose: () => options.dispose?.(),
   };

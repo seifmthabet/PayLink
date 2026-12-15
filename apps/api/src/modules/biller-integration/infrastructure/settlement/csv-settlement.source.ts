@@ -1,13 +1,62 @@
 import type {
-  SettlementFileAdapter,
   SettlementItemInput,
-} from '../application/settlement-file.port.js';
+  SettlementSourceFile,
+  SettlementSourcePort,
+} from '../../application/settlement-source.port.js';
 
 const COMMON_HEADER = ['reference', 'biller_reference', 'account_ref'] as const;
 const SETTLEMENT_TAIL = ['status', 'timestamp'] as const;
-abstract class CsvSettlementAdapter implements SettlementFileAdapter {
-  abstract readonly billerCode: SettlementFileAdapter['billerCode'];
-  protected abstract readonly amountHeaders: readonly string[];
+
+export interface CsvSettlementSourceOptions {
+  readonly baseUrl: string;
+  readonly timeoutMs: number;
+  readonly settlementPath: string;
+  readonly amountHeaders: readonly string[];
+}
+
+export abstract class CsvSettlementSource implements SettlementSourcePort {
+  protected constructor(
+    readonly billerCode: string,
+    private readonly options: CsvSettlementSourceOptions,
+  ) {}
+
+  async fetch(businessDate: string): Promise<SettlementSourceFile> {
+    const url = new URL(
+      this.options.settlementPath,
+      `${this.options.baseUrl}/`,
+    );
+    url.searchParams.set('date', businessDate);
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: { Accept: 'text/csv' },
+      signal: AbortSignal.timeout(this.options.timeoutMs),
+      redirect: 'manual',
+    });
+    if (!response.ok) {
+      throw new Error(
+        `${this.billerCode} settlement request returned HTTP ${response.status}`,
+      );
+    }
+
+    const contentType = response.headers
+      .get('content-type')
+      ?.split(';', 1)[0]
+      ?.trim()
+      .toLowerCase();
+    if (contentType !== 'text/csv') {
+      throw new Error(
+        `${this.billerCode} settlement response must use text/csv content type`,
+      );
+    }
+
+    const content = await response.text();
+    return {
+      fileName: `${this.billerCode.toLowerCase()}-${businessDate}.csv`,
+      content,
+      items: this.parse(content),
+    };
+  }
 
   parse(content: string): readonly SettlementItemInput[] {
     const records = parseCsv(content);
@@ -72,30 +121,10 @@ abstract class CsvSettlementAdapter implements SettlementFileAdapter {
     return (
       header.length === 6 &&
       COMMON_HEADER.every((value, index) => header[index] === value) &&
-      this.amountHeaders.includes(header[3] ?? '') &&
+      this.options.amountHeaders.includes(header[3] ?? '') &&
       SETTLEMENT_TAIL.every((value, index) => header[index + 4] === value)
     );
   }
-}
-
-export class ElectroCoSettlementAdapter extends CsvSettlementAdapter {
-  readonly billerCode = 'ELECTROCO' as const;
-  protected readonly amountHeaders = ['amount', 'amount_piasters'];
-}
-
-export class AquaCoSettlementAdapter extends CsvSettlementAdapter {
-  readonly billerCode = 'AQUACO' as const;
-  protected readonly amountHeaders = ['amount'];
-}
-
-export class TopUpNetSettlementAdapter extends CsvSettlementAdapter {
-  readonly billerCode = 'TOPUPNET' as const;
-  protected readonly amountHeaders = ['amount'];
-}
-
-export class NetCoSettlementAdapter extends CsvSettlementAdapter {
-  readonly billerCode = 'NETCO' as const;
-  protected readonly amountHeaders = ['amount'];
 }
 
 function normalizeDecimalAmount(value: string, reference: string): string {

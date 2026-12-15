@@ -281,7 +281,7 @@ describe('RabbitMqMessageConsumer', () => {
         events.push('tx:begin');
         const result = await work(fakeTx);
         events.push('tx:commit');
-        return { status: 'processed', result };
+        return { status: 'processed' as const, result };
       }),
     };
 

@@ -1,30 +1,23 @@
 import { Module } from '@nestjs/common';
 import { AuditModule } from '../audit/index.js';
+import { BillerIntegrationModule } from '../biller-integration/index.js';
 import { DatabaseModule } from '../../database/index.js';
 import {
   SETTLEMENT_FILE_INGESTOR,
   SETTLEMENT_FILE_STORE,
   SETTLEMENT_INGESTION_OPTIONS,
-  SETTLEMENT_SOURCE_CLIENT,
 } from './application/settlement-file.port.js';
 import { SettlementIngestionService } from './application/settlement-ingestion.service.js';
 import { DrizzleSettlementFileStore } from './infrastructure/drizzle-settlement-file.store.js';
-import { HttpSettlementSourceClient } from './infrastructure/http-settlement-source.client.js';
 import {
   readSettlementIngestionConfig,
   SETTLEMENT_INGESTION_CONFIG,
   type SettlementIngestionConfig,
 } from './infrastructure/settlement-ingestion.config.js';
-import {
-  AquaCoSettlementAdapter,
-  ElectroCoSettlementAdapter,
-  NetCoSettlementAdapter,
-  TopUpNetSettlementAdapter,
-} from './infrastructure/settlement-adapters.js';
 import { SettlementIngestionWorker } from './infrastructure/settlement-ingestion.worker.js';
 
 @Module({
-  imports: [DatabaseModule, AuditModule],
+  imports: [DatabaseModule, AuditModule, BillerIntegrationModule],
   providers: [
     DrizzleSettlementFileStore,
     {
@@ -34,23 +27,12 @@ import { SettlementIngestionWorker } from './infrastructure/settlement-ingestion
     {
       provide: SETTLEMENT_FILE_INGESTOR,
       useFactory: (store: DrizzleSettlementFileStore) =>
-        new SettlementIngestionService(store, [
-          new ElectroCoSettlementAdapter(),
-          new AquaCoSettlementAdapter(),
-          new TopUpNetSettlementAdapter(),
-          new NetCoSettlementAdapter(),
-        ]),
+        new SettlementIngestionService(store),
       inject: [SETTLEMENT_FILE_STORE],
     },
     {
       provide: SETTLEMENT_INGESTION_CONFIG,
       useFactory: () => readSettlementIngestionConfig(),
-    },
-    {
-      provide: SETTLEMENT_SOURCE_CLIENT,
-      useFactory: (config: SettlementIngestionConfig) =>
-        new HttpSettlementSourceClient(config),
-      inject: [SETTLEMENT_INGESTION_CONFIG],
     },
     {
       provide: SETTLEMENT_INGESTION_OPTIONS,

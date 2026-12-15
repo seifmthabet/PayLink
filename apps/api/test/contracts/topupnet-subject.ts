@@ -23,11 +23,13 @@ export function createTopUpNetContractSubject(
   const live = new TopUpNetAdapter({
     baseUrl: options.baseUrl,
     callbackUrl: options.callbackUrl,
+    callbackSecret: 'test-secret-topupnet-callback',
     timeoutMs: options.timeoutMs,
   });
   const dead = new TopUpNetAdapter({
     baseUrl: options.deadBaseUrl,
     callbackUrl: options.callbackUrl,
+    callbackSecret: 'test-secret-topupnet-callback',
     timeoutMs: options.timeoutMs,
   });
   let unreachable = false;
@@ -46,8 +48,12 @@ export function createTopUpNetContractSubject(
     unknownAccountInputs: { msisdn: '01000000002' },
     acceptedAmount: new Money('10.00', 'EGP'),
     arrange: async (scenario) => {
-      unreachable = scenario === 'UNREACHABLE';
-      if (!unreachable) await options.arrange(scenario);
+      if (scenario === 'UNREACHABLE') {
+        unreachable = true;
+        return;
+      }
+      unreachable = false;
+      await options.arrange(scenario);
     },
     dispose: () => options.dispose?.(),
   };

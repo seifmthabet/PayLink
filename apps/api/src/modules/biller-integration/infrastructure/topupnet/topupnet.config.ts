@@ -1,12 +1,16 @@
 export interface TopUpNetConfig {
   readonly baseUrl: string;
   readonly callbackUrl: string;
+  readonly callbackSecret: string;
   readonly timeoutMs: number;
 }
 
+export const TOPUPNET_CONFIG = Symbol('TOPUPNET_CONFIG');
 export const DEFAULT_TOPUPNET_BASE_URL = 'http://localhost:4003';
 export const DEFAULT_TOPUPNET_CALLBACK_URL =
   'http://localhost:3000/v1/callbacks/topupnet';
+export const DEFAULT_TOPUPNET_CALLBACK_SECRET =
+  'test-secret-topupnet-callback';
 export const DEFAULT_TOPUPNET_TIMEOUT_MS = 10_000;
 
 const MAX_TIMEOUT_MS = 120_000;
@@ -25,8 +29,25 @@ export function readTopUpNetConfig(
       DEFAULT_TOPUPNET_CALLBACK_URL,
       'TOPUPNET_CALLBACK_URL',
     ),
+    callbackSecret: readCallbackSecret(env),
     timeoutMs: readTimeoutMs(env.TOPUPNET_TIMEOUT_MS),
   };
+}
+
+function readCallbackSecret(
+  env: Readonly<Record<string, string | undefined>>,
+): string {
+  const value =
+    env.TOPUPNET_CALLBACK_SECRET?.trim() || DEFAULT_TOPUPNET_CALLBACK_SECRET;
+  if (
+    env.NODE_ENV?.trim() === 'production' &&
+    Buffer.byteLength(value, 'utf8') < 32
+  ) {
+    throw new Error(
+      'Invalid TOPUPNET_CALLBACK_SECRET: production requires at least 32 bytes.',
+    );
+  }
+  return value;
 }
 
 function readHttpUrl(

@@ -18,6 +18,15 @@ import {
   type NetCoConfig,
 } from './infrastructure/netco/netco.config.js';
 import { NetCoBatchWorker } from './infrastructure/netco/netco-batch.worker.js';
+import { TopUpNetCallbackController } from './api/topupnet-callback.controller.js';
+import { BILLER_CALLBACK_PROTOCOL } from './application/biller-callback.port.js';
+import { SETTLEMENT_SOURCE_REGISTRY } from './application/settlement-source.port.js';
+import { TopUpNetCallbackProtocol } from './infrastructure/topupnet/topupnet-callback.js';
+import { createSettlementSourceRegistry } from './infrastructure/settlement/settlement-source.registry.js';
+import {
+  readTopUpNetConfig,
+  TOPUPNET_CONFIG,
+} from './infrastructure/topupnet/topupnet.config.js';
 
 /**
  * Biller Integration module: one adapter per biller behind the BillerAdapter
@@ -27,7 +36,22 @@ import { NetCoBatchWorker } from './infrastructure/netco/netco-batch.worker.js';
  */
 @Module({
   imports: [DatabaseModule, BillerCatalogModule, PaymentsModule],
+  controllers: [TopUpNetCallbackController],
   providers: [
+    {
+      provide: TOPUPNET_CONFIG,
+      useFactory: () => readTopUpNetConfig(),
+    },
+    {
+      provide: BILLER_CALLBACK_PROTOCOL,
+      useFactory: (config: { callbackSecret: string }) =>
+        new TopUpNetCallbackProtocol(config),
+      inject: [TOPUPNET_CONFIG],
+    },
+    {
+      provide: SETTLEMENT_SOURCE_REGISTRY,
+      useFactory: () => createSettlementSourceRegistry(),
+    },
     DrizzleNetCoBatchStore,
     {
       provide: NETCO_BATCH_STORE,
@@ -57,6 +81,6 @@ import { NetCoBatchWorker } from './infrastructure/netco/netco-batch.worker.js';
     ...billerAdapterProviders(BILLER_ADAPTER_CLASSES),
     NetCoBatchWorker,
   ],
-  exports: [BILLER_ADAPTER_FACTORY],
+  exports: [BILLER_ADAPTER_FACTORY, SETTLEMENT_SOURCE_REGISTRY],
 })
 export class BillerIntegrationModule {}

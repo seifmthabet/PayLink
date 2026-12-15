@@ -10,7 +10,7 @@ describe('WalletLedgerService', () => {
     getWalletBalance: vi.fn(),
     topUpWithAgentCash: vi.fn(),
   };
-  const ledger: WalletLedgerPort = ledgerMock;
+  const ledger: WalletLedgerPort = ledgerMock as unknown as WalletLedgerPort;
   let service: WalletLedgerService;
 
   beforeEach(() => {

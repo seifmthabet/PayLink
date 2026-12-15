@@ -25,9 +25,9 @@ describe('settlement file persistence (PostgreSQL)', () => {
 
   it('stores the source file, normalized items, and audit atomically and idempotently', async () => {
     const input = {
-      billerCode: 'AQUACO' as const,
+      billerCode: 'TESTBILLER',
       businessDate: '2026-12-01',
-      fileName: 'aquaco-2026-12-01.csv',
+      fileName: 'testbiller-2026-12-01.csv',
       sha256: 'a'.repeat(64),
       content:
         'reference,biller_reference,account_ref,amount,status,timestamp\n' +
