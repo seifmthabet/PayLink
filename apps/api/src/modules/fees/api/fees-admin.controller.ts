@@ -9,7 +9,7 @@ import {
   StandardSchemaValidationPipe,
   UsePipes,
 } from '@nestjs/common';
-import { ApiBearerAuth } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '@nestjs/authentication';
 
 import type { AuthenticatedUser } from '../../../common/auth/authenticated-user.js';
@@ -25,6 +25,7 @@ import {
   type UpdateFeeRuleBody,
 } from './fees.schemas.js';
 
+@ApiTags('Admin', 'Fees')
 @ApiBearerAuth()
 @Roles(Role.Admin)
 @Controller('v1/admin')
@@ -35,11 +36,19 @@ export class FeesAdminController {
     private readonly fees: FeesAdminService,
   ) {}
 
+  @ApiOperation({
+    operationId: 'listFeeRules',
+    summary: 'List fee policies',
+  })
   @Get('fee-rules')
   listFeeRules() {
     return this.fees.listPolicies();
   }
 
+  @ApiOperation({
+    operationId: 'updateFeeRule',
+    summary: 'Update a fee policy',
+  })
   @Put('fee-rules/:id')
   updateFeeRule(
     @Param('id', { schema: feeIdSchema }) id: string,
@@ -50,6 +59,10 @@ export class FeesAdminController {
     return this.fees.updatePolicy(id, policy, user.id);
   }
 
+  @ApiOperation({
+    operationId: 'createPromotion',
+    summary: 'Create a fee promotion for a biller',
+  })
   @Post('promotions')
   createPromotion(
     @Body({ schema: createPromotionSchema }) body: CreatePromotionBody,

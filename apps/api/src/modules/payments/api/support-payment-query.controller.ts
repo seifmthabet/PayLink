@@ -31,6 +31,7 @@ export class SupportPaymentQueryController {
   ) {}
 
   @ApiOperation({
+    operationId: 'getSupportPaymentByReference',
     summary: 'Get any payment by reference with its recorded history',
   })
   @Get(':reference')

@@ -55,10 +55,37 @@ export class WalletLedgerService {
     idempotencyKey: string;
     reason?: string;
   }) {
+    return this.ledger.topUpWithAgentCash(this.normalizeTopUpInput(input));
+  }
+
+  topUpWithCard(input: {
+    accountId: string;
+    amount: string;
+    actorId: string;
+    idempotencyKey: string;
+    cardToken?: string;
+    reason?: string;
+  }) {
+    const cardToken = input.cardToken?.trim();
+    return this.ledger.topUpWithCard({
+      ...this.normalizeTopUpInput(input),
+      ...(cardToken ? { cardToken } : {}),
+    });
+  }
+
+  private normalizeTopUpInput<
+    T extends {
+      accountId: string;
+      amount: string;
+      actorId: string;
+      idempotencyKey: string;
+      reason?: string;
+    },
+  >(input: T) {
     assertAccountId(input.accountId);
     if (!input.actorId.trim()) {
       throw new DomainValidationError(
-        'An authenticated agent is required.',
+        'An authenticated actor is required.',
         'TOPUP_ACTOR_REQUIRED',
       );
     }
@@ -77,18 +104,13 @@ export class WalletLedgerService {
       );
     }
 
-    return this.ledger.topUpWithAgentCash({
-      ...input,
+    return {
+      accountId: input.accountId.trim(),
       amount: amount.toFixed(),
+      actorId: input.actorId.trim(),
       idempotencyKey: input.idempotencyKey.trim(),
-    });
-  }
-
-  rejectCardTopUp(): never {
-    throw new DomainValidationError(
-      'Card top-up cannot be confirmed because no trusted payment provider is configured.',
-      'TOPUP_PROVIDER_NOT_CONFIGURED',
-    );
+      ...(input.reason !== undefined ? { reason: input.reason } : {}),
+    };
   }
 
   listHistory(accountId: string, page: number, limit: number) {

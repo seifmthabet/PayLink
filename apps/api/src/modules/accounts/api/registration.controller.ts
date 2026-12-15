@@ -24,7 +24,10 @@ export class RegistrationController {
     private readonly registerCustomer: RegisterCustomerService,
   ) {}
 
-  @ApiOperation({ summary: 'Register a customer' })
+  @ApiOperation({
+    operationId: 'registerCustomer',
+    summary: 'Register a customer',
+  })
   @Post('register')
   register(@Body({ schema: registerSchema }) body: RegisterBody): Promise<AuthResult> {
     return this.registerCustomer.register(body);

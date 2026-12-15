@@ -22,6 +22,8 @@ export type {
   LedgerTransactionView,
   WalletBalancesView,
   AgentCashTopUpInput,
+  CardTopUpInput,
+  TopUpMethod,
   TopUpView,
   WalletHistoryItemView,
   WalletHistoryPageView,

@@ -2,6 +2,7 @@ export interface TopUpNetConfig {
   readonly baseUrl: string;
   readonly callbackUrl: string;
   readonly callbackSecret: string;
+  readonly callbackMaxAgeMs: number;
   readonly timeoutMs: number;
 }
 
@@ -11,9 +12,11 @@ export const DEFAULT_TOPUPNET_CALLBACK_URL =
   'http://localhost:3000/v1/callbacks/topupnet';
 export const DEFAULT_TOPUPNET_CALLBACK_SECRET =
   'test-secret-topupnet-callback';
+export const DEFAULT_TOPUPNET_CALLBACK_MAX_AGE_MS = 86_400_000;
 export const DEFAULT_TOPUPNET_TIMEOUT_MS = 10_000;
 
 const MAX_TIMEOUT_MS = 120_000;
+const MAX_CALLBACK_AGE_MS = 7 * 86_400_000;
 
 export function readTopUpNetConfig(
   env: Readonly<Record<string, string | undefined>> = process.env,
@@ -30,6 +33,7 @@ export function readTopUpNetConfig(
       'TOPUPNET_CALLBACK_URL',
     ),
     callbackSecret: readCallbackSecret(env),
+    callbackMaxAgeMs: readCallbackMaxAgeMs(env.TOPUPNET_CALLBACK_MAX_AGE_MS),
     timeoutMs: readTimeoutMs(env.TOPUPNET_TIMEOUT_MS),
   };
 }
@@ -66,6 +70,22 @@ function readHttpUrl(
     throw new Error(`${name} must be an http or https URL, got "${value}"`);
   }
   return value.replace(/\/+$/, '');
+}
+
+function readCallbackMaxAgeMs(raw: string | undefined): number {
+  const value = raw?.trim();
+  if (!value) return DEFAULT_TOPUPNET_CALLBACK_MAX_AGE_MS;
+  const maxAgeMs = /^\d+$/.test(value) ? Number(value) : Number.NaN;
+  if (
+    !Number.isInteger(maxAgeMs) ||
+    maxAgeMs < 1 ||
+    maxAgeMs > MAX_CALLBACK_AGE_MS
+  ) {
+    throw new Error(
+      `TOPUPNET_CALLBACK_MAX_AGE_MS must be a whole number of milliseconds from 1 to ${MAX_CALLBACK_AGE_MS}, got "${value}"`,
+    );
+  }
+  return maxAgeMs;
 }
 
 function readTimeoutMs(raw: string | undefined): number {

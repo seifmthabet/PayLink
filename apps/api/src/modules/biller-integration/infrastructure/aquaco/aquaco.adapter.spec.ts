@@ -15,8 +15,8 @@ import { BILLER_ADAPTER_FACTORY } from '../../application/ports/biller-adapter.p
 import { BillerIntegrationModule } from '../../biller-integration.module.js';
 import { AquaCoAdapter } from './aquaco.adapter.js';
 
-const TIMEOUT_MS = 100;
-const STUB_DELAY_MS = 400;
+const TIMEOUT_MS = 500;
+const STUB_DELAY_MS = 1500;
 
 describeBillerAdapterContract(
   'AquaCoAdapter against the AquaCo SOAP stub',

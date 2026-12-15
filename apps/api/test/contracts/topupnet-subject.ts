@@ -23,13 +23,11 @@ export function createTopUpNetContractSubject(
   const live = new TopUpNetAdapter({
     baseUrl: options.baseUrl,
     callbackUrl: options.callbackUrl,
-    callbackSecret: 'test-secret-topupnet-callback',
     timeoutMs: options.timeoutMs,
   });
   const dead = new TopUpNetAdapter({
     baseUrl: options.deadBaseUrl,
     callbackUrl: options.callbackUrl,
-    callbackSecret: 'test-secret-topupnet-callback',
     timeoutMs: options.timeoutMs,
   });
   let unreachable = false;

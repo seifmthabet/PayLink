@@ -4,6 +4,18 @@ One adapter class per biller. Each adapter hides its biller's protocol (REST,
 XML, async callbacks, batch files) behind the `BillerAdapter` port, and the
 `BillerAdapterFactory` finds the right adapter by biller code.
 
+See [ADR 0017](../../../../docs/adr/0017-biller-integration-owns-provider-protocols.md)
+for the boundary rule: `biller-integration` owns all outbound adapters, inbound
+callback protocols, settlement sources, and provider credentials/config.
+
+## HTTP routes
+
+| Method & Path | Controller | Auth / Header | Responses |
+| --- | --- | --- | --- |
+| `POST /v1/callbacks/topupnet` | `TopUpNetCallbackController` | Public + `x-topupnet-signature` (`sha256=<hex>` over raw body) + replay window | `200` (`{ applied, duplicate, reason }`), `400` (malformed/stale), `401` (bad signature), `404` (unknown ref/biller), `409` (conflict, retryable), `422` (illegal transition/amount mismatch) |
+
+Full generated contract: [docs/openapi.json](../../../../docs/openapi.json).
+
 ```text
 payment flow ──> BILLER_ADAPTER_FACTORY.forCode('ELECTROCO') ──> BillerAdapter
                                                                     │
@@ -121,6 +133,7 @@ with payment settlement.
 | `TOPUPNET_BASE_URL`        | `http://localhost:4003`                | TopUpNet endpoint; Compose uses `http://mock-billers:4003`. |
 | `TOPUPNET_CALLBACK_URL`    | `http://localhost:3000/v1/callbacks/topupnet` | Callback URL sent with each top-up; Compose uses `http://api:3000/v1/callbacks/topupnet`. |
 | `TOPUPNET_CALLBACK_SECRET` | `test-secret-topupnet-callback`        | Shared HMAC secret. Set the same value in the API and mock; production requires at least 32 bytes. |
+| `TOPUPNET_CALLBACK_MAX_AGE_MS` | `86400000` (24 hours)              | Replay freshness window for callback `timestamp` (`|now - timestamp| <= maxAgeMs`, 1 ms to 7 days). |
 | `TOPUPNET_TIMEOUT_MS`      | `10000`                                | Request timeout in milliseconds (1 to 120 000). |
 
 The adapter contract and callback event format are implemented by the local

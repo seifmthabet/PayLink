@@ -9,6 +9,7 @@ describe('WalletLedgerService', () => {
     createLedgerTransaction: vi.fn(),
     getWalletBalance: vi.fn(),
     topUpWithAgentCash: vi.fn(),
+    topUpWithCard: vi.fn(),
   };
   const ledger: WalletLedgerPort = ledgerMock as unknown as WalletLedgerPort;
   let service: WalletLedgerService;
@@ -119,9 +120,70 @@ describe('WalletLedgerService', () => {
     expect(ledgerMock.getWalletBalance).not.toHaveBeenCalled();
   });
 
-  it('rejects card top-ups until a trusted provider is configured', () => {
-    expect(() => service.rejectCardTopUp()).toThrow(
-      expect.objectContaining({ code: 'TOPUP_PROVIDER_NOT_CONFIGURED' }),
+  it('rejects self-transfers on the same wallet and bucket before opening a database transaction', () => {
+    expect(() =>
+      service.createLedgerTransaction({
+        reference: 'self-transfer-1',
+        entries: [
+          { walletId: 'wallet-1', amount: '-1000.00' },
+          { walletId: 'wallet-1', amount: '1000.00' },
+        ],
+      }),
+    ).toThrow(
+      expect.objectContaining({ code: 'LEDGER_SELF_TRANSFER_NOT_ALLOWED' }),
+    );
+    expect(ledgerMock.createLedgerTransaction).not.toHaveBeenCalled();
+  });
+
+  it('normalizes a simulated card top-up and forwards it to the ledger port', async () => {
+    ledgerMock.topUpWithCard.mockResolvedValue({
+      id: 'topup-card-1',
+      reference: 'topup:card:customer-1:card-1',
+      amount: '250.00',
+      method: 'card',
+      currency: 'EGP',
+      status: 'completed',
+      createdAt: new Date(0),
+    });
+
+    await service.topUpWithCard({
+      accountId: ' customer-1 ',
+      amount: '250',
+      actorId: ' customer-1 ',
+      idempotencyKey: ' card-1 ',
+      cardToken: ' tok_sim_visa ',
+    });
+
+    expect(ledgerMock.topUpWithCard).toHaveBeenCalledWith({
+      accountId: 'customer-1',
+      amount: '250.00',
+      actorId: 'customer-1',
+      idempotencyKey: 'card-1',
+      cardToken: 'tok_sim_visa',
+    });
+  });
+
+  it('rejects negative or missing-key card top-ups', () => {
+    expect(() =>
+      service.topUpWithCard({
+        accountId: 'customer-1',
+        amount: '-10.00',
+        actorId: 'customer-1',
+        idempotencyKey: 'card-1',
+      }),
+    ).toThrow(
+      expect.objectContaining({ code: 'TOPUP_AMOUNT_MUST_BE_POSITIVE' }),
+    );
+
+    expect(() =>
+      service.topUpWithCard({
+        accountId: 'customer-1',
+        amount: '10.00',
+        actorId: 'customer-1',
+        idempotencyKey: '   ',
+      }),
+    ).toThrow(
+      expect.objectContaining({ code: 'TOPUP_IDEMPOTENCY_KEY_REQUIRED' }),
     );
   });
 

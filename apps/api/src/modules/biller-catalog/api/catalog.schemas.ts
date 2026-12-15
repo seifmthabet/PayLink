@@ -47,7 +47,7 @@ export const billerCodeSchema = z
   .string()
   .regex(
     /^[A-Z][A-Z0-9_]{1,49}$/,
-    'Uppercase letters, digits and _ only, for example ELECTROCO',
+    'Uppercase letters, digits and _ only, for example POWERCO',
   );
 
 // ---- Billers ----

@@ -30,7 +30,10 @@ export class PaymentQueryController {
     private readonly payments: GetPaymentByReferenceService,
   ) {}
 
-  @ApiOperation({ summary: 'Get an owned payment and its recorded history' })
+  @ApiOperation({
+    operationId: 'getPaymentByReference',
+    summary: 'Get an owned payment and its recorded history',
+  })
   @Get(':reference')
   async getPayment(
     @Param('reference', { schema: paymentReferenceSchema }) reference: string,

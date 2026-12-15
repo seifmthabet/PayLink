@@ -118,6 +118,18 @@ payment untouched.
 For a refusal, the handler applies `BILLER_REFUSED` (or
 `BILLER_LATER_REFUSED_OR_NOT_FOUND` for `UNKNOWN`) and then `HOLD_RELEASED`
 before saving. The row that becomes visible after commit is `REFUNDED`, with
+every ledger entry and audit record matching that final transition.
+
+### 7. Generic inbound callback identity boundary (`payments.biller_callback_events`)
+
+`payments.biller_callback_events` is the generic, biller-agnostic inbound
+callback deduplication boundary owned by `payments`. When
+`BillerOutcomeHandler.applyBillerCallback` executes inside the outcome
+transaction, it claims `(biller_code, external_reference, status)` atomically via
+a unique index before committing settlement, audit, and outbox writes. Provider
+adapters in `biller-integration` verify wire signatures/schemas and translate to
+canonical events, while `payments` owns callback identity claiming and never
+stores raw provider payloads.
 `version + 2` and both history rows. The intermediate `FAILED` state is never
 durable for a biller outcome handled by this port.
 

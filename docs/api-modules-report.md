@@ -1,9 +1,18 @@
 # PayLink API — module responsibilities and boundary review
 
-Scope: `apps/api` at commit `cc9461d` (2026-12-13). This is a static review of the
-NestJS API, its module boundaries, and the placement of biller-specific code —
-with a focused analysis of the TopUpNet callback living inside the payments
-module.
+Scope: `apps/api` baseline review originally conducted at commit `cc9461d` (2026-12-13) and updated after refactoring workstreams W0–W6 (`refactor-plan.md`, ADR 0017).
+
+> **Post-refactor status (W0–W6 complete, 2026-12-15):** The TopUpNet callback
+> route/protocol/secret (W1) and per-biller settlement CSV sources/URLs (W2) have
+> been moved into `biller-integration`; OpenAPI is now generated from Nest
+> metadata into [docs/openapi.json](./openapi.json) with planned routes separated
+> into [docs/roadmap/openapi.planned.yaml](./roadmap/openapi.planned.yaml) (W3);
+> callback status dispositions and replay-window checks are enforced (W4);
+> `architecture-boundaries.spec.ts` bans provider tokens outside
+> `biller-integration`, and inbound callback + OpenAPI drift contract tests are
+> active (W5); and [ADR 0017](./adr/0017-biller-integration-owns-provider-protocols.md)
+> records the boundary rules (W6). Sections below retain the original audit
+> context with updated module ownership links.
 
 ---
 
@@ -98,14 +107,14 @@ Non-test source size is approximate and included to show relative weight.
 | **accounts** (~1.2k LOC) | Registration, login, current account, admin verification; provisioning a wallet on registration | `accounts.account` | `POST /v1/auth/register`, `POST /v1/auth/login`, `GET /v1/auth/me`, `POST /v1/admin/users/:id/verification` | audit, settings, wallets | scrypt hash, JWT issuer, security audit |
 | **wallets** / wallet-ledger (~2.2k LOC) | Immutable ledger, available/held balances, holds, capture/release, system wallets, agent cash top-up | `wallet.wallets`, `ledger_transactions`, `ledger_entries`, `wallet_holds` | `GET /v1/wallet`, `GET /v1/wallet/transactions`, `POST /v1/wallet/top-ups` | audit | zero-sum ledger trigger; `payment_id` is hold idempotency key |
 | **biller-catalog** (~2.0k LOC) | Billers, services, required input fields, amount ranges, input validation; customer read + admin manage | `catalog.billers`, `biller_services`, `input_fields` | `GET /v1/billers`, `GET /v1/billers/:code`, `POST/PATCH /v1/admin/billers*`, `POST/PATCH /v1/admin/services*`, `POST/PATCH /v1/admin/input-fields*` | audit | source of truth for biller codes used by integration |
-| **biller-integration** (~3.4k LOC) | One adapter per biller; protocol translation to canonical results; NetCo batch store/worker | `biller_integration.netco_batches`, `netco_batch_items` | none | database, biller-catalog, payments | exports only `BILLER_ADAPTER_FACTORY` + canonical types |
-| **payments** (~2.9k LOC) | Payment aggregate + lifecycle, versioned persistence, outcome convergence, payment lookup, idempotency primitives, callback intake | `payments.payment`, `payment_history`, `biller_callback_events`; `idempotency_keys` (public table) | `GET /v1/payments/:reference`, `GET /v1/support/payments/:reference`, `POST /v1/callbacks/topupnet` | audit, outbox, wallets, biller-catalog | **no create-payment endpoint yet** |
+| **biller-integration** (~3.4k LOC) | One adapter per biller; protocol translation to canonical results; inbound callback protocol; settlement CSV sources; NetCo batch store/worker | `biller_integration.netco_batches`, `netco_batch_items` | `POST /v1/callbacks/topupnet` | database, biller-catalog, payments | exports `BILLER_ADAPTER_FACTORY`, `SETTLEMENT_SOURCE_REGISTRY` + canonical types (see [biller-integration README](../apps/api/src/modules/biller-integration/README.md)) |
+| **payments** (~2.9k LOC) | Payment aggregate + lifecycle, versioned persistence, outcome convergence, payment lookup, idempotency primitives, generic callback intake (`ApplyBillerCallbackService`) | `payments.payment`, `payment_history`, `biller_callback_events`; `idempotency_keys` (`public` table, ADR 0003) | `GET /v1/payments/:reference`, `GET /v1/support/payments/:reference` | audit, outbox, wallets, biller-catalog | **no create-payment endpoint yet**; biller-agnostic |
 | **fees** (~1.0k LOC) | Fee policies (fixed/percentage/tiered), promotions, quote calculation | `fees.fee_policies`, `fee_promotions` | `GET /v1/admin/fee-rules`, `PUT /v1/admin/fee-rules/:id`, `POST /v1/admin/promotions` | audit, biller-catalog | |
 | **fraud** (~1.4k LOC) | Velocity detection, account blocks, account limit reservation/finalization | `fraud.payment_velocity_accounts`, `payment_attempts`, `account_payment_blocks`, `account_limit_accounts`, `account_limit_reservations` | none | audit, accounts, settings, payments | reads payment usage through `PAYMENT_LIMIT_USAGE_PORT` |
 | **notifications** (~1.0k LOC) | Templates/rendering, channel ports (SMS/email/push) and persistence; channels are stubs | `notifications.notifications`, `notification_attempts` | none | none yet | **no consumer wired**; templates exist but nothing turns outbox events into notifications |
 | **outbox** (~0.7k LOC) | Transactional outbox + relay worker; consumer dedup store | `messaging.outbox_messages`, `processed_messages` | none | messaging | publishes via `EVENT_PUBLISHER`; no consumers yet |
 | **audit** (~0.5k LOC) | Shared append-only audit log for every module, in-transaction and pooled modes | `audit.audit_log` | none | database | |
-| **reconciliation** (~0.9k LOC) | Polls billers' settlement endpoints, parses per-biller CSVs, stores files/items | `reconciliation.settlement_files`, `reconciliation_items` | none | database, audit | **owns per-biller CSV adapters + biller URLs** (see §6.1) |
+| **reconciliation** (~0.9k LOC) | Scheduled settlement ingestion via `SETTLEMENT_SOURCE_REGISTRY`, SHA-256 file idempotency, stores normalized files/items | `reconciliation.settlement_files`, `reconciliation_items` | none | database, audit, biller-integration | biller-agnostic (see [reconciliation README](../apps/api/src/modules/reconciliation/README.md)) |
 | **settings** (small) | Temporary config-driven limits provider | none | none | none | |
 | **common** | Health, auth guard/policy, exception filter, validation pipe, Swagger | — | `GET /health` | — | |
 | **database** | Connection, pool, health, migrations | — | — | — | |
@@ -334,8 +343,9 @@ callback identity must commit atomically with the money movement (ADR 0013).
    `TopUpNetCallbackService` and its hardcoded `'TOPUPNET'` and failure mapping.
 6. Update `PaymentsModule` / `BillerIntegrationModule` providers; move/replace
    the two specs; delete `api/topupnet-callback.*` from payments.
-7. Update `biller-integration/README.md` and `docs/openapi.yaml` if the route
-   is documented there; keep `payments.biller_callback_events` unchanged.
+7. Update `biller-integration/README.md` and the generated `docs/openapi.json`
+   if the route is documented there; keep `payments.biller_callback_events`
+   unchanged. *(Completed in W1/W3/W6; see [ADR 0017](./adr/0017-biller-integration-owns-provider-protocols.md).)*
 
 Estimated touch: ~3 files moved, 1 new translator, 1 new generic service,
 ~2 module files, ~4 specs. No database migration.
@@ -431,15 +441,15 @@ scheduled, or scope it to `payments` first to lock in the callback move.
 
 ## 7. Prioritized recommendations
 
-| Priority | Action | Outcome |
-| --- | --- | --- |
-| P0 | Move TopUpNet callback controller/schema/provider mapping to biller-integration; keep a generic `ApplyBillerCallbackService` + outcome handler in payments | Restores N-05 for the async path; payments stops knowing a biller |
-| P0 | Move `TOPUPNET_CALLBACK_SECRET` into TopUpNet config; keep `rawBody` enabled | One owner for provider credentials |
-| P1 | Add a contract test for the inbound callback alongside `test/contracts/topupnet-*` | Same evidence standard as outbound adapters |
-| P1 | Move per-biller settlement adapters/URLs behind a biller-integration settlement source | Removes the second N-05 violation |
-| P2 | Build `POST /v1/payments` orchestrator in payments; inject `BILLER_ADAPTER_FACTORY` and `IdempotencyService` | Completes the payment flow and makes adapters reachable |
-| P2 | Wire a notifications consumer on the outbox and remove the duplicated notification view types | Payments stops owning a stub contract |
-| P3 | Extend `architecture-boundaries.spec.ts` with provider-token ownership | Prevents regression |
+| Priority | Action | Outcome | Status |
+| --- | --- | --- | --- |
+| P0 | Move TopUpNet callback controller/schema/provider mapping to biller-integration; keep a generic `ApplyBillerCallbackService` + outcome handler in payments | Restores N-05 for the async path; payments stops knowing a biller | Done (W1) |
+| P0 | Move `TOPUPNET_CALLBACK_SECRET` into TopUpNet config; keep `rawBody` enabled | One owner for provider credentials | Done (W1) |
+| P1 | Add a contract test for the inbound callback alongside `test/contracts/topupnet-*` | Same evidence standard as outbound adapters | Done (W5) |
+| P1 | Move per-biller settlement adapters/URLs behind a biller-integration settlement source | Removes the second N-05 violation | Done (W2) |
+| P2 | Build `POST /v1/payments` orchestrator in payments; inject `BILLER_ADAPTER_FACTORY` and `IdempotencyService` | Completes the payment flow and makes adapters reachable | Deferred (feature pass) |
+| P2 | Wire a notifications consumer on the outbox and remove the duplicated notification view types | Payments stops owning a stub contract | Types deduplicated in W4; outbox consumer deferred |
+| P3 | Extend `architecture-boundaries.spec.ts` with provider-token ownership | Prevents regression | Done (W5) |
 
 ---
 

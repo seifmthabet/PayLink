@@ -13,13 +13,15 @@ import {
   type DatabaseExecutor,
 } from '../../../../database/index.js';
 import type {
+  AgentCashTopUpInput,
+  CardTopUpInput,
   CreateLedgerTransactionInput,
   LedgerEntryView,
   LedgerTransactionView,
   PaymentLedgerEntryView,
   PaymentLedgerReadPort,
   PaymentLedgerScope,
-  AgentCashTopUpInput,
+  TopUpMethod,
   TopUpView,
   WalletBalancesView,
   WalletHistoryItemView,
@@ -254,10 +256,54 @@ export class DrizzleWalletLedgerRepository
   }
 
   async topUpWithAgentCash(input: AgentCashTopUpInput): Promise<TopUpView> {
+    return this.executeTopUp({
+      method: 'agent_cash',
+      accountId: input.accountId,
+      amount: input.amount,
+      actorId: input.actorId,
+      idempotencyKey: input.idempotencyKey,
+      reference: `topup:agent:${input.actorId}:${input.accountId}:${input.idempotencyKey}`,
+      clearingKey: 'cash-in:clearing',
+      defaultDescription:
+        input.reason?.trim() || 'Wallet top-up through PayLink agent',
+      auditReason: input.reason?.trim() || 'Agent cash top-up',
+    });
+  }
+
+  async topUpWithCard(input: CardTopUpInput): Promise<TopUpView> {
+    return this.executeTopUp({
+      method: 'card',
+      accountId: input.accountId,
+      amount: input.amount,
+      actorId: input.actorId,
+      idempotencyKey: input.idempotencyKey,
+      reference: `topup:card:${input.accountId}:${input.idempotencyKey}`,
+      clearingKey: 'card-in:clearing',
+      defaultDescription:
+        input.reason?.trim() || 'Simulated card wallet top-up',
+      auditReason: input.reason?.trim() || 'Simulated card top-up',
+      extraAuditDetails: {
+        simulated: true,
+        hasCardToken: Boolean(input.cardToken?.trim()),
+      },
+    });
+  }
+
+  private async executeTopUp(input: {
+    method: TopUpMethod;
+    accountId: string;
+    amount: string;
+    actorId: string;
+    idempotencyKey: string;
+    reference: string;
+    clearingKey: string;
+    defaultDescription: string;
+    auditReason: string;
+    extraAuditDetails?: Record<string, unknown>;
+  }): Promise<TopUpView> {
     if (!this.auditFactory) {
       throw new Error('Audit transaction factory is not configured.');
     }
-    const reference = `topup:agent:${input.actorId}:${input.accountId}:${input.idempotencyKey}`;
 
     try {
       return await this.db.transaction(async (tx) => {
@@ -277,7 +323,7 @@ export class DrizzleWalletLedgerRepository
         const clearing = await this.systemWallets.ensure(
           tx,
           'BILLER_CLEARING',
-          'cash-in:clearing',
+          input.clearingKey,
         );
 
         await this.lockWallets(tx, [customerWallet.id, clearing.id]);
@@ -285,7 +331,7 @@ export class DrizzleWalletLedgerRepository
         const [existing] = await tx
           .select()
           .from(ledgerTransactions)
-          .where(eq(ledgerTransactions.reference, reference))
+          .where(eq(ledgerTransactions.reference, input.reference))
           .limit(1);
 
         if (existing) {
@@ -309,6 +355,7 @@ export class DrizzleWalletLedgerRepository
             id: existing.id,
             reference: existing.reference,
             amount: input.amount,
+            method: input.method,
             currency: 'EGP',
             status: 'completed',
             createdAt: existing.createdAt,
@@ -316,9 +363,8 @@ export class DrizzleWalletLedgerRepository
         }
 
         const transactionInput = LedgerTransaction.create({
-          reference,
-          description:
-            input.reason?.trim() || 'Wallet top-up through PayLink agent',
+          reference: input.reference,
+          description: input.defaultDescription,
           entries: [
             {
               walletId: clearing.id,
@@ -335,8 +381,8 @@ export class DrizzleWalletLedgerRepository
           ],
           actorId: input.actorId,
           actorType: 'USER',
-          reason: input.reason?.trim() || 'Agent cash top-up',
-          correlationId: reference,
+          reason: input.auditReason,
+          correlationId: input.reference,
         }).toInput();
 
         const created = await this.insertLedgerTransaction(
@@ -349,16 +395,17 @@ export class DrizzleWalletLedgerRepository
           entityId: created.id,
           actorId: input.actorId,
           actorType: 'USER',
-          reason: input.reason?.trim() || 'Agent cash top-up',
-          correlationId: reference,
+          reason: input.auditReason,
+          correlationId: input.reference,
           details: {
-            method: 'agent_cash',
+            method: input.method,
             customerAccountId: input.accountId,
             walletId: customerWallet.id,
             clearingWalletId: clearing.id,
             amount: input.amount,
             currency: 'EGP',
             idempotencyKey: input.idempotencyKey,
+            ...input.extraAuditDetails,
           },
         });
 
@@ -366,6 +413,7 @@ export class DrizzleWalletLedgerRepository
           id: created.id,
           reference: created.reference,
           amount: input.amount,
+          method: input.method,
           currency: 'EGP',
           status: 'completed',
           createdAt: created.createdAt,
@@ -380,7 +428,7 @@ export class DrizzleWalletLedgerRepository
         const [existing] = await this.db
           .select()
           .from(ledgerTransactions)
-          .where(eq(ledgerTransactions.reference, reference))
+          .where(eq(ledgerTransactions.reference, input.reference))
           .limit(1);
         if (existing) {
           const entries = await this.db
@@ -396,11 +444,17 @@ export class DrizzleWalletLedgerRepository
               id: existing.id,
               reference: existing.reference,
               amount: input.amount,
+              method: input.method,
               currency: 'EGP',
               status: 'completed',
               createdAt: existing.createdAt,
             };
           }
+          throw new ConflictDomainError(
+            'The idempotency key was reused with a different top-up.',
+            'TOPUP_IDEMPOTENCY_KEY_REUSED',
+            { idempotencyKey: input.idempotencyKey },
+          );
         }
       }
       throw mapLedgerWriteError(error);

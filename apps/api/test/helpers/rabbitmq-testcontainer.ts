@@ -15,6 +15,9 @@ export interface StartedRabbitMqTestBroker {
 }
 
 const DEFAULT_RABBITMQ_IMAGE = 'rabbitmq:4-management-alpine';
+// Under parallel e2e container startup, RabbitMQ 4 can take >30s (the
+// testcontainers default) to enable plugins and log "Server startup complete".
+const RABBITMQ_STARTUP_TIMEOUT_MS = 90_000;
 
 /**
  * Starts a real RabbitMQ container for integration and end-to-end tests,
@@ -24,7 +27,9 @@ export async function startRabbitMqTestBroker(
   options: RabbitMqTestContainerOptions = {},
 ): Promise<StartedRabbitMqTestBroker> {
   const image = options.image ?? DEFAULT_RABBITMQ_IMAGE;
-  const container = await new RabbitMQContainer(image).start();
+  const container = await new RabbitMQContainer(image)
+    .withStartupTimeout(RABBITMQ_STARTUP_TIMEOUT_MS)
+    .start();
   const amqpUrl = container.getAmqpUrl();
 
   try {

@@ -19,6 +19,16 @@ export function buildOpenApiConfig() {
       bearerFormat: 'JWT',
       description: 'JWT access token',
     })
+    .addApiKey(
+      {
+        type: 'apiKey',
+        in: 'header',
+        name: 'x-topupnet-signature',
+        description:
+          'HMAC-SHA256 signature over the raw request body in sha256=<hex> format',
+      },
+      'BillerSecret',
+    )
     .build();
 }
 
@@ -37,6 +47,10 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
       },
     },
   };
+
+  document.paths = Object.fromEntries(
+    Object.entries(document.paths).sort(([a], [b]) => a.localeCompare(b)),
+  );
 
   return document;
 }

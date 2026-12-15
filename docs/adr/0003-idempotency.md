@@ -51,3 +51,8 @@ first response is the contract for the key.
   scheduled cleanup job is still to be added.
 - The lease must be longer than the slowest expected handler. It is 30 seconds
   by default.
+- **Schema placement exception (`public.idempotency_keys`):** Although the
+  module convention places one PostgreSQL schema per feature module,
+  `idempotency_keys` was introduced in `public` before the `payments` schema
+  existed and intentionally remains in `public` until a dedicated, data-checked
+  migration moves it into `payments`.

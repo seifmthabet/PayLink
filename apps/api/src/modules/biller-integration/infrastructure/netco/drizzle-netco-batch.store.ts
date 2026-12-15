@@ -104,14 +104,14 @@ export class DrizzleNetCoBatchStore implements NetCoBatchStore {
       UPDATE "biller_integration"."netco_batches" AS batch
       SET status = 'UPLOADING',
           attempts = batch.attempts + 1,
-          next_action_at = ${now} + (${leaseMs}::bigint * interval '1 millisecond'),
-          updated_at = ${now}
+          next_action_at = ${now}::timestamptz + (${leaseMs}::bigint * interval '1 millisecond'),
+          updated_at = ${now}::timestamptz
       WHERE batch.id = (
         SELECT candidate.id
         FROM "biller_integration"."netco_batches" AS candidate
         WHERE candidate.business_date <= ${eligibleThrough}
           AND candidate.status IN ('RETRYABLE', 'UPLOADING')
-          AND candidate.next_action_at <= ${now}
+          AND candidate.next_action_at <= ${now}::timestamptz
         ORDER BY candidate.business_date, candidate.created_at
         LIMIT 1
         FOR UPDATE SKIP LOCKED
@@ -219,14 +219,14 @@ export class DrizzleNetCoBatchStore implements NetCoBatchStore {
   ): Promise<NetCoBatchPoll | null> {
     const result = await this.db.execute<BatchPollLeaseRow>(sql`
       UPDATE "biller_integration"."netco_batches" AS batch
-      SET next_action_at = ${now} + (${leaseMs}::bigint * interval '1 millisecond'),
-          updated_at = ${now}
+      SET next_action_at = ${now}::timestamptz + (${leaseMs}::bigint * interval '1 millisecond'),
+          updated_at = ${now}::timestamptz
       WHERE batch.id = (
         SELECT candidate.id
         FROM "biller_integration"."netco_batches" AS candidate
         WHERE candidate.status = 'PROCESSING'
           AND candidate.batch_reference IS NOT NULL
-          AND candidate.next_action_at <= ${now}
+          AND candidate.next_action_at <= ${now}::timestamptz
         ORDER BY candidate.next_action_at, candidate.created_at
         LIMIT 1
         FOR UPDATE SKIP LOCKED

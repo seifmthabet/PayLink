@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { SystemClock, type Clock } from '@repo/shared-kernel';
 import { z } from 'zod';
 
 import {
@@ -8,7 +9,10 @@ import {
 import type { BillerCallbackProtocol } from '../../application/biller-callback.port.js';
 import type { BillerCallbackEvent } from '../../application/biller-callback.types.js';
 import { TOPUPNET_CODE } from './topupnet.adapter.js';
-import type { TopUpNetConfig } from './topupnet.config.js';
+import {
+  DEFAULT_TOPUPNET_CALLBACK_MAX_AGE_MS,
+  type TopUpNetConfig,
+} from './topupnet.config.js';
 
 export const topUpNetCallbackSchema = z.object({
   event: z.literal('topup.completed'),
@@ -78,7 +82,9 @@ export function toBillerCallbackEvent(
 
 export class TopUpNetCallbackProtocol implements BillerCallbackProtocol {
   constructor(
-    private readonly config: Pick<TopUpNetConfig, 'callbackSecret'>,
+    private readonly config: Pick<TopUpNetConfig, 'callbackSecret'> &
+      Partial<Pick<TopUpNetConfig, 'callbackMaxAgeMs'>>,
+    private readonly clock: Clock = new SystemClock(),
   ) {}
 
   parse(
@@ -93,6 +99,17 @@ export class TopUpNetCallbackProtocol implements BillerCallbackProtocol {
       throw new DomainValidationError(
         'Invalid TopUpNet callback body.',
         'INVALID_CALLBACK_BODY',
+      );
+    }
+
+    const maxAgeMs =
+      this.config.callbackMaxAgeMs ?? DEFAULT_TOPUPNET_CALLBACK_MAX_AGE_MS;
+    const occurredAtMs = Date.parse(parsed.data.timestamp);
+    const driftMs = Math.abs(this.clock.now().getTime() - occurredAtMs);
+    if (driftMs > maxAgeMs) {
+      throw new DomainValidationError(
+        'TopUpNet callback timestamp is outside the allowed replay window.',
+        'STALE_CALLBACK_TIMESTAMP',
       );
     }
 

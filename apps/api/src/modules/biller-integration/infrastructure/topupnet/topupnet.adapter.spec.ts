@@ -54,7 +54,6 @@ describe('TopUpNetAdapter', () => {
     adapter = new TopUpNetAdapter({
       baseUrl: stub.baseUrl,
       callbackUrl: CALLBACK_URL,
-      callbackSecret: 'test-secret-topupnet-callback',
       timeoutMs: TIMEOUT_MS,
     });
   });

@@ -10,7 +10,7 @@ import {
   UsePipes,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
-import { ApiBearerAuth } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { AuthenticatedUser } from '../../../common/auth/authenticated-user.js';
 import { Roles } from '../../../common/auth/roles.decorator.js';
 import { Role } from '../../../common/auth/roles.enum.js';
@@ -43,6 +43,7 @@ import {
  *
  * TODO(global prefix): the "v1/" is written in the path; remove it if the app later sets a global "v1" prefix.
  */
+@ApiTags('Admin', 'Billers')
 @ApiBearerAuth()
 @Roles(Role.Admin)
 @Controller('v1/admin')
@@ -55,6 +56,10 @@ export class BillerCatalogAdminController {
   ) {}
 
   /** E-09: 201 on success, 409 if the code exists, 400 if the body is invalid. */
+  @ApiOperation({
+    operationId: 'createBiller',
+    summary: 'Create a biller',
+  })
   @Post('billers')
   createBiller(
     @Body({ schema: createBillerSchema }) body: CreateBillerBody,
@@ -65,6 +70,10 @@ export class BillerCatalogAdminController {
   }
 
   /** E-10 */
+  @ApiOperation({
+    operationId: 'updateBiller',
+    summary: 'Update or toggle a biller',
+  })
   @Patch('billers/:id')
   updateBiller(
     @Param('id', { schema: idSchema }) id: string,
@@ -76,6 +85,10 @@ export class BillerCatalogAdminController {
   }
 
   /** E-11: a POST that creates nothing answers 200, not the default 201. */
+  @ApiOperation({
+    operationId: 'disableBiller',
+    summary: 'Disable a biller',
+  })
   @Post('billers/:id/disable')
   @HttpCode(200)
   disableBiller(
@@ -86,6 +99,10 @@ export class BillerCatalogAdminController {
   }
 
   /** E-12: a service with its input fields and min/max amounts. */
+  @ApiOperation({
+    operationId: 'addBillerService',
+    summary: 'Add a service to a biller',
+  })
   @Post('billers/:id/services')
   addService(
     @Param('id', { schema: idSchema }) billerId: string,
@@ -105,6 +122,10 @@ export class BillerCatalogAdminController {
   }
 
   /** E-13: edit a service, or disable it with { "isActive": false }. */
+  @ApiOperation({
+    operationId: 'updateBillerService',
+    summary: 'Update or disable a biller service',
+  })
   @Patch('services/:id')
   updateService(
     @Param('id', { schema: idSchema }) id: string,
@@ -116,6 +137,10 @@ export class BillerCatalogAdminController {
   }
 
   /** New endpoint (add it to the API sheet): add an input field to an existing service. */
+  @ApiOperation({
+    operationId: 'addServiceInputField',
+    summary: 'Add an input field to an existing service',
+  })
   @Post('services/:id/input-fields')
   addInputField(
     @Param('id', { schema: idSchema }) serviceId: string,
@@ -127,6 +152,10 @@ export class BillerCatalogAdminController {
   }
 
   /** New endpoint (add it to the API sheet): edit or disable an input field. */
+  @ApiOperation({
+    operationId: 'updateInputField',
+    summary: 'Update or disable a service input field',
+  })
   @Patch('input-fields/:id')
   updateInputField(
     @Param('id', { schema: idSchema }) id: string,
