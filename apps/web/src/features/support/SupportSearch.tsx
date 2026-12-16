@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { ErrorState } from '../../components/ErrorState'
 import { Field } from '../../components/Field'
 import { SearchIcon } from '../../components/Icons'
 import { SkeletonCard } from '../../components/Skeleton'
-import { AppError, userMessage } from '../../api/errors'
+import { AppError, requestIdOf, userMessage } from '../../api/errors'
 import { en } from '../../i18n/en'
 import { useSupportPaymentQuery } from './queries'
 import { SupportPaymentView } from './SupportPaymentView'
@@ -13,15 +14,38 @@ import { SupportPaymentView } from './SupportPaymentView'
 const strings = en.pages.support
 
 export function SupportSearch() {
-  const [value, setValue] = useState('')
-  const [reference, setReference] = useState('')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const urlReference = (searchParams.get('reference') ?? '').trim()
+  const [value, setValue] = useState(urlReference)
+  const [reference, setReference] = useState(urlReference)
+
+  useEffect(() => {
+    if (urlReference && urlReference !== reference) {
+      setValue(urlReference)
+      setReference(urlReference)
+    }
+  }, [reference, urlReference])
+
   const query = useSupportPaymentQuery(reference)
   const notFound =
     query.error instanceof AppError && query.error.status === 404
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
-    setReference(value.trim())
+    const nextRef = value.trim()
+    setReference(nextRef)
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (!nextRef) {
+          next.delete('reference')
+        } else {
+          next.set('reference', nextRef)
+        }
+        return next
+      },
+      { replace: true },
+    )
   }
 
   return (
@@ -62,6 +86,7 @@ export function SupportSearch() {
           <div className="support-loading">
             <ErrorState
               message={userMessage(query.error)}
+              requestId={requestIdOf(query.error)}
               onRetry={() => {
                 void query.refetch()
               }}

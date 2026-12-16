@@ -5,14 +5,18 @@ import { Field } from '../../components/Field'
 import { AmountDisplay } from '../../components/Financial'
 import { SkeletonCard } from '../../components/Skeleton'
 import { Table } from '../../components/Table'
-import { userMessage } from '../../api/errors'
+import { requestIdOf, userMessage } from '../../api/errors'
 import { en } from '../../i18n/en'
 import { useDailyTotalsQuery } from './queries'
 
 const strings = en.pages.admin.totals
 
 function today(): string {
-  return new Date().toISOString().slice(0, 10)
+  const now = new Date()
+  const year = now.getFullYear()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
 }
 
 export function DailyTotals() {
@@ -48,6 +52,7 @@ export function DailyTotals() {
           <div className="admin-notice">
             <ErrorState
               message={userMessage(query.error)}
+              requestId={requestIdOf(query.error)}
               onRetry={() => {
                 void query.refetch()
               }}
@@ -79,6 +84,7 @@ export function DailyTotals() {
                 <dd>
                   <AmountDisplay
                     value={report.totalPaymentAmount ?? '0.00'}
+                    currency={report.currency}
                     size="lg"
                   />
                 </dd>
@@ -86,7 +92,11 @@ export function DailyTotals() {
               <div className="admin-stat">
                 <dt>{strings.fees}</dt>
                 <dd>
-                  <AmountDisplay value={report.totalFees ?? '0.00'} size="lg" />
+                  <AmountDisplay
+                    value={report.totalFees ?? '0.00'}
+                    currency={report.currency}
+                    size="lg"
+                  />
                 </dd>
               </div>
               <div className="admin-stat">
@@ -94,6 +104,7 @@ export function DailyTotals() {
                 <dd>
                   <AmountDisplay
                     value={report.totalCommissions ?? '0.00'}
+                    currency={report.currency}
                     size="lg"
                   />
                 </dd>
@@ -134,7 +145,22 @@ export function DailyTotals() {
                       align: 'end',
                       numeric: true,
                       render: (row) => (
-                        <AmountDisplay value={row.fees ?? '0.00'} />
+                        <AmountDisplay
+                          value={row.fees ?? '0.00'}
+                          currency={report.currency}
+                        />
+                      ),
+                    },
+                    {
+                      key: 'commissions',
+                      header: strings.commissions,
+                      align: 'end',
+                      numeric: true,
+                      render: (row) => (
+                        <AmountDisplay
+                          value={row.commissions ?? '0.00'}
+                          currency={report.currency}
+                        />
                       ),
                     },
                   ]}

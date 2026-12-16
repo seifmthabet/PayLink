@@ -199,3 +199,121 @@
     flex-direction: column;
   }
 }
+
+.support-subnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-block-end: var(--space-lg);
+  padding-block-end: var(--space-sm);
+  border-block-end: 1px solid var(--outline-variant);
+}
+
+.support-subnav__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: var(--radius-full);
+  color: var(--on-surface-variant);
+  font-size: 13px;
+  font-weight: 500;
+  transition:
+    background-color var(--motion-state),
+    color var(--motion-state);
+}
+
+.support-subnav__link:hover {
+  background: var(--bg-hover);
+  color: var(--on-surface);
+  text-decoration: none;
+}
+
+.support-subnav__link--active {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  font-weight: 600;
+}
+
+.support-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-md);
+  margin-block-end: var(--space-md);
+}
+
+.support-toolbar__field {
+  flex: 1 1 200px;
+}
+
+.support-toolbar__select {
+  min-width: 170px;
+}
+
+.support-toolbar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.support-cell-primary {
+  font-weight: 600;
+  color: var(--on-surface);
+}
+
+.support-cell-meta {
+  margin-block-start: 2px;
+  color: var(--on-surface-variant);
+  font-size: 12px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+
+.support-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.support-dialog-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-md);
+  margin-block-end: var(--space-md);
+  padding: 12px var(--space-md);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-md);
+  background: var(--surface-container-low);
+}
+
+.support-dialog-summary dt {
+  color: var(--on-surface-variant);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.support-dialog-summary dd {
+  margin: var(--space-xs) 0 0;
+  color: var(--on-surface);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.support-textarea {
+  min-height: 96px;
+  resize: vertical;
+  font-family: inherit;
+}
+
+.support-counter {
+  margin-block-start: var(--space-xs);
+  color: var(--on-surface-variant);
+  font-size: 12px;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.support-toast {
+  margin-block-end: var(--space-md);
+}

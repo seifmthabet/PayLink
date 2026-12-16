@@ -1,7 +1,8 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { DEFAULT_LIMIT, nextPageFromMeta } from '../../lib/pagination'
 import { getWallet, getWalletTransactions } from './api'
 
-export const WALLET_PAGE_SIZE = 20
+export const WALLET_PAGE_SIZE = DEFAULT_LIMIT
 
 export const walletKeys = {
   all: ['wallet'] as const,
@@ -26,14 +27,6 @@ export function useWalletTransactionsQuery() {
     queryFn: ({ pageParam }) =>
       getWalletTransactions(pageParam, WALLET_PAGE_SIZE),
     initialPageParam: 1,
-    getNextPageParam: (lastPage) => {
-      const pagination = lastPage.pagination
-      if (!pagination?.page || !pagination.totalPages) {
-        return undefined
-      }
-      return pagination.page < pagination.totalPages
-        ? pagination.page + 1
-        : undefined
-    },
+    getNextPageParam: (lastPage) => nextPageFromMeta(lastPage.pagination),
   })
 }

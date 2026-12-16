@@ -4,14 +4,17 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { Field } from '../../components/Field'
-import { ReferenceId } from '../../components/Financial'
+import { ReferenceId, StatusBanner } from '../../components/Financial'
 import { XCircleIcon } from '../../components/Icons'
-import { userMessage } from '../../api/errors'
+import { AppError, fieldErrorsMap, requestIdOf, userMessage } from '../../api/errors'
+import type { TopUp } from '../../api/types'
 import { en } from '../../i18n/en'
 import { useIdempotencyKey } from '../../lib/idempotency'
 import { isValidAmount, normalize } from '../../lib/money'
+import { AgentCustomerLookup, CustomerStatusTags } from '../agent/AgentCustomerLookup'
+import { useAgentCustomer } from '../agent/useAgentCustomer'
 import { useAuth } from '../auth/useAuth'
-import { createTopUp } from './api'
+import { createTopUpWithMeta } from './api'
 import type { TopUpMethod, TopUpRequest } from './api'
 import { walletKeys } from './queries'
 
@@ -20,9 +23,14 @@ const strings = en.pages.wallet
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
+export interface TopUpOutcome {
+  topUp: TopUp
+  replayed: boolean
+}
+
 interface TopUpFormProps {
   onCancel: () => void
-  onSuccess: () => void
+  onSuccess: (outcome?: TopUpOutcome) => void
 }
 
 interface FormErrors {
@@ -33,28 +41,64 @@ interface FormErrors {
 export function TopUpForm({ onCancel, onSuccess }: TopUpFormProps) {
   const { user } = useAuth()
   const isAgent = user?.role === 'agent'
+  const { selectedCustomer, clearCustomer } = useAgentCustomer()
   const queryClient = useQueryClient()
   const [method, setMethod] = useState<TopUpMethod>(
     isAgent ? 'agent_cash' : 'card',
   )
   const [amount, setAmount] = useState('')
   const [cardToken, setCardToken] = useState('')
-  const [customerId, setCustomerId] = useState('')
+  const [customerId, setCustomerId] = useState(() =>
+    isAgent && selectedCustomer?.id ? selectedCustomer.id : '',
+  )
+  const [lookupOpen, setLookupOpen] = useState(false)
   const [errors, setErrors] = useState<FormErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
+  const [errorRequestId, setErrorRequestId] = useState<string>('')
+  const [cardUnavailable, setCardUnavailable] = useState(false)
   const { key, regenerate } = useIdempotencyKey()
 
+  useEffect(() => {
+    if (!isAgent || !selectedCustomer?.id) return
+    setCustomerId(selectedCustomer.id)
+    setErrors((current) => ({ ...current, customerId: undefined }))
+  }, [isAgent, selectedCustomer?.id])
+
   const mutation = useMutation({
-    mutationFn: (payload: TopUpRequest) => createTopUp(payload, key),
-    onSuccess: async () => {
+    mutationFn: (payload: TopUpRequest) => createTopUpWithMeta(payload, key),
+    onSuccess: async (result) => {
       regenerate()
       setAmount('')
       setCardToken('')
       setCustomerId('')
+      setCardUnavailable(false)
+      setErrorRequestId('')
       await queryClient.invalidateQueries({ queryKey: walletKeys.all })
-      onSuccess()
+      onSuccess({ topUp: result.data, replayed: result.replayed })
     },
     onError: (error) => {
+      if (
+        error instanceof AppError &&
+        (error.code === 'IDEMPOTENCY_KEY_REUSED' ||
+          error.code === 'TOPUP_IDEMPOTENCY_KEY_REUSED')
+      ) {
+        regenerate()
+      }
+      const isProviderUnavailable =
+        error instanceof AppError &&
+        (error.code === 'TOPUP_PROVIDER_NOT_CONFIGURED' || error.status === 501)
+      setCardUnavailable(isProviderUnavailable)
+      setErrorRequestId(requestIdOf(error))
+      const fieldErrors = fieldErrorsMap(error)
+      if (fieldErrors.amount || fieldErrors.customerId) {
+        setErrors((current) => ({
+          ...current,
+          ...(fieldErrors.amount ? { amount: fieldErrors.amount } : {}),
+          ...(fieldErrors.customerId
+            ? { customerId: fieldErrors.customerId }
+            : {}),
+        }))
+      }
       setFormError(userMessage(error))
     },
   })
@@ -128,14 +172,79 @@ export function TopUpForm({ onCancel, onSuccess }: TopUpFormProps) {
           </div>
 
           {isAgent ? (
-            <div className="wallet-method-pill">
-              <span className="wallet-method-pill__title">
-                {strings.agentCash}
-              </span>
-              <span className="wallet-method-pill__hint">
-                {strings.agentCashHint}
-              </span>
-            </div>
+            <>
+              <div className="wallet-method-pill">
+                <span className="wallet-method-pill__title">
+                  {strings.agentCash}
+                </span>
+                <span className="wallet-method-pill__hint">
+                  {strings.agentCashHint}
+                </span>
+              </div>
+
+              {selectedCustomer ? (
+                <div className="agent-selected-banner">
+                  <div className="agent-selected-banner__info">
+                    <span className="agent-selected-banner__label">
+                      {en.pages.agent.selectedSummaryTitle}
+                    </span>
+                    <div className="agent-selected-banner__meta">
+                      <strong>{selectedCustomer.name}</strong>
+                      <span aria-hidden="true">·</span>
+                      <span className="mono">{selectedCustomer.maskedPhone}</span>
+                    </div>
+                    <CustomerStatusTags customer={selectedCustomer} />
+                  </div>
+                  <div className="agent-customer-card__actions">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setLookupOpen((open) => !open)}
+                      disabled={pending}
+                    >
+                      {en.pages.pay.changeCustomer}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        clearCustomer()
+                        setCustomerId('')
+                        setLookupOpen(false)
+                      }}
+                      disabled={pending}
+                    >
+                      {en.pages.agent.clearSelection}
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="agent-customer-card__actions">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setLookupOpen((open) => !open)}
+                    disabled={pending}
+                  >
+                    {en.pages.agent.lookupTitle}
+                  </Button>
+                </div>
+              )}
+
+              {lookupOpen ? (
+                <AgentCustomerLookup
+                  embedded
+                  onSelectCustomer={(customer) => {
+                    setCustomerId(customer.id)
+                    setErrors((current) => ({ ...current, customerId: undefined }))
+                    setLookupOpen(false)
+                  }}
+                />
+              ) : null}
+            </>
           ) : (
             <fieldset className="wallet-methods" disabled={pending}>
               <legend className="wallet-methods__legend">
@@ -155,6 +264,7 @@ export function TopUpForm({ onCancel, onSuccess }: TopUpFormProps) {
                     setMethod('card')
                     setErrors({})
                     setFormError(null)
+                    setErrorRequestId('')
                   }}
                 />
                 <span className="wallet-method-option__body">
@@ -180,6 +290,8 @@ export function TopUpForm({ onCancel, onSuccess }: TopUpFormProps) {
                     setMethod('agent_cash')
                     setErrors({})
                     setFormError(null)
+                    setErrorRequestId('')
+                    setCardUnavailable(false)
                   }}
                 />
                 <span className="wallet-method-option__body">
@@ -194,12 +306,43 @@ export function TopUpForm({ onCancel, onSuccess }: TopUpFormProps) {
             </fieldset>
           )}
 
-          {formError ? (
+          {cardUnavailable && method === 'card' ? (
+            <StatusBanner
+              tone="info"
+              role="alert"
+              title={en.errors.topUpProviderTitle}
+              description={
+                errorRequestId
+                  ? `${en.errors.topUpProvider} (${en.errors.requestIdLabel}: ${errorRequestId})`
+                  : en.errors.topUpProvider
+              }
+            >
+              <div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setMethod('agent_cash')
+                    setErrors({})
+                    setFormError(null)
+                    setErrorRequestId('')
+                    setCardUnavailable(false)
+                  }}
+                >
+                  {strings.switchToAgentCash}
+                </Button>
+              </div>
+            </StatusBanner>
+          ) : formError ? (
             <p className="form-error" role="alert">
               <span className="form-error__icon" aria-hidden="true">
                 <XCircleIcon size={16} />
               </span>
-              <span>{formError}</span>
+              <span>
+                {errorRequestId
+                  ? `${formError} (${en.errors.requestIdLabel}: ${errorRequestId})`
+                  : formError}
+              </span>
             </p>
           ) : null}
 

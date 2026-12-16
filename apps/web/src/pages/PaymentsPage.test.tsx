@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HttpResponse, http } from 'msw'
 import { describe, expect, it } from 'vitest'
@@ -42,11 +42,19 @@ describe('PaymentsPage', () => {
       (await screen.findAllByText('ElectroCo · Prepaid')).length,
     ).toBeGreaterThan(0)
     expect(screen.getByText('EGP 215.00')).toBeInTheDocument()
-    expect(screen.getByText('Paid')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('list', { name: strings.listLabel })).getByText(
+        'Paid',
+      ),
+    ).toBeInTheDocument()
     expect(screen.getByText('5 Jan 2026')).toBeInTheDocument()
 
     expect(screen.getByText('EGP 305.00')).toBeInTheDocument()
-    expect(screen.getByText('Processing')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('list', { name: strings.listLabel })).getByText(
+        'Processing',
+      ),
+    ).toBeInTheDocument()
 
     expect(
       screen.getByRole('link', { name: /PL-2026-00000042/ }),
@@ -80,6 +88,7 @@ describe('PaymentsPage', () => {
     renderApp(['/payments'])
 
     expect(await screen.findByText('PL-2026-00000101')).toBeInTheDocument()
+    expect(screen.getByText('Showing 2 of 3 payments')).toBeInTheDocument()
     expect(screen.queryByText('PL-2026-00000103')).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: strings.loadMore }))
@@ -87,6 +96,7 @@ describe('PaymentsPage', () => {
     expect(
       await screen.findByText('PL-2026-00000103'),
     ).toBeInTheDocument()
+    expect(screen.getByText('Showing 3 of 3 payments')).toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: strings.loadMore }),
     ).not.toBeInTheDocument()
@@ -129,5 +139,82 @@ describe('PaymentsPage', () => {
     expect(
       screen.getByRole('button', { name: en.common.retry }),
     ).toBeInTheDocument()
+  })
+
+  it('filters payments by status and displays agent copy when signed in as agent', async () => {
+    const user = userEvent.setup()
+    const seenStatuses: Array<string | null> = []
+
+    server.use(
+      http.get('*/v1/payments', ({ request }) => {
+        const status = new URL(request.url).searchParams.get('status')
+        seenStatuses.push(status)
+        const rows =
+          status === 'FAILED'
+            ? [
+                payment('PL-2026-00000201', {
+                  status: 'FAILED',
+                  failureCode: 'BILLER_REFUSED',
+                  failureReason: 'Account suspended at biller.',
+                }),
+              ]
+            : [
+                payment('PL-2026-00000202', {
+                  status: 'COMPLETED',
+                  commission: '3.75',
+                }),
+              ]
+
+        return ok(request, {
+          data: rows,
+          pagination: {
+            page: 1,
+            limit: 20,
+            totalItems: rows.length,
+            totalPages: 1,
+          },
+        })
+      }),
+    )
+
+    await authenticateAs('agent@example.com')
+    renderApp(['/payments'])
+
+    expect(
+      await screen.findByText(strings.agentDescription),
+    ).toBeInTheDocument()
+    expect(await screen.findByText('PL-2026-00000202')).toBeInTheDocument()
+    expect(
+      screen.getByText(`${strings.commissionLabel}: EGP 3.75`),
+    ).toBeInTheDocument()
+
+    await user.selectOptions(
+      screen.getByLabelText(strings.statusFilterLabel),
+      'FAILED',
+    )
+
+    expect(await screen.findByText('PL-2026-00000201')).toBeInTheDocument()
+    expect(
+      screen.getByText('Account suspended at biller.'),
+    ).toBeInTheDocument()
+    expect(seenStatuses).toContain('FAILED')
+  })
+
+  it('restores status filter from URL query params and clears empty filter results', async () => {
+    const user = userEvent.setup()
+
+    await authenticateAs('customer@example.com')
+    renderApp(['/payments?status=FAILED'])
+
+    expect(
+      await screen.findByText(strings.filteredEmptyTitle),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText(strings.statusFilterLabel)).toHaveValue(
+      'FAILED',
+    )
+
+    await user.click(screen.getByRole('button', { name: strings.clearFilter }))
+    expect(await screen.findByText('PL-2026-00000042')).toBeInTheDocument()
+    expect(screen.getByLabelText(strings.statusFilterLabel)).toHaveValue('')
   })
 })

@@ -5,7 +5,7 @@ import { ErrorState } from '../../components/ErrorState'
 import { PayIcon } from '../../components/Icons'
 import { SkeletonCard } from '../../components/Skeleton'
 import { Spinner } from '../../components/Spinner'
-import { userMessage } from '../../api/errors'
+import { requestIdOf, userMessage } from '../../api/errors'
 import type { Biller, BillerService } from '../../api/types'
 import { en } from '../../i18n/en'
 import { formatServiceRange } from './format'
@@ -56,6 +56,7 @@ export function BillerStep({
     return (
       <ErrorState
         message={userMessage(billersError)}
+        requestId={requestIdOf(billersError)}
         onRetry={onRetryBillers}
       />
     )
@@ -71,8 +72,22 @@ export function BillerStep({
     )
   }
 
+  const activeBillers = billers.filter(
+    (biller) => biller.isActive !== false && Boolean(biller.code),
+  )
+
+  if (activeBillers.length === 0) {
+    return (
+      <EmptyState
+        icon={<PayIcon size={20} />}
+        title={strings.noBillers}
+        description={strings.noBillersDescription}
+      />
+    )
+  }
+
   const activeServices = (services ?? []).filter(
-    (service) => service.isActive !== false,
+    (service) => service.isActive !== false && Boolean(service.code),
   )
 
   return (
@@ -84,22 +99,29 @@ export function BillerStep({
 
         <fieldset className="pay-choices">
           <legend className="sr-only">{strings.billerGroup}</legend>
-          {billers.map((biller) => (
-            <label className="pay-choice" key={biller.code}>
-              <input
-                type="radio"
-                name="biller"
-                checked={billerCode === biller.code}
-                onChange={() => onBiller(biller.code ?? '')}
-              />
-              <span className="pay-choice__text">
-                <span className="pay-choice__title">{biller.name}</span>
-                {biller.description ? (
-                  <span className="pay-choice__hint">{biller.description}</span>
-                ) : null}
-              </span>
-            </label>
-          ))}
+          {activeBillers.map((biller) => {
+            const code = biller.code ?? ''
+            return (
+              <label className="pay-choice" key={biller.id ?? code}>
+                <input
+                  type="radio"
+                  name="biller"
+                  checked={billerCode === code}
+                  onChange={() => onBiller(code)}
+                />
+                <span className="pay-choice__text">
+                  <span className="pay-choice__title">
+                    {biller.name ?? code}
+                  </span>
+                  {biller.description ? (
+                    <span className="pay-choice__hint">
+                      {biller.description}
+                    </span>
+                  ) : null}
+                </span>
+              </label>
+            )
+          })}
         </fieldset>
 
         {billerCode ? (
@@ -115,6 +137,7 @@ export function BillerStep({
               <ErrorState
                 message={userMessage(servicesError)}
                 title={strings.loadServiceError}
+                requestId={requestIdOf(servicesError)}
                 onRetry={onRetryServices}
               />
             ) : activeServices.length === 0 ? (
@@ -123,25 +146,28 @@ export function BillerStep({
               <fieldset className="pay-choices">
                 <legend className="sr-only">{strings.serviceGroup}</legend>
                 {activeServices.map((service) => {
+                  const code = service.code ?? ''
                   const range = formatServiceRange(service)
+                  const modeHint =
+                    service.amountMode === 'open'
+                      ? strings.openAmountModeHint
+                      : strings.fixedAmountModeHint
+                  const hint = [range, modeHint].filter(Boolean).join(' · ')
                   return (
-                    <label
-                      className="pay-choice"
-                      key={service.id ?? service.code}
-                    >
+                    <label className="pay-choice" key={service.id ?? code}>
                       <input
                         type="radio"
                         name="service"
-                        checked={serviceCode === service.code}
-                        onChange={() => onService(service.code ?? '')}
+                        checked={serviceCode === code}
+                        onChange={() => onService(code)}
                       />
                       <span className="pay-choice__text">
                         <span className="pay-choice__title">
-                          {service.name}
+                          {service.name ?? code}
                         </span>
-                        {range ? (
+                        {hint ? (
                           <span className="pay-choice__hint tabular">
-                            {range}
+                            {hint}
                           </span>
                         ) : null}
                       </span>

@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "PayLink API",
-    "version": "1.0.0",
-    "description": "PayLink is a digital wallet and bill-payment platform.\nCustomers can fund wallets, inquire about bills, and pay\nutility bills through integrated billers and agents.\n\nAll monetary amounts are represented as decimal strings\nin EGP to preserve financial precision.\n"
+    "version": "1.1.0",
+    "description": "PayLink is a digital wallet and bill-payment platform.\nCustomers can fund wallets, inquire about bills, and pay\nutility bills through integrated billers and agents.\n\nAll monetary amounts are represented as decimal strings\nin EGP to preserve financial precision.\n\nConventions\n- Money: decimal strings matching ^\\d+(\\.\\d{1,2})?$ (EGP). Percentages are\n  decimal strings too (see Percentage). Never JSON numbers.\n- Pagination: ?page (from 1) and ?limit (1..100, default 20); responses are\n  { data: [...], pagination: { page, limit, totalItems, totalPages } }.\n- Errors: { code, message, details, timestamp, requestId }. Known codes are\n  listed in ErrorCode and PaymentRejectionCode; clients must tolerate new ones.\n  Every response carries an X-Request-Id header equal to requestId.\n- Idempotency: POST /v1/payments, /v1/agent/payments and /v1/wallet/top-ups\n  require an Idempotency-Key header. A replay returns the original result with\n  the header Idempotency-Replayed: true.\n- Roles: each operation lists its roles in x-required-roles.\n\nChanges in 1.1.0 are described in the accompanying changelog.\n"
   },
   "servers": [
     {
@@ -60,6 +60,9 @@
     },
     {
       "name": "Platform"
+    },
+    {
+      "name": "Users"
     }
   ],
   "security": [
@@ -276,6 +279,11 @@
                   "$ref": "#/components/schemas/TopUp"
                 }
               }
+            },
+            "headers": {
+              "Idempotency-Replayed": {
+                "$ref": "#/components/headers/IdempotencyReplayed"
+              }
             }
           },
           "401": {
@@ -287,7 +295,8 @@
           "422": {
             "$ref": "#/components/responses/ValidationError"
           }
-        }
+        },
+        "description": "Customers top up their own wallet by card. Agents do an agent_cash top-up for a customer (customerId required); the agent wallet is debited by the same amount."
       }
     },
     "/v1/admin/users/{id}/verification": {
@@ -338,11 +347,11 @@
               }
             }
           },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           }
         }
       }
@@ -380,7 +389,8 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           }
-        }
+        },
+        "description": "Active billers only. Administrators use GET /v1/admin/billers to see disabled ones."
       }
     },
     "/v1/billers/{code}": {
@@ -422,6 +432,56 @@
       }
     },
     "/v1/admin/billers": {
+      "get": {
+        "tags": [
+          "Admin",
+          "Billers"
+        ],
+        "summary": "List all billers including disabled ones",
+        "operationId": "listAdminBillers",
+        "x-required-roles": [
+          "admin"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "inactive",
+                "all"
+              ],
+              "default": "all"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated billers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminBillerPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      },
       "post": {
         "tags": [
           "Admin",
@@ -453,16 +513,50 @@
               }
             }
           },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
           "422": {
             "$ref": "#/components/responses/ValidationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           }
         }
       }
     },
     "/v1/admin/billers/{id}": {
+      "get": {
+        "tags": [
+          "Admin",
+          "Billers"
+        ],
+        "summary": "Get a biller with all its services, including disabled ones",
+        "operationId": "getAdminBiller",
+        "x-required-roles": [
+          "admin"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Biller details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillerDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      },
       "patch": {
         "tags": [
           "Admin",
@@ -578,11 +672,11 @@
               }
             }
           },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
           "422": {
             "$ref": "#/components/responses/ValidationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           }
         }
       }
@@ -705,16 +799,6 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Payment completed or original idempotent result returned",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Payment"
-                }
-              }
-            }
-          },
           "202": {
             "description": "Payment is still processing",
             "content": {
@@ -723,21 +807,55 @@
                   "$ref": "#/components/schemas/Payment"
                 }
               }
+            },
+            "headers": {
+              "Idempotency-Replayed": {
+                "$ref": "#/components/headers/IdempotencyReplayed"
+              }
             }
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
           "409": {
-            "$ref": "#/components/responses/Conflict"
-          },
-          "422": {
-            "description": "Payment rejected",
+            "description": "The Idempotency-Key was already used with a different request, or the first request with this key is still being processed (code IDEMPOTENCY_KEY_REUSED or REQUEST_IN_PROGRESS)",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaymentError"
+                  "$ref": "#/components/schemas/Error"
                 }
+              }
+            }
+          },
+          "422": {
+            "description": "Payment rejected (PaymentError, code from PaymentRejectionCode) or request validation failed (ValidationError)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/PaymentError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Payment completed or original idempotent result returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Payment"
+                }
+              }
+            },
+            "headers": {
+              "Idempotency-Replayed": {
+                "$ref": "#/components/headers/IdempotencyReplayed"
               }
             }
           }
@@ -885,6 +1003,11 @@
                   "$ref": "#/components/schemas/Payment"
                 }
               }
+            },
+            "headers": {
+              "Idempotency-Replayed": {
+                "$ref": "#/components/headers/IdempotencyReplayed"
+              }
             }
           },
           "202": {
@@ -895,15 +1018,48 @@
                   "$ref": "#/components/schemas/Payment"
                 }
               }
+            },
+            "headers": {
+              "Idempotency-Replayed": {
+                "$ref": "#/components/headers/IdempotencyReplayed"
+              }
             }
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
           "422": {
-            "$ref": "#/components/responses/ValidationError"
+            "description": "Payment rejected (PaymentError, code from PaymentRejectionCode) or request validation failed (ValidationError)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/PaymentError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "404": {
+            "description": "Customer not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "description": "Pays an inquiry on behalf of a customer. The customer's wallet is debited; the agent's commission is credited to the agent's wallet when the payment completes. Same outcomes and idempotency rules as POST /v1/payments.\n"
       }
     },
     "/v1/support/payments/{reference}": {
@@ -935,7 +1091,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaymentDetail"
+                  "$ref": "#/components/schemas/SupportPaymentDetail"
                 }
               }
             }
@@ -1006,13 +1162,14 @@
               }
             }
           },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
           "409": {
             "$ref": "#/components/responses/Conflict"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           }
-        }
+        },
+        "description": "Customers can request a refund only for their own COMPLETED payments. One open request per payment (otherwise 409 REFUND_NOT_ALLOWED)."
       }
     },
     "/v1/support/refund-requests/{id}/approve": {
@@ -1041,11 +1198,11 @@
               }
             }
           },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
           "409": {
             "$ref": "#/components/responses/Conflict"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           }
         }
       }
@@ -1078,7 +1235,19 @@
         },
         "responses": {
           "200": {
-            "description": "Callback acknowledged, including duplicate callbacks"
+            "description": "Callback acknowledged, including duplicate callbacks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "received": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -1159,16 +1328,50 @@
               }
             }
           },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
           "422": {
             "$ref": "#/components/responses/ValidationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           }
         }
       }
     },
     "/v1/admin/promotions": {
+      "get": {
+        "tags": [
+          "Admin",
+          "Fees"
+        ],
+        "summary": "List promotions",
+        "operationId": "getPromotions",
+        "x-required-roles": [
+          "admin"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated promotions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromotionPage"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      },
       "post": {
         "tags": [
           "Admin",
@@ -1260,13 +1463,23 @@
         },
         "responses": {
           "200": {
-            "description": "Setting updated"
+            "description": "Setting updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Setting"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
-          "422": {
-            "$ref": "#/components/responses/ValidationError"
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           }
         }
       }
@@ -1652,6 +1865,668 @@
         }
       }
     },
+    "/v1/agent/customers/lookup": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Look up a customer by identifier",
+        "description": "Lets an agent find the customer they are serving, for agent_cash top-ups and pay-on-behalf.\nExact match only; no listing or fuzzy search is available to agents.\n",
+        "operationId": "lookupCustomer",
+        "x-required-roles": [
+          "agent"
+        ],
+        "parameters": [
+          {
+            "name": "identifier",
+            "in": "query",
+            "required": true,
+            "description": "Exact customer identifier or phone number",
+            "schema": {
+              "type": "string",
+              "minLength": 3
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Customer found (phone number masked)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerLookup"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/v1/admin/users": {
+      "get": {
+        "tags": [
+          "Admin",
+          "Users"
+        ],
+        "summary": "List and search users",
+        "operationId": "listUsers",
+        "x-required-roles": [
+          "admin"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Matches name, email, phone or identifier (contains)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "customer",
+                "agent",
+                "admin",
+                "support"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "blocked"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated users",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin",
+          "Users"
+        ],
+        "summary": "Create an agent, support or admin account",
+        "description": "Customers register themselves. Agent, support and admin accounts can only be created here.\n",
+        "operationId": "createUser",
+        "x-required-roles": [
+          "admin"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminUserCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "User created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/v1/support/users": {
+      "get": {
+        "tags": [
+          "Support",
+          "Users"
+        ],
+        "summary": "Search users",
+        "operationId": "searchSupportUsers",
+        "x-required-roles": [
+          "support"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "Matches name, email, phone or identifier (contains), at least 3 characters",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "blocked"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated users",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/v1/support/payments": {
+      "get": {
+        "tags": [
+          "Support",
+          "Payments"
+        ],
+        "summary": "Search payments",
+        "operationId": "searchSupportPayments",
+        "x-required-roles": [
+          "support"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "name": "customerId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PaymentStatus"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated payments, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/v1/refund-requests": {
+      "get": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "List my refund requests",
+        "operationId": "getMyRefundRequests",
+        "x-required-roles": [
+          "customer"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "approved",
+                "rejected"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated refund requests of the caller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundRequestPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/v1/support/refund-requests": {
+      "get": {
+        "tags": [
+          "Support",
+          "Payments"
+        ],
+        "summary": "List refund requests",
+        "operationId": "getRefundRequests",
+        "x-required-roles": [
+          "support"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "approved",
+                "rejected"
+              ],
+              "default": "pending"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated refund requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundRequestPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/v1/support/refund-requests/{id}/reject": {
+      "post": {
+        "tags": [
+          "Support",
+          "Payments"
+        ],
+        "summary": "Reject a refund request",
+        "operationId": "rejectRefundRequest",
+        "x-required-roles": [
+          "support"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundRequest"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/v1/admin/billers/{id}/enable": {
+      "post": {
+        "tags": [
+          "Admin",
+          "Billers"
+        ],
+        "summary": "Enable a biller",
+        "operationId": "enableBiller",
+        "x-required-roles": [
+          "admin"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Biller enabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Biller"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/v1/admin/promotions/{id}": {
+      "patch": {
+        "tags": [
+          "Admin",
+          "Fees"
+        ],
+        "summary": "Update or deactivate a promotion",
+        "operationId": "updatePromotion",
+        "x-required-roles": [
+          "admin"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromotionUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Promotion updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Promotion"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/v1/admin/settings": {
+      "get": {
+        "tags": [
+          "Admin",
+          "Settings"
+        ],
+        "summary": "List system settings",
+        "operationId": "getSettings",
+        "x-required-roles": [
+          "admin"
+        ],
+        "responses": {
+          "200": {
+            "description": "All settings with their current values",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/v1/admin/reconciliation/jobs": {
+      "get": {
+        "tags": [
+          "Admin",
+          "Reconciliation"
+        ],
+        "summary": "List reconciliation jobs",
+        "operationId": "getReconciliationJobs",
+        "x-required-roles": [
+          "admin"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated jobs, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconciliationJobPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/v1/admin/reconciliation/jobs/{id}": {
+      "get": {
+        "tags": [
+          "Admin",
+          "Reconciliation"
+        ],
+        "summary": "Get a reconciliation job",
+        "operationId": "getReconciliationJob",
+        "x-required-roles": [
+          "admin"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Job with progress counters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconciliationJob"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -1838,7 +2713,8 @@
         "properties": {
           "code": {
             "type": "string",
-            "example": "RESOURCE_NOT_FOUND"
+            "example": "RESOURCE_NOT_FOUND",
+            "description": "Machine-readable code. See ErrorCode and PaymentRejectionCode. Clients must tolerate unknown values."
           },
           "message": {
             "type": "string",
@@ -1851,8 +2727,13 @@
           "timestamp": {
             "type": "string",
             "format": "date-time"
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Correlation id, same as the X-Request-Id response header"
           }
-        }
+        },
+        "description": "Standard error body."
       },
       "ValidationError": {
         "type": "object",
@@ -2085,11 +2966,33 @@
           "amount": {
             "$ref": "#/components/schemas/Money"
           },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "credit",
+              "debit"
+            ],
+            "description": "credit adds to the wallet, debit removes from it. Amount itself is never negative."
+          },
           "status": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "pending",
+              "completed",
+              "failed"
+            ]
           },
           "reference": {
             "type": "string"
+          },
+          "paymentReference": {
+            "type": "string",
+            "nullable": true,
+            "description": "Set when the transaction belongs to a payment; use it to open the payment"
+          },
+          "currency": {
+            "type": "string",
+            "example": "EGP"
           },
           "description": {
             "type": "string"
@@ -2124,7 +3027,7 @@
           "customerId": {
             "type": "string",
             "format": "uuid",
-            "description": "Required when an agent performs a cash top-up"
+            "description": "Required when an agent performs an agent_cash top-up: the customer to credit. The agent's own wallet is debited by the same amount. Must be omitted for customers."
           },
           "amount": {
             "$ref": "#/components/schemas/Money"
@@ -2236,6 +3139,9 @@
           "maxAmount": {
             "$ref": "#/components/schemas/Money"
           },
+          "amountMode": {
+            "$ref": "#/components/schemas/AmountMode"
+          },
           "inputFields": {
             "type": "array",
             "items": {
@@ -2345,6 +3251,9 @@
           "maxAmount": {
             "$ref": "#/components/schemas/Money"
           },
+          "amountMode": {
+            "$ref": "#/components/schemas/AmountMode"
+          },
           "inputFields": {
             "type": "array",
             "items": {
@@ -2368,6 +3277,9 @@
           },
           "maxAmount": {
             "$ref": "#/components/schemas/Money"
+          },
+          "amountMode": {
+            "$ref": "#/components/schemas/AmountMode"
           },
           "inputFields": {
             "type": "array",
@@ -2411,7 +3323,16 @@
             "type": "object",
             "additionalProperties": {
               "type": "string"
-            }
+            },
+            "description": "Values for the service's inputFields, keyed by field name."
+          },
+          "amount": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              }
+            ],
+            "description": "Required when the service amountMode is open (for example mobile top-up):\nthe amount the customer chooses, between the service minAmount and maxAmount.\nMust be omitted when amountMode is fixed, because the biller's bill decides it.\n"
           }
         }
       },
@@ -2430,6 +3351,9 @@
           },
           "billerReference": {
             "type": "string"
+          },
+          "amountMode": {
+            "$ref": "#/components/schemas/AmountMode"
           },
           "billAmount": {
             "$ref": "#/components/schemas/Money"
@@ -2450,7 +3374,8 @@
               "success",
               "pending",
               "unavailable"
-            ]
+            ],
+            "description": "Only success can be paid. pending and unavailable mean the biller could not give a final bill; create a new inquiry later."
           },
           "expiresAt": {
             "type": "string",
@@ -2516,7 +3441,16 @@
             "$ref": "#/components/schemas/PaymentStatus"
           },
           "failureReason": {
-            "type": "string"
+            "type": "string",
+            "description": "Human-readable reason for FAILED or REFUNDED payments"
+          },
+          "failureCode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaymentFailureCode"
+              }
+            ],
+            "nullable": true
           },
           "createdAt": {
             "type": "string",
@@ -2529,6 +3463,7 @@
         }
       },
       "PaymentError": {
+        "description": "A payment that was rejected before any money was charged.",
         "allOf": [
           {
             "$ref": "#/components/schemas/Error"
@@ -2536,6 +3471,9 @@
           {
             "type": "object",
             "properties": {
+              "code": {
+                "$ref": "#/components/schemas/PaymentRejectionCode"
+              },
               "payment": {
                 "$ref": "#/components/schemas/Payment"
               }
@@ -2790,7 +3728,7 @@
       },
       "PaymentDetail": {
         "type": "object",
-        "description": "One payment with its full recorded history. Field visibility depends on the caller: customers never see `customerId`, `commission`, `agentWalletId`, ledger owner columns or publish errors; agents add `commission` and `agentWalletId`; support sees everything.",
+        "description": "Payment as seen by its owner (customer or agent). Internal ledger and outbox data are only in SupportPaymentDetail.",
         "properties": {
           "id": {
             "type": "string",
@@ -2843,12 +3781,6 @@
             "format": "uuid",
             "nullable": true
           },
-          "agentWalletId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true,
-            "description": "Omitted for customers."
-          },
           "billAccountRef": {
             "type": "string",
             "nullable": true
@@ -2888,18 +3820,6 @@
               "$ref": "#/components/schemas/PaymentHistoryEntry"
             }
           },
-          "ledgerEntries": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PaymentLedgerEntry"
-            }
-          },
-          "eventPublications": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PaymentEventPublication"
-            }
-          },
           "notifications": {
             "type": "array",
             "description": "Always empty until notification delivery is persisted. Outbox publication is reported separately in `eventPublications`.",
@@ -2919,8 +3839,20 @@
           "paymentReference": {
             "type": "string"
           },
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "reason": {
             "type": "string"
+          },
+          "amount": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              }
+            ],
+            "description": "Amount to refund (the payment total)"
           },
           "status": {
             "type": "string",
@@ -2933,6 +3865,16 @@
           "reviewedBy": {
             "type": "string",
             "format": "uuid"
+          },
+          "reviewNotes": {
+            "type": "string",
+            "nullable": true,
+            "description": "Reason given when a request is approved or rejected"
+          },
+          "reviewedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           },
           "createdAt": {
             "type": "string",
@@ -3002,7 +3944,12 @@
             "$ref": "#/components/schemas/Money"
           },
           "percentage": {
-            "type": "number"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Percentage"
+              }
+            ],
+            "nullable": true
           },
           "minimumFee": {
             "$ref": "#/components/schemas/Money"
@@ -3124,6 +4071,21 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "itemsFound": {
+            "type": "integer"
+          },
+          "itemsFlagged": {
+            "type": "integer"
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "errorMessage": {
+            "type": "string",
+            "nullable": true
           }
         }
       },
@@ -3289,6 +4251,327 @@
               }
             }
           }
+        }
+      },
+      "AmountMode": {
+        "type": "string",
+        "enum": [
+          "fixed",
+          "open"
+        ],
+        "description": "fixed: the biller's bill decides the amount (electricity, water). Do not send an amount in the inquiry.\nopen: the customer chooses the amount within the service minAmount and maxAmount (mobile top-up).\n"
+      },
+      "Percentage": {
+        "type": "string",
+        "pattern": "^\\d{1,3}(\\.\\d{1,4})?$",
+        "description": "Percentage as a decimal string. \"1.5\" means 1.5 percent. Never a JSON number.",
+        "example": "1.5"
+      },
+      "ErrorCode": {
+        "type": "string",
+        "description": "Codes used in Error.code. Clients must tolerate unknown codes.",
+        "enum": [
+          "VALIDATION_ERROR",
+          "UNAUTHORIZED",
+          "INVALID_CREDENTIALS",
+          "FORBIDDEN",
+          "RESOURCE_NOT_FOUND",
+          "CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "REQUEST_IN_PROGRESS",
+          "IDENTIFIER_TAKEN",
+          "REFUND_NOT_ALLOWED",
+          "BILLER_UNAVAILABLE",
+          "INTERNAL_ERROR"
+        ]
+      },
+      "PaymentRejectionCode": {
+        "type": "string",
+        "description": "Why a payment was rejected before any money was charged (HTTP 422, PaymentError).",
+        "enum": [
+          "INSUFFICIENT_FUNDS",
+          "DAILY_LIMIT",
+          "AMOUNT_LIMIT",
+          "ACCOUNT_BLOCKED",
+          "VELOCITY",
+          "INQUIRY_EXPIRED",
+          "INQUIRY_NOT_FOUND",
+          "INQUIRY_ALREADY_USED",
+          "BILLER_DISABLED",
+          "SERVICE_DISABLED"
+        ]
+      },
+      "PaymentFailureCode": {
+        "type": "string",
+        "description": "Why a payment that reached the biller ended FAILED or REFUNDED.",
+        "enum": [
+          "BILLER_REFUSED",
+          "BILLER_ACCOUNT_NOT_FOUND",
+          "BILLER_AMOUNT_REJECTED",
+          "BILLER_ACCOUNT_SUSPENDED",
+          "NOT_FOUND_AT_BILLER"
+        ]
+      },
+      "CustomerLookup": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "maskedPhone"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "maskedPhone": {
+            "type": "string",
+            "example": "01*****678"
+          },
+          "verificationLevel": {
+            "type": "string",
+            "enum": [
+              "basic",
+              "verified"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "blocked"
+            ]
+          }
+        }
+      },
+      "AdminUserCreateRequest": {
+        "type": "object",
+        "required": [
+          "name",
+          "email",
+          "phone",
+          "identifier",
+          "password",
+          "role"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "identifier": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "minLength": 8
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "agent",
+              "support",
+              "admin"
+            ]
+          }
+        }
+      },
+      "SupportPaymentDetail": {
+        "description": "PaymentDetail plus internal data that only support may see.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PaymentDetail"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "agentWalletId": {
+                "type": "string",
+                "format": "uuid",
+                "nullable": true
+              },
+              "ledgerEntries": {
+                "type": "array",
+                "description": "Every ledger entry of the payment, including system wallets",
+                "items": {
+                  "$ref": "#/components/schemas/PaymentLedgerEntry"
+                }
+              },
+              "eventPublications": {
+                "type": "array",
+                "description": "Outbox publications, including the last publish error",
+                "items": {
+                  "$ref": "#/components/schemas/PaymentEventPublication"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "Setting": {
+        "type": "object",
+        "required": [
+          "key",
+          "value",
+          "type"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "example": "limits.daily.basic"
+          },
+          "value": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "string",
+              "number",
+              "integer",
+              "boolean"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        }
+      },
+      "SettingList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Setting"
+            }
+          }
+        }
+      },
+      "PromotionUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
+      "UserPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/User"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          }
+        }
+      },
+      "RefundRequestPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RefundRequest"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          }
+        }
+      },
+      "AdminBillerPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Biller"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          }
+        }
+      },
+      "PromotionPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Promotion"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          }
+        }
+      },
+      "ReconciliationJobPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReconciliationJob"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          }
+        }
+      }
+    },
+    "headers": {
+      "IdempotencyReplayed": {
+        "description": "true when the response is a replay of the first request that used this Idempotency-Key",
+        "schema": {
+          "type": "boolean"
         }
       }
     }

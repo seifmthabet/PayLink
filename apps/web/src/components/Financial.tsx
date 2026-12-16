@@ -10,21 +10,25 @@ import {
   UnknownCircleIcon,
   XCircleIcon,
 } from './Icons'
-import { formatEgp } from '../lib/money'
+import { formatEgp, formatMoney } from '../lib/money'
 import './Financial.css'
 
 interface AmountDisplayProps {
   value: string
+  currency?: string
   size?: 'sm' | 'md' | 'lg' | 'display'
   signed?: 'credit' | 'debit'
 }
 
 export function AmountDisplay({
   value,
+  currency,
   size = 'md',
   signed,
 }: AmountDisplayProps) {
-  const formatted = formatEgp(value)
+  const formatted = currency
+    ? `${currency} ${formatMoney(value)}`
+    : formatEgp(value)
   const display =
     signed === 'credit'
       ? `+${formatted}`

@@ -1,7 +1,7 @@
 import { AmountDisplay, ReferenceId } from '../../components/Financial'
 import { Table } from '../../components/Table'
 import { Tag } from '../../components/Tag'
-import type { PaymentDetail } from '../../api/types'
+import type { SupportPaymentDetail } from '../../api/types'
 import { en } from '../../i18n/en'
 import { formatPaymentDateTime } from '../payments/format'
 import { PaymentStatusTag } from '../payments/PaymentStatusTag'
@@ -11,7 +11,7 @@ import { paymentStatusView } from '../payments/status'
 const strings = en.pages.support
 
 interface SupportPaymentViewProps {
-  payment: PaymentDetail
+  payment: SupportPaymentDetail
 }
 
 function notificationTone(status: string | undefined) {
@@ -24,6 +24,8 @@ export function SupportPaymentView({ payment }: SupportPaymentViewProps) {
   const view = paymentStatusView(payment.status)
   const ledger = payment.ledgerEntries ?? []
   const notifications = payment.notifications ?? []
+  const events = payment.eventPublications ?? []
+  const currency = payment.currency ?? undefined
 
   return (
     <div className="support-payment">
@@ -42,34 +44,95 @@ export function SupportPaymentView({ payment }: SupportPaymentViewProps) {
         <div>
           <dt>{strings.amount}</dt>
           <dd>
-            <AmountDisplay value={payment.amount ?? '0.00'} />
+            <AmountDisplay
+              value={payment.amount ?? '0.00'}
+              currency={currency}
+            />
           </dd>
         </div>
         <div>
           <dt>{strings.fee}</dt>
           <dd>
-            <AmountDisplay value={payment.fee ?? '0.00'} />
+            <AmountDisplay value={payment.fee ?? '0.00'} currency={currency} />
           </dd>
         </div>
+        {payment.commission && payment.commission !== '0.00' ? (
+          <div>
+            <dt>{strings.commission}</dt>
+            <dd>
+              <AmountDisplay value={payment.commission} currency={currency} />
+            </dd>
+          </div>
+        ) : null}
         <div>
           <dt>{strings.total}</dt>
           <dd>
-            <AmountDisplay value={payment.total ?? '0.00'} size="lg" />
+            <AmountDisplay
+              value={payment.total ?? '0.00'}
+              currency={currency}
+              size="lg"
+            />
           </dd>
         </div>
         <div>
           <dt>{strings.biller}</dt>
           <dd>
-            {payment.biller?.name ?? strings.unknownValue}
+            {payment.biller?.name ??
+              payment.biller?.code ??
+              strings.unknownValue}
             {payment.service?.name ? ` · ${payment.service.name}` : ''}
           </dd>
         </div>
+        {payment.initiatedBy ? (
+          <div>
+            <dt>{strings.initiatedBy}</dt>
+            <dd>{en.pages.paymentDetail.initiator[payment.initiatedBy]}</dd>
+          </div>
+        ) : null}
         {payment.customerId ? (
           <div>
             <dt>{strings.customer}</dt>
             <dd>
               <ReferenceId value={payment.customerId} />
             </dd>
+          </div>
+        ) : null}
+        {payment.agentId ? (
+          <div>
+            <dt>{strings.agent}</dt>
+            <dd>
+              <ReferenceId value={payment.agentId} />
+            </dd>
+          </div>
+        ) : null}
+        {payment.agentWalletId ? (
+          <div>
+            <dt>{strings.agentWallet}</dt>
+            <dd>
+              <ReferenceId value={payment.agentWalletId} />
+            </dd>
+          </div>
+        ) : null}
+        {payment.billAccountRef ? (
+          <div>
+            <dt>{strings.billAccountRef}</dt>
+            <dd>
+              <ReferenceId value={payment.billAccountRef} />
+            </dd>
+          </div>
+        ) : null}
+        {payment.billerReference ? (
+          <div>
+            <dt>{strings.billerReference}</dt>
+            <dd>
+              <ReferenceId value={payment.billerReference} />
+            </dd>
+          </div>
+        ) : null}
+        {payment.failureReason ? (
+          <div>
+            <dt>{strings.failureReason}</dt>
+            <dd>{payment.failureReason}</dd>
           </div>
         ) : null}
       </dl>
@@ -129,6 +192,7 @@ export function SupportPaymentView({ payment }: SupportPaymentViewProps) {
                 render: (entry) => (
                   <AmountDisplay
                     value={entry.amount ?? '0.00'}
+                    currency={entry.currency ?? currency}
                     signed={entry.direction === 'debit' ? 'debit' : 'credit'}
                   />
                 ),
@@ -165,6 +229,39 @@ export function SupportPaymentView({ payment }: SupportPaymentViewProps) {
                   {strings.notificationStatus[
                     notification.status ?? 'failed'
                   ] ?? strings.unknownValue}
+                </Tag>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="support-events">
+        <h3 className="support-subheading" id="support-events">
+          {strings.eventsTitle}
+        </h3>
+        {events.length === 0 ? (
+          <p className="support-note">{strings.eventsEmpty}</p>
+        ) : (
+          <ul className="support-rows">
+            {events.map((event, index) => (
+              <li className="support-row" key={event.id ?? index}>
+                <span className="support-row__main">
+                  <span className="mono-sm">
+                    {event.eventType ?? strings.unknownValue}
+                  </span>
+                  <span className="support-row__meta">
+                    {event.attempts !== undefined
+                      ? `Attempts: ${event.attempts}`
+                      : ''}
+                    {event.lastPublishError
+                      ? ` · ${event.lastPublishError}`
+                      : ''}
+                  </span>
+                </span>
+                <Tag tone={event.status === 'published' ? 'green' : 'yellow'}>
+                  {strings.eventStatus[event.status ?? 'pending'] ??
+                    strings.unknownValue}
                 </Tag>
               </li>
             ))}

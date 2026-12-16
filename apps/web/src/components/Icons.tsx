@@ -245,3 +245,32 @@ export function ShieldIcon(props: IconProps) {
     </SvgIcon>
   )
 }
+
+export function RefundsIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M4.5 8.5A6.25 6.25 0 1 1 5.6 14.4" />
+      <path d="M4.5 4.5v4h4" />
+    </SvgIcon>
+  )
+}
+
+export function NotificationsIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M6 8.5a4 4 0 1 1 8 0c0 3.25 1.5 4.75 1.5 4.75H4.5S6 11.75 6 8.5Z" />
+      <path d="M8.5 16a1.75 1.75 0 0 0 3 0" />
+    </SvgIcon>
+  )
+}
+
+export function CustomersIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <circle cx="8" cy="7" r="3" />
+      <path d="M2.5 16c0-2.75 2.4-4.5 5.5-4.5s5.5 1.75 5.5 4.5" />
+      <circle cx="14.5" cy="7.5" r="2" />
+      <path d="M14.5 11.5c1.75 0 3 .95 3 2.75" />
+    </SvgIcon>
+  )
+}

@@ -1,32 +1,29 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { DEFAULT_LIMIT, nextPageFromMeta } from '../../lib/pagination'
 import { getPayment, getPayments } from './api'
+import type { PaymentStatus } from './api'
 
-export const PAYMENTS_PAGE_SIZE = 20
+export const PAYMENTS_PAGE_SIZE = DEFAULT_LIMIT
 
 export const paymentKeys = {
   all: ['payments'] as const,
   list: ['payments', 'list'] as const,
+  listFiltered: (status?: PaymentStatus) =>
+    ['payments', 'list', { status: status ?? 'all' }] as const,
   detail: (reference: string) => ['payments', 'detail', reference] as const,
 }
 
 /**
  * The contract offers page/limit rather than a cursor, so "Load more" walks
- * page numbers. The API keyset is stable enough for the demo.
+ * page numbers.
  */
-export function usePaymentsQuery() {
+export function usePaymentsQuery(status?: PaymentStatus) {
   return useInfiniteQuery({
-    queryKey: paymentKeys.list,
-    queryFn: ({ pageParam }) => getPayments(pageParam, PAYMENTS_PAGE_SIZE),
+    queryKey: paymentKeys.listFiltered(status),
+    queryFn: ({ pageParam }) =>
+      getPayments(pageParam, PAYMENTS_PAGE_SIZE, status),
     initialPageParam: 1,
-    getNextPageParam: (lastPage) => {
-      const pagination = lastPage.pagination
-      if (!pagination?.page || !pagination.totalPages) {
-        return undefined
-      }
-      return pagination.page < pagination.totalPages
-        ? pagination.page + 1
-        : undefined
-    },
+    getNextPageParam: (lastPage) => nextPageFromMeta(lastPage.pagination),
   })
 }
 

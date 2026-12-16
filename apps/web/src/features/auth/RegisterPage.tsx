@@ -6,7 +6,7 @@ import { Card } from '../../components/Card'
 import { Field } from '../../components/Field'
 import { XCircleIcon } from '../../components/Icons'
 import { PageTitle } from '../../components/PageTitle'
-import { userMessage } from '../../api/errors'
+import { fieldErrorsMap, userMessage } from '../../api/errors'
 import { en } from '../../i18n/en'
 import { homeForRole } from './roles'
 import { useAuth } from './useAuth'
@@ -93,6 +93,10 @@ export function RegisterPage() {
       })
       navigate(homeForRole(user.role), { replace: true })
     } catch (error) {
+      const serverFieldErrors = fieldErrorsMap(error)
+      if (Object.keys(serverFieldErrors).length > 0) {
+        setErrors((current) => ({ ...current, ...serverFieldErrors }))
+      }
       setFormError(userMessage(error))
     } finally {
       setSubmitting(false)

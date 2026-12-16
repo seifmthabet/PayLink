@@ -1,3 +1,4 @@
+import type { WalletTransaction } from '../../api/types'
 import type { TagTone } from '../../components/Tag'
 import { en } from '../../i18n/en'
 import { formatMoney, isValidAmount } from '../../lib/money'
@@ -6,31 +7,39 @@ const strings = en.pages.wallet
 
 const STATUS_LABELS: Record<string, string> = strings.status
 
-const settledStatuses = new Set(['completed', 'posted'])
+const settledStatuses = new Set(['completed'])
 
 const TYPE_LABELS: Record<string, string> = strings.type
 
 export type TransactionDirection = 'credit' | 'debit'
 
 /**
- * The contract exposes an unsigned amount plus a type. Bill payments are the
- * only debit in the wallet UI; everything else credits the wallet.
+ * Use the contract's explicit `direction` field (`credit` | `debit`); fall back
+ * to type inference only if an entry omits `direction`.
  */
 export function transactionDirection(
-  type: string | undefined,
+  direction: WalletTransaction['direction'] | undefined,
+  type?: string | undefined,
 ): TransactionDirection {
+  if (direction === 'debit' || direction === 'credit') {
+    return direction
+  }
   return type === 'payment' ? 'debit' : 'credit'
 }
 
 export function signedAmount(
-  type: string | undefined,
+  directionOrType: string | undefined,
   amount: string,
 ): string {
   const formatted = formatMoney(amount)
   if (!isValidAmount(amount)) {
     return formatted
   }
-  return `${transactionDirection(type) === 'debit' ? '-' : '+'}${formatted}`
+  const resolved =
+    directionOrType === 'debit' || directionOrType === 'credit'
+      ? directionOrType
+      : transactionDirection(undefined, directionOrType)
+  return `${resolved === 'debit' ? '-' : '+'}${formatted}`
 }
 
 export function typeLabel(type: string | undefined): string {

@@ -51,4 +51,49 @@ describe('LoginPage', () => {
       screen.getByRole('heading', { level: 1, name: 'Sign in' }),
     ).toBeInTheDocument()
   })
+
+  it('restores customer deep links to /pay and /payments/:reference after login', async () => {
+    const user = userEvent.setup()
+    renderApp(['/payments/PL-2026-00000042'])
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Sign in' }),
+    ).toBeInTheDocument()
+
+    await user.type(
+      screen.getByLabelText(en.pages.login.identifier),
+      'customer@example.com',
+    )
+    await user.type(
+      screen.getByLabelText(en.pages.login.password),
+      'password123',
+    )
+    await user.click(screen.getByRole('button', { name: en.pages.login.submit }))
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: /Payment PL-2026-00000042/,
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('ignores cross-role deep links and falls back to the signed-in role home', async () => {
+    const user = userEvent.setup()
+    renderApp(['/wallet'])
+
+    await user.type(
+      screen.getByLabelText(en.pages.login.identifier),
+      'support@example.com',
+    )
+    await user.type(
+      screen.getByLabelText(en.pages.login.password),
+      'password123',
+    )
+    await user.click(screen.getByRole('button', { name: en.pages.login.submit }))
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Support' }),
+    ).toBeInTheDocument()
+  })
 })

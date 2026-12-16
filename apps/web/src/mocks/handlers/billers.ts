@@ -19,7 +19,7 @@ export const billerHandlers = [
     if (!account) {
       return fail(request, 401, 'UNAUTHORIZED', 'Authentication is required.')
     }
-    if (!hasRole(account, ['customer', 'agent', 'admin'])) {
+    if (!hasRole(account, ['customer', 'agent'])) {
       return fail(request, 403, 'FORBIDDEN', 'This role cannot browse billers.')
     }
 
@@ -39,7 +39,7 @@ export const billerHandlers = [
 
     const biller = findBiller(String(params.code))
     if (!biller || !biller.isActive) {
-      return fail(request, 404, 'NOT_FOUND', 'Biller not found.')
+      return fail(request, 404, 'RESOURCE_NOT_FOUND', 'Biller not found.')
     }
 
     return ok(request, biller)

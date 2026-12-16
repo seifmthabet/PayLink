@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Button } from '../components/Button'
+import { StatusBanner } from '../components/Financial'
 import { PageTitle } from '../components/PageTitle'
 import { Spinner } from '../components/Spinner'
-import { userMessage } from '../api/errors'
+import { fieldErrorsMap, userMessage } from '../api/errors'
 import type {
   InquiryRequest,
   InquiryResponse,
@@ -11,22 +13,38 @@ import type {
 import { en } from '../i18n/en'
 import { useIntentKey } from '../lib/idempotency'
 import { isValidAmount, normalize } from '../lib/money'
-import { walletKeys } from '../features/wallet/queries'
+import { useAuth } from '../features/auth/useAuth'
+import {
+  AgentCustomerLookup,
+  CustomerStatusTags,
+} from '../features/agent/AgentCustomerLookup'
+import { useAgentCustomer } from '../features/agent/useAgentCustomer'
+import { walletKeys, useWalletQuery } from '../features/wallet/queries'
+import { paymentKeys } from '../features/payments/queries'
 import { BillerStep } from '../features/pay/BillerStep'
 import { DetailsStep } from '../features/pay/DetailsStep'
 import { PaymentOutcome } from '../features/pay/PaymentOutcome'
 import { PaySteps } from '../features/pay/PaySteps'
 import type { PayStep } from '../features/pay/PaySteps'
 import { ReviewStep } from '../features/pay/ReviewStep'
-import { createInquiry, createPayment } from '../features/pay/api'
+import {
+  createAgentPaymentWithMeta,
+  createInquiry,
+  createPaymentWithMeta,
+} from '../features/pay/api'
 import { outcomeForError, outcomeForPayment } from '../features/pay/outcome'
 import type { PaymentOutcomeState } from '../features/pay/outcome'
-import { useBillerQuery, useBillersQuery } from '../features/pay/queries'
+import {
+  useAccountLimitsQuery,
+  useBillerQuery,
+  useBillersQuery,
+} from '../features/pay/queries'
 import {
   buildCustomerInputs,
   buildIntentFingerprint,
   isExpired,
-  isTopUpBiller,
+  isOpenAmountService,
+  serviceAmountMode,
   validateAmount,
   validateInputField,
   validateServiceInputs,
@@ -42,6 +60,10 @@ interface ConfirmedIntent {
 
 export function PayPage() {
   const queryClient = useQueryClient()
+  const { user } = useAuth()
+  const isAgent = user?.role === 'agent'
+  const { selectedCustomer, clearCustomer } = useAgentCustomer()
+
   const [step, setStep] = useState<PayStep>('biller')
   const [billerCode, setBillerCode] = useState('')
   const [serviceCode, setServiceCode] = useState('')
@@ -54,14 +76,18 @@ export function PayPage() {
   const [refreshed, setRefreshed] = useState(false)
   const [reviewError, setReviewError] = useState<string | null>(null)
   const [outcome, setOutcome] = useState<PaymentOutcomeState | null>(null)
+  const [changingCustomer, setChangingCustomer] = useState(false)
   const payingRef = useRef(false)
 
   const billersQuery = useBillersQuery()
   const billerQuery = useBillerQuery(billerCode)
-  const topUp = isTopUpBiller(billerCode)
+  const walletQuery = useWalletQuery()
+  const limitsQuery = useAccountLimitsQuery()
   const service = billerQuery.data?.services?.find(
     (entry) => entry.code === serviceCode,
   )
+  const amountMode = serviceAmountMode(service)
+  const openAmount = isOpenAmountService(service)
 
   const intentAmount = confirmed?.amount ?? ''
   const fingerprint =
@@ -71,6 +97,7 @@ export function PayPage() {
           inputs: confirmed.inputs,
           amount: intentAmount,
           inquiryId: inquiry.inquiryId,
+          customerId: isAgent ? selectedCustomer?.id : undefined,
         })
       : null
   const idempotencyKey = useIntentKey(fingerprint)
@@ -78,13 +105,25 @@ export function PayPage() {
   const inquiryMutation = useMutation({ mutationFn: createInquiry })
 
   const paymentMutation = useMutation({
-    mutationFn: (input: { inquiryId: string; key: string }) =>
-      createPayment(input.inquiryId, input.key),
-    onSuccess: (payment) => {
-      setOutcome(outcomeForPayment(payment))
+    mutationFn: (input: {
+      inquiryId: string
+      key: string
+      customerId?: string
+    }) =>
+      isAgent && input.customerId
+        ? createAgentPaymentWithMeta(
+            input.inquiryId,
+            input.customerId,
+            input.key,
+          )
+        : createPaymentWithMeta(input.inquiryId, input.key),
+    onSuccess: (result) => {
+      setOutcome(
+        outcomeForPayment(result.data, { replayed: result.replayed }),
+      )
       setStep('outcome')
       void queryClient.invalidateQueries({ queryKey: walletKeys.all })
-      void queryClient.invalidateQueries({ queryKey: ['payments'] })
+      void queryClient.invalidateQueries({ queryKey: paymentKeys.all })
     },
     onError: (error) => {
       setOutcome(outcomeForError(error))
@@ -174,7 +213,10 @@ export function PayPage() {
     return {
       billerCode,
       serviceCode,
-      customerInputs: buildCustomerInputs(values, amount, topUp),
+      customerInputs: buildCustomerInputs(service, values),
+      ...(openAmount && isValidAmount(amount)
+        ? { amount: normalize(amount.trim()) }
+        : {}),
     }
   }
 
@@ -185,7 +227,7 @@ export function PayPage() {
     setInquiry(result)
     setConfirmed({
       inputs,
-      amount: topUp
+      amount: openAmount
         ? isValidAmount(amount)
           ? normalize(amount)
           : (result.billAmount ?? '')
@@ -210,7 +252,7 @@ export function PayPage() {
     if (!service) return
 
     const errors = validateServiceInputs(service, values)
-    if (topUp) {
+    if (openAmount) {
       const amountError = validateAmount(service, amount)
       if (amountError) {
         errors.amount = amountError
@@ -239,6 +281,17 @@ export function PayPage() {
         }
       },
       onError: (error) => {
+        const rawErrors = fieldErrorsMap(error)
+        const nextFieldErrors: Record<string, string> = {}
+        for (const [key, value] of Object.entries(rawErrors)) {
+          const normalizedKey = key.startsWith('customerInputs.')
+            ? key.slice('customerInputs.'.length)
+            : key
+          nextFieldErrors[normalizedKey] = value
+        }
+        if (Object.keys(nextFieldErrors).length > 0) {
+          setFieldErrors(nextFieldErrors)
+        }
         setFormError(userMessage(error))
       },
     })
@@ -249,7 +302,8 @@ export function PayPage() {
       payingRef.current ||
       paymentMutation.isPending ||
       !inquiry?.inquiryId ||
-      !idempotencyKey
+      !idempotencyKey ||
+      (isAgent && !selectedCustomer?.id)
     ) {
       return
     }
@@ -290,6 +344,9 @@ export function PayPage() {
     paymentMutation.mutate({
       inquiryId: inquiry.inquiryId,
       key: idempotencyKey,
+      ...(isAgent && selectedCustomer?.id
+        ? { customerId: selectedCustomer.id }
+        : {}),
     })
   }
 
@@ -327,79 +384,158 @@ export function PayPage() {
 
   const pendingPayment = paymentMutation.isPending
   const pendingInquiry = inquiryMutation.isPending
+  const needsCustomerSelection = isAgent && (!selectedCustomer || changingCustomer)
 
   return (
     <>
-      <PageTitle title={strings.title} description={strings.description} />
+      <PageTitle
+        title={isAgent ? strings.agentTitle : strings.title}
+        description={isAgent ? strings.agentDescription : strings.description}
+      />
 
-      <PaySteps step={step} />
-
-      {step === 'biller' ? (
-        <BillerStep
-          billers={billersQuery.data}
-          billersLoading={billersQuery.isPending}
-          billersError={billersQuery.error}
-          onRetryBillers={() => {
-            void billersQuery.refetch()
-          }}
-          billerCode={billerCode}
-          onBiller={chooseBiller}
-          services={billerQuery.data?.services}
-          servicesLoading={billerQuery.isPending}
-          servicesError={billerQuery.error}
-          onRetryServices={() => {
-            void billerQuery.refetch()
-          }}
-          serviceCode={serviceCode}
-          onService={chooseService}
-          onContinue={() => setStep('details')}
-        />
-      ) : null}
-
-      {step === 'details' ? (
-        service ? (
-          <DetailsStep
-            service={service}
-            topUp={topUp}
-            values={values}
-            amount={amount}
-            errors={fieldErrors}
-            formError={formError}
-            submitting={pendingInquiry}
-            onValueChange={changeValue}
-            onAmountChange={changeAmount}
-            onFieldBlur={blurField}
-            onAmountBlur={blurAmount}
-            onBack={goBackToBiller}
-            onContinue={submitDetails}
-          />
-        ) : (
-          <div className="pay-loading">
-            <Spinner />
-            <p>{en.common.loading}…</p>
+      {isAgent && selectedCustomer && !changingCustomer && step !== 'outcome' ? (
+        <div className="agent-selected-banner">
+          <div className="agent-selected-banner__info">
+            <span className="agent-selected-banner__label">
+              {strings.selectedCustomerLabel}
+            </span>
+            <div className="agent-selected-banner__meta">
+              <strong>{selectedCustomer.name}</strong>
+              <span aria-hidden="true">·</span>
+              <span className="mono">{selectedCustomer.maskedPhone}</span>
+            </div>
+            <CustomerStatusTags customer={selectedCustomer} />
           </div>
-        )
+          <div className="agent-customer-card__actions">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setChangingCustomer(true)}
+              disabled={pendingPayment || pendingInquiry}
+            >
+              {strings.changeCustomer}
+            </Button>
+          </div>
+        </div>
       ) : null}
 
-      {step === 'review' && inquiry ? (
-        <ReviewStep
-          inquiry={inquiry}
-          topUp={topUp}
-          refreshed={refreshed}
-          error={reviewError}
-          pending={pendingPayment || pendingInquiry}
-          onBack={goBackToDetails}
-          onPay={payNow}
-        />
-      ) : null}
+      {needsCustomerSelection && step !== 'outcome' ? (
+        <div className="pay-notice">
+          {!selectedCustomer ? (
+            <div className="wallet-notice">
+              <StatusBanner
+                tone="info"
+                title={en.pages.agent.noCustomerSelectedTitle}
+                description={en.pages.agent.noCustomerSelectedDescription}
+              />
+            </div>
+          ) : null}
+          <AgentCustomerLookup
+            onSelectCustomer={() => {
+              setChangingCustomer(false)
+              setStep('biller')
+              resetInquiry()
+            }}
+            onClearCustomer={() => {
+              clearCustomer()
+              setStep('biller')
+              resetInquiry()
+            }}
+          />
+          {selectedCustomer ? (
+            <div className="pay-actions">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setChangingCustomer(false)}
+              >
+                {en.common.cancel}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ) : (
+        <>
+          <PaySteps step={step} />
 
-      {step === 'outcome' && outcome ? (
-        <PaymentOutcome
-          outcome={outcome}
-          onRetry={retryPayment}
-          onStartOver={startOver}
-        />
-      ) : null}
+          {step === 'biller' ? (
+            <BillerStep
+              billers={billersQuery.data}
+              billersLoading={billersQuery.isPending}
+              billersError={billersQuery.error}
+              onRetryBillers={() => {
+                void billersQuery.refetch()
+              }}
+              billerCode={billerCode}
+              onBiller={chooseBiller}
+              services={billerQuery.data?.services}
+              servicesLoading={billerQuery.isPending}
+              servicesError={billerQuery.error}
+              onRetryServices={() => {
+                void billerQuery.refetch()
+              }}
+              serviceCode={serviceCode}
+              onService={chooseService}
+              onContinue={() => setStep('details')}
+            />
+          ) : null}
+
+          {step === 'details' ? (
+            service ? (
+              <DetailsStep
+                service={service}
+                amountMode={amountMode}
+                values={values}
+                amount={amount}
+                errors={fieldErrors}
+                formError={formError}
+                submitting={pendingInquiry}
+                onValueChange={changeValue}
+                onAmountChange={changeAmount}
+                onFieldBlur={blurField}
+                onAmountBlur={blurAmount}
+                onBack={goBackToBiller}
+                onContinue={submitDetails}
+              />
+            ) : (
+              <div className="pay-loading">
+                <Spinner />
+                <p>{en.common.loading}…</p>
+              </div>
+            )
+          ) : null}
+
+          {step === 'review' && inquiry ? (
+            <ReviewStep
+              inquiry={inquiry}
+              amountMode={amountMode}
+              customer={isAgent ? selectedCustomer : null}
+              availableBalance={
+                isAgent ? undefined : walletQuery.data?.availableBalance
+              }
+              walletCurrency={isAgent ? undefined : walletQuery.data?.currency}
+              limits={isAgent ? undefined : limitsQuery.data}
+              refreshed={refreshed}
+              error={reviewError}
+              pending={pendingPayment || pendingInquiry}
+              onBack={goBackToDetails}
+              onPay={payNow}
+            />
+          ) : null}
+
+          {step === 'outcome' && outcome ? (
+            <PaymentOutcome
+              outcome={outcome}
+              customer={isAgent ? selectedCustomer : null}
+              showCommission={isAgent}
+              onRetry={retryPayment}
+              onCheckAgain={goBackToDetails}
+              onStartOver={startOver}
+            />
+          ) : null}
+        </>
+      )}
     </>
   )
 }

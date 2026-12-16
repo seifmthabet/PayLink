@@ -75,3 +75,57 @@
 .pl-table--selectable tbody tr[data-selected='true'] {
   background: color-mix(in srgb, var(--primary-container) 55%, var(--surface-container));
 }
+
+@media (max-width: 599px) {
+  .pl-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .pl-table,
+  .pl-table tbody,
+  .pl-table tr,
+  .pl-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .pl-table tbody tr {
+    padding: var(--space-sm) var(--space-md);
+    border-block-end: 1px solid var(--outline-variant);
+  }
+
+  .pl-table tbody tr:last-child {
+    border-block-end: 0;
+  }
+
+  .pl-table td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-md);
+    padding: 6px 0;
+    border-block-end: 0;
+    text-align: end;
+  }
+
+  .pl-table td::before {
+    content: attr(data-label);
+    color: var(--on-surface-variant);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: start;
+  }
+
+  .pl-table td.pl-table__check {
+    justify-content: flex-start;
+  }
+
+  .pl-table td.pl-table__check::before {
+    content: none;
+  }
+}
