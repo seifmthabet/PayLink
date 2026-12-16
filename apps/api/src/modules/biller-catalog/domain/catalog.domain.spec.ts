@@ -1,6 +1,7 @@
 import { DomainValidationError } from '../../../common/errors/domain.error.js';
 import { AmountRange } from './value-objects/amount-range.js';
 import { BillerCode } from './value-objects/biller-code.js';
+import { ServiceCode } from './value-objects/service-code.js';
 import { InputFieldName } from './value-objects/input-field-name.js';
 import { InputField } from './input-field.js';
 
@@ -56,6 +57,16 @@ describe('catalog domain rules', () => {
         DomainValidationError,
       );
       expect(() => BillerCode.create('A')).toThrow(DomainValidationError);
+    });
+
+    it('accepts a lowercase service code and trims it', () => {
+      expect(ServiceCode.create(' prepaid_card ').value).toBe('prepaid_card');
+    });
+
+    it('rejects an uppercase, too short or malformed service code', () => {
+      expect(() => ServiceCode.create('Prepaid')).toThrow(DomainValidationError);
+      expect(() => ServiceCode.create('a')).toThrow(DomainValidationError);
+      expect(() => ServiceCode.create('pre paid')).toThrow(DomainValidationError);
     });
 
     it('accepts a camelCase input field name', () => {

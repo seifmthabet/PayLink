@@ -100,6 +100,10 @@ class FakeCatalog implements CatalogQueryPort {
   async findActivePayableService(): Promise<null> {
     return null;
   }
+
+  async findActivePayableServiceByCode(): Promise<null> {
+    return null;
+  }
 }
 
 interface Harness {
