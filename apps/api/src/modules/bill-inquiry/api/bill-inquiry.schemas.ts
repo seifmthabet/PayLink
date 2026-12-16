@@ -11,14 +11,14 @@ export const billInquirySchema = z.strictObject({
     .trim()
     .regex(
       /^[A-Z][A-Z0-9_]{1,49}$/,
-      'Uppercase letters, digits and _ only, for example ELECTROCO',
+      'Uppercase letters, digits and _ only',
     ),
   serviceCode: z
     .string()
     .trim()
     .regex(
       /^[a-z][a-z0-9_]{1,49}$/,
-      'Lowercase letters, digits and _ only, for example postpaid',
+      'Lowercase letters, digits and _ only',
     ),
   customerInputs: z
     .record(z.string().min(1).max(50), z.string())
