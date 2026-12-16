@@ -1,0 +1,25 @@
+flowchart TD
+    A["POST /v1/payments/inquiries"] --> B{"Bearer token valid?"}
+    B -- no --> E401["401 Unauthorized"]
+    B -- yes --> C{"Role is Customer or Agent?"}
+    C -- no --> E403["403 Forbidden"]
+    C -- yes --> D{"Strict body valid?"}
+    D -- no --> E400["400 request validation error"]
+    D -- yes --> RL{"Actor within inquiry rate limit?"}
+    RL -- no --> E429["429 BILL_INQUIRY_RATE_LIMITED"]
+    RL -- yes --> CAT{"Active biller + service by code?"}
+    CAT -- no --> E404U["404 BILL_INQUIRY_SERVICE_UNAVAILABLE<br/>unknown or unavailable"]
+    CAT -- yes --> INP{"Required catalog inputs valid?"}
+    INP -- no --> E422I["422 CATALOG_INVALID_INPUT_FIELDS<br/>field violations"]
+    INP -- yes --> ADP{"Adapter registered for biller code?"}
+    ADP -- no --> E502A["502 BILL_INQUIRY_BILLER_UNAVAILABLE"]
+    ADP -- yes --> CALL["Biller adapter.inquire(inputs)"]
+    CALL --> STATUS{"Biller inquiry status"}
+    STATUS -- FOUND --> FEE{"Active fee policy exists?"}
+    FEE -- no --> E502F["502 BILL_INQUIRY_FEE_UNAVAILABLE"]
+    FEE -- yes --> CALC["FeeCalculationService + active promotion<br/>total = billAmount + effectiveFee (Money)"]
+    CALC --> AUDIT["Audit completed + structured log (no customer inputs)"]
+    AUDIT --> OK["200 inquiry result<br/>expiresAt <= now + 30s<br/>no payment/wallet/ledger/outbox writes"]
+    STATUS -- NOT_FOUND --> E404B["404 BILL_INQUIRY_BILL_NOT_FOUND"]
+    STATUS -- NOT_SUPPORTED --> E422S["422 BILL_INQUIRY_NOT_SUPPORTED"]
+    STATUS -- UNAVAILABLE --> E502B["502 BILL_INQUIRY_BILLER_UNAVAILABLE"]

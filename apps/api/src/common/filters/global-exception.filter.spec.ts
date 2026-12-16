@@ -11,6 +11,7 @@ import {
   ConflictDomainError,
   DomainValidationError,
   EntityNotFoundError,
+  RateLimitExceededError,
 } from '../errors/domain.error.js';
 import { GlobalExceptionFilter } from './global-exception.filter.js';
 
@@ -152,6 +153,26 @@ describe('GlobalExceptionFilter', () => {
         message: 'Daily limit exceeded',
       }),
       HttpStatus.UNPROCESSABLE_ENTITY,
+    );
+
+    const limited = createHost('/v1/payments/inquiries');
+    limited.filter.catch(
+      new RateLimitExceededError(
+        'Too many requests',
+        'BILL_INQUIRY_RATE_LIMITED',
+        { retryAfterSeconds: 30 },
+      ),
+      limited.host,
+    );
+    expect(limited.reply).toHaveBeenCalledWith(
+      limited.response,
+      expect.objectContaining({
+        statusCode: HttpStatus.TOO_MANY_REQUESTS,
+        code: 'BILL_INQUIRY_RATE_LIMITED',
+        message: 'Too many requests',
+        details: { retryAfterSeconds: 30 },
+      }),
+      HttpStatus.TOO_MANY_REQUESTS,
     );
   });
 

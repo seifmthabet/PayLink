@@ -23,4 +23,15 @@ export interface CatalogInputValidationPort {
     serviceId: string,
     submitted: unknown,
   ): Promise<PayableServiceView>;
+
+  /**
+   * Same validation, resolved by the stable public biller and service codes.
+   * Unknown and disabled services are indistinguishable and reject with
+   * `EntityNotFoundError` (`CATALOG_SERVICE_NOT_FOUND`).
+   */
+  validateInputsByCode(
+    billerCode: string,
+    serviceCode: string,
+    submitted: unknown,
+  ): Promise<PayableServiceView>;
 }

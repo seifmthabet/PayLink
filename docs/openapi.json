@@ -245,6 +245,10 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{1,49}$"
+                  },
                   "name": {
                     "type": "string",
                     "minLength": 1,
@@ -313,6 +317,7 @@
                   }
                 },
                 "required": [
+                  "code",
                   "name",
                   "category",
                   "minAmount",
@@ -1137,6 +1142,139 @@
           }
         ],
         "summary": "Get an owned payment and its recorded history",
+        "tags": [
+          "Payments"
+        ]
+      }
+    },
+    "/v1/payments/inquiries": {
+      "post": {
+        "description": "Validates the selected biller/service inputs, asks the biller adapter for the current bill amount, calculates the active service fee, and returns amount, fee and total. The inquiry is stateless: no payment, wallet, ledger or outbox state is created. Successful quotes expire within 30 seconds and customer inputs are never logged or returned.",
+        "operationId": "createPaymentInquiry",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "billerCode": {
+                    "type": "string",
+                    "pattern": "^[A-Z][A-Z0-9_]{1,49}$"
+                  },
+                  "serviceCode": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{1,49}$"
+                  },
+                  "customerInputs": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "billerCode",
+                  "serviceCode",
+                  "customerInputs"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Inquiry result and calculated fees",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "inquiryId",
+                    "billerCode",
+                    "serviceCode",
+                    "billAmount",
+                    "serviceFee",
+                    "totalAmount",
+                    "currency",
+                    "status",
+                    "expiresAt"
+                  ],
+                  "properties": {
+                    "inquiryId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "billerCode": {
+                      "type": "string"
+                    },
+                    "serviceCode": {
+                      "type": "string"
+                    },
+                    "billerReference": {
+                      "type": "string"
+                    },
+                    "billAmount": {
+                      "type": "string",
+                      "example": "450.00"
+                    },
+                    "serviceFee": {
+                      "type": "string",
+                      "example": "2.50"
+                    },
+                    "totalAmount": {
+                      "type": "string",
+                      "example": "452.50"
+                    },
+                    "currency": {
+                      "type": "string",
+                      "example": "EGP"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success"
+                      ]
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed inquiry request body"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Caller role cannot run bill inquiries"
+          },
+          "404": {
+            "description": "The biller or service is unknown/unavailable, or the biller has no bill for the supplied details"
+          },
+          "422": {
+            "description": "Invalid customer input fields or the biller does not support live bill inquiry"
+          },
+          "429": {
+            "description": "Too many inquiry requests from this actor; retry later"
+          },
+          "502": {
+            "description": "Biller is temporarily unavailable or misconfigured"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Inquire about a bill",
         "tags": [
           "Payments"
         ]

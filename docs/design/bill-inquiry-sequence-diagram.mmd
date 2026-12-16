@@ -1,0 +1,60 @@
+sequenceDiagram
+    autonumber
+    participant C as Customer / Agent
+    participant A as JWT auth + Roles
+    participant H as BillInquiryController
+    participant S as BillInquiryService
+    participant R as InquiryRateLimiter
+    participant V as CatalogInputValidator
+    participant F as BillerAdapterFactory
+    participant B as BillerAdapter / External biller
+    participant Fee as FeeCalculationService
+    participant Audit as AuditPort
+    participant DB as PostgreSQL
+
+    C->>A: POST /v1/payments/inquiries (billerCode, serviceCode, customerInputs)
+    A-->>H: authenticated actor or 401/403
+    H->>H: validate strict request body (400 on malformed)
+    H->>S: inquire(body, actor.id)
+    S->>R: consume(actor.id)
+    alt actor over rate limit
+        R-->>S: RateLimitExceededError
+        S-->>H: 429 BILL_INQUIRY_RATE_LIMITED
+        Note over S,Audit: rate-limited request is logged, not audited or sent to catalog/biller
+    else within limit
+        S->>V: validateInputsByCode(billerCode, serviceCode, customerInputs)
+        V->>DB: read active biller/service + input fields
+        alt unknown or disabled service
+            V-->>S: CATALOG_SERVICE_NOT_FOUND
+            S-->>H: 404 BILL_INQUIRY_SERVICE_UNAVAILABLE
+        else invalid customer inputs
+            V-->>S: CATALOG_INVALID_INPUT_FIELDS
+            S-->>H: 422 with field violations
+        else valid active service
+            V-->>S: PayableServiceView
+            S->>F: forCode(billerCode)
+            F-->>S: BillerAdapter or 502 if unregistered
+            S->>B: inquire({ inputs })
+            B-->>S: FOUND | NOT_FOUND | NOT_SUPPORTED | UNAVAILABLE
+            alt FOUND
+                S->>Fee: calculate({ billerId, category, amountDue })
+                Fee->>DB: read active policy + promotion
+                Fee-->>S: FeeQuote (effectiveFee, promotionId)
+                S->>S: total = amountDue + effectiveFee using Money
+                S->>Audit: record bill.inquiry.completed (safe metadata)
+                Audit->>DB: insert audit.audit_log
+                S-->>H: 200 inquiry result with expiresAt <= now + 30s
+            else NOT_FOUND
+                S->>Audit: record bill.inquiry.failed (BILL_INQUIRY_BILL_NOT_FOUND)
+                S-->>H: 404 BILL_INQUIRY_BILL_NOT_FOUND
+            else NOT_SUPPORTED
+                S->>Audit: record bill.inquiry.failed (BILL_INQUIRY_NOT_SUPPORTED)
+                S-->>H: 422 BILL_INQUIRY_NOT_SUPPORTED
+            else UNAVAILABLE
+                S->>Audit: record bill.inquiry.failed (BILL_INQUIRY_BILLER_UNAVAILABLE)
+                S-->>H: 502 BILL_INQUIRY_BILLER_UNAVAILABLE
+            end
+        end
+    end
+    H-->>C: JSON response (no customerInputs, customerName or dueDate)
+    Note over S,DB: No payment, payment history, wallet hold, ledger or outbox writes occur.

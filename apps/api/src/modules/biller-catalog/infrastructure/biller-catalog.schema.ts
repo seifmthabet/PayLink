@@ -49,6 +49,7 @@ export const billerServices = catalog.table(
     billerId: uuid('biller_id')
       .notNull()
       .references(() => billers.id),
+    code: varchar('code', { length: 50 }).notNull(),
     name: varchar('name', { length: 200 }).notNull(),
     category: serviceCategory('category').notNull(),
     minAmount: numeric('min_amount', { precision: 19, scale: 2 }).notNull(),
@@ -64,6 +65,7 @@ export const billerServices = catalog.table(
   },
   (t) => [
     unique('biller_services_biller_id_name_key').on(t.billerId, t.name),
+    unique('biller_services_biller_id_code_key').on(t.billerId, t.code),
     check(
       'biller_services_amount_range',
       sql`${t.minAmount} > 0 AND ${t.minAmount} <= ${t.maxAmount}`,

@@ -127,7 +127,7 @@ export class DrizzleBillerCatalogRepository implements BillerCatalogRepositoryPo
       if (violationOf(error) === 'foreign_key') return null; // the biller does not exist
       throw toDomainError(
         error,
-        'This biller already has a service with this name',
+        'This biller already has a service with this name or code',
       );
     }
   }
@@ -146,7 +146,7 @@ export class DrizzleBillerCatalogRepository implements BillerCatalogRepositoryPo
     } catch (error) {
       throw toDomainError(
         error,
-        'This biller already has a service with this name',
+        'This biller already has a service with this name or code',
       );
     }
   }

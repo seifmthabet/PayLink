@@ -76,6 +76,7 @@ erDiagram
     biller_service {
         uuid id PK
         uuid biller_id FK
+        varchar code "unique per biller, stable public service code"
         uuid fee_policy_id FK "logical"
         varchar name
         varchar category "ELECTRICITY, WATER, MOBILE, INTERNET"

@@ -1,0 +1,83 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "bd10fed5-6d94-4e7f-a230-25f9d756324c",
+  "prevIds": [
+    "c8e524cb-9547-4b47-84ea-3b893dc79100"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "catalog",
+        "biller_services",
+        "code"
+      ],
+      "writes": [
+        "s|col|catalog.biller_services.code",
+        "n|col|catalog.biller_services.code",
+        "e|col|catalog.biller_services.code"
+      ],
+      "reads": [
+        "n|tbl|catalog.biller_services",
+        "n|sch|catalog"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "catalog",
+        "biller_services"
+      ],
+      "writes": [
+        "s|uq|catalog.biller_services.biller_services_biller_id_code_key",
+        "n|uq|catalog.biller_services.biller_services_biller_id_code_key",
+        "e|uq|catalog.biller_services.biller_services_biller_id_code_key",
+        "n|con|catalog.biller_services.biller_services_biller_id_code_key",
+        "n|rel|catalog.biller_services_biller_id_code_key"
+      ],
+      "reads": [
+        "n|tbl|catalog.biller_services",
+        "n|sch|catalog",
+        "n|col|catalog.biller_services.biller_id",
+        "n|col|catalog.biller_services.code"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "catalog",
+        "table": "biller_services",
+        "name": "code",
+        "type": "varchar(50)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "catalog",
+        "table": "biller_services",
+        "name": "biller_services_biller_id_code_key",
+        "nameExplicit": true,
+        "columns": [
+          "biller_id",
+          "code"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

@@ -47,6 +47,32 @@ export class CatalogInputValidator implements CatalogInputValidationPort {
 
     return service;
   }
+
+  async validateInputsByCode(
+    billerCode: string,
+    serviceCode: string,
+    submitted: unknown,
+  ): Promise<PayableServiceView> {
+    const service = await this.query.findActivePayableServiceByCode(
+      billerCode,
+      serviceCode,
+    );
+
+    if (!service) {
+      throw new EntityNotFoundError(
+        'Service not found',
+        'CATALOG_SERVICE_NOT_FOUND',
+        { billerCode, serviceCode },
+      );
+    }
+
+    SubmittedInputFields.assertValid(
+      service.inputFields.map(toRule),
+      submitted,
+    );
+
+    return service;
+  }
 }
 
 function toRule(field: BillerInputFieldView): InputFieldRule {

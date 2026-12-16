@@ -19,4 +19,5 @@
 | [0015](./0015-idempotent-rabbitmq-consumers.md) | Idempotent RabbitMQ consumers and dead-letter handling | Accepted |
 | [0016](./0016-notifications-infrastructure.md) | Notifications infrastructure, channel ports, templates, and persistence | Accepted |
 | [0017](./0017-biller-integration-owns-provider-protocols.md) | Biller integration owns all provider protocols and credentials | Accepted |
+| [0018](./0018-bill-inquiry.md) | Stateless bill inquiry with fee quoting and guarded provider calls | Accepted |
 

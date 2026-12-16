@@ -92,6 +92,7 @@ export class DrizzleCatalogQuery implements CatalogQueryPort {
 
     const serviceViews: BillerServiceView[] = services.map((service) => ({
       id: service.id,
+      code: service.code,
       name: service.name,
       minAmount: service.minAmount,
       maxAmount: service.maxAmount,
@@ -125,16 +126,7 @@ export class DrizzleCatalogQuery implements CatalogQueryPort {
     // The service and its biller must both be active: disabling a biller stops
     // new payments for all of its services without touching their own flags.
     const [row] = await this.db
-      .select({
-        serviceId: billerServices.id,
-        serviceName: billerServices.name,
-        category: billerServices.category,
-        minAmount: billerServices.minAmount,
-        maxAmount: billerServices.maxAmount,
-        billerId: billers.id,
-        billerCode: billers.code,
-        billerName: billers.name,
-      })
+      .select(PAYABLE_SERVICE_COLUMNS)
       .from(billerServices)
       .innerJoin(billers, eq(billerServices.billerId, billers.id))
       .where(
@@ -145,10 +137,32 @@ export class DrizzleCatalogQuery implements CatalogQueryPort {
         ),
       );
 
-    if (!row) {
-      return null;
-    }
+    return row ? this.withActiveFields(row) : null;
+  }
 
+  async findActivePayableServiceByCode(
+    billerCode: string,
+    serviceCode: string,
+  ): Promise<PayableServiceView | null> {
+    const [row] = await this.db
+      .select(PAYABLE_SERVICE_COLUMNS)
+      .from(billerServices)
+      .innerJoin(billers, eq(billerServices.billerId, billers.id))
+      .where(
+        and(
+          eq(billers.code, billerCode),
+          eq(billerServices.code, serviceCode),
+          eq(billerServices.isActive, true),
+          eq(billers.isActive, true),
+        ),
+      );
+
+    return row ? this.withActiveFields(row) : null;
+  }
+
+  private async withActiveFields(
+    row: PayableServiceRow,
+  ): Promise<PayableServiceView> {
     const fields = await this.db
       .select()
       .from(inputFields)
@@ -163,6 +177,23 @@ export class DrizzleCatalogQuery implements CatalogQueryPort {
     return { ...row, inputFields: fields.map(toInputFieldView) };
   }
 }
+
+const PAYABLE_SERVICE_COLUMNS = {
+  serviceId: billerServices.id,
+  serviceCode: billerServices.code,
+  serviceName: billerServices.name,
+  category: billerServices.category,
+  minAmount: billerServices.minAmount,
+  maxAmount: billerServices.maxAmount,
+  billerId: billers.id,
+  billerCode: billers.code,
+  billerName: billers.name,
+} as const;
+
+type PayableServiceRow = Omit<
+  PayableServiceView,
+  'inputFields'
+>;
 
 function toInputFieldView(
   field: typeof inputFields.$inferSelect,

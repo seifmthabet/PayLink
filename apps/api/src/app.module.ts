@@ -20,6 +20,7 @@ import {
 import { DatabaseModule } from './database/index.js';
 import { MessagingModule } from './messaging/index.js';
 import { BillerCatalogModule } from './modules/biller-catalog/index.js';
+import { BillInquiryModule } from './modules/bill-inquiry/index.js';
 import { AccountsModule } from './modules/accounts/index.js';
 import { AuditModule } from './modules/audit/index.js';
 import { SettingsModule } from './modules/settings/index.js';
@@ -73,6 +74,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuditModule,
     SettingsModule,
     BillerCatalogModule,
+    BillInquiryModule,
     AccountsModule,
     AuthModule,
     PaymentsModule,

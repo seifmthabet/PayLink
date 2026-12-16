@@ -4,7 +4,8 @@ export type DomainErrorKind =
   | 'CONFLICT'
   | 'FORBIDDEN'
   | 'UNAUTHORIZED'
-  | 'BAD_GATEWAY';
+  | 'BAD_GATEWAY'
+  | 'RATE_LIMITED';
 
 /**
  * Framework-free base error for domain and application layers.
@@ -79,5 +80,15 @@ export class ExternalGatewayError extends DomainError {
     details?: Record<string, unknown>,
   ) {
     super('BAD_GATEWAY', code, message, details);
+  }
+}
+
+export class RateLimitExceededError extends DomainError {
+  constructor(
+    message = 'Too many requests. Please try again later.',
+    code = 'RATE_LIMITED',
+    details?: Record<string, unknown>,
+  ) {
+    super('RATE_LIMITED', code, message, details);
   }
 }
