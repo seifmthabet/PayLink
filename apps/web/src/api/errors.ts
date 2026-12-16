@@ -1,4 +1,10 @@
 import { en } from '../i18n/en'
+import type { Payment, PaymentFailureCode } from './types'
+
+export interface FieldError {
+  field: string
+  message: string
+}
 
 export interface AppErrorInit {
   status: number
@@ -6,6 +12,9 @@ export interface AppErrorInit {
   message: string
   requestId: string
   details?: unknown
+  errors?: readonly FieldError[]
+  payment?: Payment
+  timestamp?: string
   cause?: unknown
 }
 
@@ -14,6 +23,9 @@ export class AppError extends Error {
   readonly code: string
   readonly requestId: string
   readonly details?: unknown
+  readonly errors: readonly FieldError[]
+  readonly payment?: Payment
+  readonly timestamp?: string
 
   constructor(init: AppErrorInit) {
     super(init.message, { cause: init.cause })
@@ -22,6 +34,9 @@ export class AppError extends Error {
     this.code = init.code
     this.requestId = init.requestId
     this.details = init.details
+    this.errors = init.errors ?? []
+    this.payment = init.payment
+    this.timestamp = init.timestamp
   }
 }
 
@@ -46,7 +61,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-async function readBody(response: Response): Promise<Record<string, unknown> | null> {
+async function readBody(
+  response: Response,
+): Promise<Record<string, unknown> | null> {
   try {
     const value: unknown = await response.clone().json()
     return isRecord(value) ? value : null
@@ -55,20 +72,49 @@ async function readBody(response: Response): Promise<Record<string, unknown> | n
   }
 }
 
-function fallbackCode(status: number): string {
-  if (status === 400) return 'BAD_REQUEST'
-  if (status === 401) return 'UNAUTHORIZED'
-  if (status === 403) return 'FORBIDDEN'
-  if (status === 404) return 'NOT_FOUND'
-  if (status === 409) return 'CONFLICT'
-  if (status === 422) return 'VALIDATION_ERROR'
-  if (status === 429) return 'RATE_LIMITED'
-  if (status >= 500) return 'SERVER_ERROR'
-  return 'REQUEST_FAILED'
+function parseFieldErrors(raw: unknown): FieldError[] {
+  if (!Array.isArray(raw)) {
+    return []
+  }
+
+  const parsed: FieldError[] = []
+  for (const item of raw) {
+    if (!isRecord(item)) continue
+    const field = typeof item.field === 'string' ? item.field.trim() : ''
+    const message = typeof item.message === 'string' ? item.message.trim() : ''
+    if (field && message) {
+      parsed.push({ field, message })
+    }
+  }
+  return parsed
 }
 
-export function requestIdFrom(response: Response): string {
+function fallbackCode(status: number): string {
+  if (status === 400 || status === 422) return 'VALIDATION_ERROR'
+  if (status === 401) return 'UNAUTHORIZED'
+  if (status === 403) return 'FORBIDDEN'
+  if (status === 404) return 'RESOURCE_NOT_FOUND'
+  if (status === 409) return 'CONFLICT'
+  if (status >= 500) return 'INTERNAL_ERROR'
+  return 'INTERNAL_ERROR'
+}
+
+export function requestIdFrom(
+  response: Response,
+  body?: Record<string, unknown> | null,
+): string {
+  if (
+    body &&
+    typeof body.requestId === 'string' &&
+    body.requestId.trim() !== ''
+  ) {
+    return body.requestId.trim()
+  }
   return response.headers.get('x-request-id') ?? ''
+}
+
+export function isIdempotencyReplayed(response: Response): boolean {
+  return response.headers.get('idempotency-replayed')?.toLowerCase() === 'true'
 }
 
 export async function appErrorFromResponse(
@@ -77,16 +123,29 @@ export async function appErrorFromResponse(
 ): Promise<AppError> {
   const body = isRecord(errorBody) ? errorBody : await readBody(response)
   const code =
-    typeof body?.code === 'string' ? body.code : fallbackCode(response.status)
+    typeof body?.code === 'string' && body.code.trim() !== ''
+      ? body.code
+      : fallbackCode(response.status)
   const message =
-    typeof body?.message === 'string' ? body.message : en.errors.generic
+    typeof body?.message === 'string' && body.message.trim() !== ''
+      ? body.message
+      : en.errors.generic
+  const errors = parseFieldErrors(body?.errors)
+  const payment = isRecord(body?.payment)
+    ? (body.payment as Payment)
+    : undefined
+  const timestamp =
+    typeof body?.timestamp === 'string' ? body.timestamp : undefined
 
   return new AppError({
     status: response.status,
     code,
     message,
-    requestId: requestIdFrom(response),
+    requestId: requestIdFrom(response, body),
     details: body?.details,
+    errors,
+    payment,
+    timestamp,
   })
 }
 
@@ -116,34 +175,73 @@ export function normalizeError(error: unknown): AppError | NetworkError {
 type MessageKey = keyof typeof en.errors
 
 const messagesByCode: Record<string, MessageKey> = {
+  // OpenAPI 1.1.0 ErrorCode
+  VALIDATION_ERROR: 'validation',
+  UNAUTHORIZED: 'unauthorized',
   INVALID_CREDENTIALS: 'invalidCredentials',
+  FORBIDDEN: 'forbidden',
+  RESOURCE_NOT_FOUND: 'notFound',
+  CONFLICT: 'conflict',
+  IDEMPOTENCY_KEY_REUSED: 'idempotencyKeyReused',
+  REQUEST_IN_PROGRESS: 'requestInProgress',
+  IDENTIFIER_TAKEN: 'identifierTaken',
+  REFUND_NOT_ALLOWED: 'refundNotAllowed',
+  BILLER_UNAVAILABLE: 'billerUnavailable',
+  INTERNAL_ERROR: 'server',
+
+  // OpenAPI 1.1.0 PaymentRejectionCode
+  INSUFFICIENT_FUNDS: 'insufficientFunds',
+  DAILY_LIMIT: 'dailyLimit',
+  AMOUNT_LIMIT: 'amountLimit',
   ACCOUNT_BLOCKED: 'accountBlocked',
+  VELOCITY: 'velocity',
+  INQUIRY_EXPIRED: 'inquiryExpired',
+  INQUIRY_NOT_FOUND: 'inquiryNotFound',
+  INQUIRY_ALREADY_USED: 'inquiryAlreadyUsed',
+  BILLER_DISABLED: 'billerDisabled',
+  SERVICE_DISABLED: 'serviceDisabled',
+
+  // OpenAPI 1.1.0 PaymentFailureCode
+  BILLER_REFUSED: 'billerRefused',
+  BILLER_ACCOUNT_NOT_FOUND: 'billerAccountNotFound',
+  BILLER_AMOUNT_REJECTED: 'billerAmountRejected',
+  BILLER_ACCOUNT_SUSPENDED: 'billerAccountSuspended',
+  NOT_FOUND_AT_BILLER: 'notFoundAtBiller',
+
+  // Legacy/internal aliases tolerated until API endpoints align
+  NOT_FOUND: 'notFound',
+  SERVER_ERROR: 'server',
+  RATE_LIMITED: 'rateLimited',
+  TOO_MANY_REQUESTS: 'rateLimited',
   ACCOUNT_IDENTIFIER_TAKEN: 'identifierTaken',
   ACCOUNT_PHONE_TAKEN: 'phoneTaken',
   ACCOUNT_EMAIL_TAKEN: 'emailTaken',
-  VALIDATION_ERROR: 'validation',
-  UNAUTHORIZED: 'unauthorized',
-  FORBIDDEN: 'forbidden',
-  NOT_FOUND: 'notFound',
-  RESOURCE_NOT_FOUND: 'notFound',
-  CONFLICT: 'conflict',
-  RATE_LIMITED: 'rateLimited',
-  SERVER_ERROR: 'server',
   TOPUP_PROVIDER_NOT_CONFIGURED: 'topUpProvider',
   TOPUP_AGENT_REQUIRED: 'topUpAgentOnly',
   TOPUP_CUSTOMER_REQUIRED: 'topUpCustomerRequired',
   WALLET_NOT_FOUND: 'topUpWalletNotFound',
   TOPUP_IDEMPOTENCY_KEY_REUSED: 'topUpKeyReused',
-  DAILY_LIMIT: 'dailyLimit',
   SINGLE_PAYMENT_LIMIT: 'paymentLimit',
   PAYMENT_LIMIT_EXCEEDED: 'paymentLimit',
   AMOUNT_LIMIT_EXCEEDED: 'paymentLimit',
   TOO_MANY_PAYMENTS: 'tooManyPayments',
-  TOO_MANY_REQUESTS: 'rateLimited',
-  INSUFFICIENT_FUNDS: 'insufficientFunds',
   PAYMENT_REJECTED: 'paymentRejected',
-  INQUIRY_EXPIRED: 'inquiryExpired',
-  BILLER_UNAVAILABLE: 'billerUnavailable',
+}
+
+const failureCodeKeys: Record<PaymentFailureCode, MessageKey> = {
+  BILLER_REFUSED: 'billerRefused',
+  BILLER_ACCOUNT_NOT_FOUND: 'billerAccountNotFound',
+  BILLER_AMOUNT_REJECTED: 'billerAmountRejected',
+  BILLER_ACCOUNT_SUSPENDED: 'billerAccountSuspended',
+  NOT_FOUND_AT_BILLER: 'notFoundAtBiller',
+}
+
+export function paymentFailureMessage(
+  code: PaymentFailureCode | string | null | undefined,
+): string | null {
+  if (!code) return null
+  const key = failureCodeKeys[code as PaymentFailureCode]
+  return key ? en.errors[key] : null
 }
 
 function messageForStatus(status: number): string {
@@ -186,19 +284,47 @@ export function knownCodeMessage(error: unknown): string | null {
   return null
 }
 
+/** Extracts field-level validation errors as `{ [field]: message }`. */
+export function fieldErrorsMap(error: unknown): Record<string, string> {
+  if (!(error instanceof AppError) || error.errors.length === 0) {
+    return {}
+  }
+
+  const map: Record<string, string> = {}
+  for (const item of error.errors) {
+    if (!(item.field in map)) {
+      map[item.field] = item.message
+    }
+  }
+  return map
+}
+
+export function requestIdOf(error: unknown): string {
+  if (error instanceof AppError) {
+    return error.requestId
+  }
+  return ''
+}
+
 export interface ApiResult<T> {
   data?: T
   error?: unknown
   response: Response
 }
 
+export interface ApiCallResult<T> {
+  data: T
+  replayed: boolean
+  requestId: string
+}
+
 /**
- * Turns an openapi-fetch result into data or a typed error. Every feature API
- * call goes through here so components only ever see AppError or NetworkError.
+ * Turns an openapi-fetch result into data + metadata (`replayed`, `requestId`)
+ * or a typed AppError/NetworkError.
  */
-export async function callApi<T>(
+export async function callApiWithMeta<T>(
   run: () => Promise<ApiResult<T>>,
-): Promise<T> {
+): Promise<ApiCallResult<T>> {
   try {
     const result = await run()
 
@@ -211,11 +337,28 @@ export async function callApi<T>(
           requestId: requestIdFrom(result.response),
         })
       }
-      return result.data
+
+      const dataRecord = isRecord(result.data) ? result.data : null
+      return {
+        data: result.data,
+        replayed: isIdempotencyReplayed(result.response),
+        requestId: requestIdFrom(result.response, dataRecord),
+      }
     }
 
     throw await appErrorFromResponse(result.response, result.error)
   } catch (error) {
     throw normalizeError(error)
   }
+}
+
+/**
+ * Turns an openapi-fetch result into data or a typed error. Every feature API
+ * call goes through here so components only ever see AppError or NetworkError.
+ */
+export async function callApi<T>(
+  run: () => Promise<ApiResult<T>>,
+): Promise<T> {
+  const result = await callApiWithMeta(run)
+  return result.data
 }

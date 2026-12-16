@@ -8,8 +8,11 @@ import {
   failValidation,
   hasRole,
   ok,
+  pageOf,
   readJson,
 } from '../http'
+
+const PERCENTAGE_PATTERN = /^(?:100(?:\.0{1,4})?|\d{1,2}(?:\.\d{1,4})?)$/
 
 function billerView(biller: (typeof db.billers)[number]): Biller {
   return {
@@ -22,6 +25,60 @@ function billerView(biller: (typeof db.billers)[number]): Biller {
 }
 
 export const adminHandlers = [
+  http.get('*/v1/admin/billers', ({ request }) => {
+    const account = authenticated(request)
+    if (!account) {
+      return fail(request, 401, 'UNAUTHORIZED', 'Authentication is required.')
+    }
+    if (!hasRole(account, ['admin'])) {
+      return fail(request, 403, 'FORBIDDEN', 'Only admins can list billers.')
+    }
+
+    const status = new URL(request.url).searchParams.get('status') ?? 'all'
+    const filtered = db.billers.filter((biller) => {
+      if (status === 'active') return biller.isActive !== false
+      if (status === 'inactive') return biller.isActive === false
+      return true
+    })
+
+    return ok(request, pageOf(request, filtered.map(billerView)))
+  }),
+
+  http.get('*/v1/admin/billers/:id', ({ request, params }) => {
+    const account = authenticated(request)
+    if (!account) {
+      return fail(request, 401, 'UNAUTHORIZED', 'Authentication is required.')
+    }
+    if (!hasRole(account, ['admin'])) {
+      return fail(request, 403, 'FORBIDDEN', 'Only admins can view billers.')
+    }
+
+    const biller = db.billers.find((entry) => entry.id === String(params.id))
+    if (!biller) {
+      return fail(request, 404, 'RESOURCE_NOT_FOUND', 'Biller not found.')
+    }
+
+    return ok(request, biller)
+  }),
+
+  http.post('*/v1/admin/billers/:id/enable', ({ request, params }) => {
+    const account = authenticated(request)
+    if (!account) {
+      return fail(request, 401, 'UNAUTHORIZED', 'Authentication is required.')
+    }
+    if (!hasRole(account, ['admin'])) {
+      return fail(request, 403, 'FORBIDDEN', 'Only admins can enable billers.')
+    }
+
+    const biller = db.billers.find((entry) => entry.id === String(params.id))
+    if (!biller) {
+      return fail(request, 404, 'RESOURCE_NOT_FOUND', 'Biller not found.')
+    }
+
+    biller.isActive = true
+    return ok(request, billerView(biller))
+  }),
+
   http.get('*/v1/admin/fee-rules', ({ request }) => {
     const account = authenticated(request)
     if (!account) {
@@ -45,12 +102,12 @@ export const adminHandlers = [
 
     const index = db.feeRules.findIndex((rule) => rule.id === String(params.id))
     if (index < 0) {
-      return fail(request, 404, 'NOT_FOUND', 'Fee rule not found.')
+      return fail(request, 404, 'RESOURCE_NOT_FOUND', 'Fee rule not found.')
     }
 
     const body = await readJson<FeeRule>(request)
     if (!body) {
-      return fail(request, 400, 'BAD_REQUEST', 'A JSON body is required.')
+      return failValidation(request, 'body', 'A JSON body is required.')
     }
 
     const base = db.feeRules[index]
@@ -73,11 +130,11 @@ export const adminHandlers = [
       }
     } else if (body.type === 'percentage') {
       const rate = body.percentage
-      if (typeof rate !== 'number' || rate < 0 || rate > 1) {
+      if (typeof rate !== 'string' || !PERCENTAGE_PATTERN.test(rate)) {
         return failValidation(
           request,
           'percentage',
-          'Enter a rate between 0 and 1.',
+          'Enter a percentage decimal string between 0 and 100.',
         )
       }
       if (!isValidAmount(body.minimumFee ?? '')) {
@@ -125,7 +182,7 @@ export const adminHandlers = [
 
     const biller = db.billers.find((entry) => entry.id === String(params.id))
     if (!biller) {
-      return fail(request, 404, 'NOT_FOUND', 'Biller not found.')
+      return fail(request, 404, 'RESOURCE_NOT_FOUND', 'Biller not found.')
     }
 
     const body = await readJson<{
@@ -134,7 +191,7 @@ export const adminHandlers = [
       isActive?: boolean
     }>(request)
     if (!body) {
-      return fail(request, 400, 'BAD_REQUEST', 'A JSON body is required.')
+      return failValidation(request, 'body', 'A JSON body is required.')
     }
 
     if (body.name !== undefined) biller.name = body.name
@@ -155,7 +212,7 @@ export const adminHandlers = [
 
     const biller = db.billers.find((entry) => entry.id === String(params.id))
     if (!biller) {
-      return fail(request, 404, 'NOT_FOUND', 'Biller not found.')
+      return fail(request, 404, 'RESOURCE_NOT_FOUND', 'Biller not found.')
     }
 
     biller.isActive = false

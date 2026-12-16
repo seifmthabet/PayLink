@@ -1,13 +1,22 @@
 import { apiClient } from '../../api/client'
 import { callApi } from '../../api/errors'
-import type { Schemas, Payment, PaymentDetail } from '../../api/types'
+import type {
+  Schemas,
+  Payment,
+  PaymentDetail,
+  PaymentStatus,
+} from '../../api/types'
 
 export type PaymentPage = Schemas['PaymentPage']
 
-export function getPayments(page: number, limit: number): Promise<PaymentPage> {
+export function getPayments(
+  page: number,
+  limit: number,
+  status?: PaymentStatus,
+): Promise<PaymentPage> {
   return callApi<PaymentPage>(() =>
     apiClient.GET('/v1/payments', {
-      params: { query: { page, limit } },
+      params: { query: { page, limit, ...(status ? { status } : {}) } },
     }),
   )
 }
@@ -20,4 +29,4 @@ export function getPayment(reference: string): Promise<PaymentDetail> {
   )
 }
 
-export type { Payment, PaymentDetail }
+export type { Payment, PaymentDetail, PaymentStatus }

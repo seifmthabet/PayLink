@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { EmptyState } from '../../components/EmptyState'
@@ -11,10 +11,12 @@ import { Pagination } from '../../components/Pagination'
 import { SkeletonCard } from '../../components/Skeleton'
 import { Spinner } from '../../components/Spinner'
 import { Toast } from '../../components/Toast'
-import { userMessage } from '../../api/errors'
+import { requestIdOf, userMessage } from '../../api/errors'
+import type { TopUp } from '../../api/types'
 import { en } from '../../i18n/en'
-import { compareMoney } from '../../lib/money'
+import { compareMoney, formatEgp } from '../../lib/money'
 import { TopUpForm } from './TopUpForm'
+import type { TopUpOutcome } from './TopUpForm'
 import { TransactionList } from './TransactionList'
 import { useWalletQuery, useWalletTransactionsQuery } from './queries'
 import './WalletPage.css'
@@ -22,10 +24,17 @@ import './WalletPage.css'
 const strings = en.pages.wallet
 
 export function WalletPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
   const walletQuery = useWalletQuery()
   const transactionsQuery = useWalletTransactionsQuery()
-  const [topUpOpen, setTopUpOpen] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [topUpOpen, setTopUpOpen] = useState(
+    () => searchParams.get('topup') === '1',
+  )
+  const [notice, setNotice] = useState<{
+    tone: 'success' | 'info'
+    message: string
+    receipt?: TopUp
+  } | null>(null)
   const topUpButton = useRef<HTMLButtonElement>(null)
   const wasOpen = useRef(false)
 
@@ -43,12 +52,29 @@ export function WalletPage() {
 
   const closeTopUp = useCallback(() => {
     setTopUpOpen(false)
-  }, [])
+    if (searchParams.has('topup')) {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          next.delete('topup')
+          return next
+        },
+        { replace: true },
+      )
+    }
+  }, [searchParams, setSearchParams])
 
-  const finishTopUp = useCallback(() => {
-    setTopUpOpen(false)
-    setNotice(strings.success)
-  }, [])
+  const finishTopUp = useCallback(
+    (outcome?: TopUpOutcome) => {
+      closeTopUp()
+      setNotice({
+        tone: outcome?.replayed ? 'info' : 'success',
+        message: outcome?.replayed ? strings.replayedNotice : strings.success,
+        receipt: outcome?.topUp,
+      })
+    },
+    [closeTopUp],
+  )
 
   const wallet = walletQuery.data
   const available = wallet?.availableBalance ?? '0.00'
@@ -88,10 +114,25 @@ export function WalletPage() {
       {notice ? (
         <div className="wallet__notice">
           <Toast
-            tone="success"
-            message={notice}
+            tone={notice.tone}
+            message={notice.message}
             onDismiss={() => setNotice(null)}
           />
+          {notice.receipt ? (
+            <p className="wallet-form__description">
+              {[
+                notice.receipt.method
+                  ? strings.methodLabel[notice.receipt.method]
+                  : undefined,
+                notice.receipt.reference,
+                notice.receipt.amount
+                  ? formatEgp(notice.receipt.amount)
+                  : undefined,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          ) : null}
         </div>
       ) : null}
 
@@ -104,6 +145,7 @@ export function WalletPage() {
         ) : walletQuery.isError && !wallet ? (
           <ErrorState
             message={userMessage(walletQuery.error)}
+            requestId={requestIdOf(walletQuery.error)}
             onRetry={() => {
               void walletQuery.refetch()
             }}
@@ -175,6 +217,7 @@ export function WalletPage() {
         ) : transactionsFailed ? (
           <ErrorState
             message={userMessage(transactionsQuery.error)}
+            requestId={requestIdOf(transactionsQuery.error)}
             onRetry={() => {
               void transactionsQuery.refetch()
             }}
@@ -200,6 +243,7 @@ export function WalletPage() {
               <div className="wallet-activity__more">
                 <ErrorState
                   message={userMessage(transactionsQuery.error)}
+                  requestId={requestIdOf(transactionsQuery.error)}
                   onRetry={() => {
                     void transactionsQuery.fetchNextPage()
                   }}

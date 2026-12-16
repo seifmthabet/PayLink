@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { ErrorState } from '../../components/ErrorState'
@@ -8,16 +8,16 @@ import { AmountDisplay } from '../../components/Financial'
 import { CheckCircleIcon } from '../../components/Icons'
 import { SkeletonCard } from '../../components/Skeleton'
 import { Tag } from '../../components/Tag'
-import { userMessage } from '../../api/errors'
+import { requestIdOf, userMessage } from '../../api/errors'
 import type { FeeRule } from '../../api/types'
 import { en } from '../../i18n/en'
 import { formatEgp, isValidAmount } from '../../lib/money'
 import { rateFromInput, updateFeeRule } from './api'
-import { useFeeRulesQuery } from './queries'
+import { adminKeys, useFeeRulesQuery } from './queries'
 
 const strings = en.pages.admin.fees
 
-const RATE_PATTERN = /^(?:0(?:\.\d+)?|1(?:\.0+)?)$/
+const PERCENTAGE_PATTERN = /^(?:100(?:\.0{1,4})?|\d{1,2}(?:\.\d{1,4})?)$/
 
 export function FeeRules() {
   const query = useFeeRulesQuery()
@@ -42,6 +42,7 @@ export function FeeRules() {
           <div className="admin-notice">
             <ErrorState
               message={userMessage(query.error)}
+              requestId={requestIdOf(query.error)}
               onRetry={() => {
                 void query.refetch()
               }}
@@ -65,18 +66,38 @@ export function FeeRules() {
 }
 
 function FeeRuleForm({ rule }: { rule: FeeRule }) {
+  const queryClient = useQueryClient()
   const [fixedAmount, setFixedAmount] = useState(rule.fixedAmount ?? '')
   const [minimumFee, setMinimumFee] = useState(rule.minimumFee ?? '')
   const [percentage, setPercentage] = useState(
-    rule.percentage === undefined ? '' : String(rule.percentage),
+    rule.percentage === undefined || rule.percentage === null
+      ? ''
+      : String(rule.percentage),
   )
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saved, setSaved] = useState(false)
 
   const mutation = useMutation({
     mutationFn: (next: FeeRule) => updateFeeRule(rule.id ?? '', next),
-    onSuccess: () => setSaved(true),
+    onSuccess: (updated) => {
+      queryClient.setQueryData<FeeRule[]>(
+        adminKeys.feeRules,
+        (current) =>
+          current?.map((entry) =>
+            entry.id === updated.id ? updated : entry,
+          ) ?? [updated],
+      )
+      setFixedAmount(updated.fixedAmount ?? '')
+      setMinimumFee(updated.minimumFee ?? '')
+      setPercentage(
+        updated.percentage === undefined || updated.percentage === null
+          ? ''
+          : String(updated.percentage),
+      )
+      setSaved(true)
+    },
   })
+  const saveRequestId = requestIdOf(mutation.error)
 
   const code = `${rule.billerCode ?? ''} ${rule.serviceCode ?? ''}`.trim()
   const editable = rule.type === 'fixed' || rule.type === 'percentage'
@@ -100,7 +121,7 @@ function FeeRuleForm({ rule }: { rule: FeeRule }) {
         nextErrors.fixedAmount = strings.invalidMoney
       }
     } else if (rule.type === 'percentage') {
-      if (!RATE_PATTERN.test(percentage.trim())) {
+      if (!PERCENTAGE_PATTERN.test(percentage.trim())) {
         nextErrors.percentage = strings.invalidPercentage
       }
       if (!isValidAmount(minimumFee.trim())) {
@@ -190,6 +211,9 @@ function FeeRuleForm({ rule }: { rule: FeeRule }) {
             {mutation.isError ? (
               <span className="admin-error" role="alert">
                 {userMessage(mutation.error)}
+                {saveRequestId
+                  ? ` (${en.errors.requestIdLabel}: ${saveRequestId})`
+                  : ''}
               </span>
             ) : null}
           </div>

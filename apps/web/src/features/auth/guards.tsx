@@ -4,7 +4,7 @@ import { PageTitle } from '../../components/PageTitle'
 import { Spinner } from '../../components/Spinner'
 import { en } from '../../i18n/en'
 import type { UserRole } from '../../api/types'
-import { homeForRole } from './roles'
+import { homeForRole, postAuthTarget } from './roles'
 import { useAuth } from './useAuth'
 
 function SessionLoading() {
@@ -38,13 +38,14 @@ export function RequireAuth() {
 
 export function AnonymousOnly() {
   const { status, user } = useAuth()
+  const location = useLocation()
 
   if (status === 'loading') {
     return <SessionLoading />
   }
 
   if (status === 'authenticated') {
-    return <Navigate to={homeForRole(user?.role)} replace />
+    return <Navigate to={postAuthTarget(user?.role, location.state)} replace />
   }
 
   return <Outlet />

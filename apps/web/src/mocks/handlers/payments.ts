@@ -1,10 +1,12 @@
 import { http } from 'msw'
 import type {
+  AmountMode,
   BillerService,
   InquiryRequest,
   InquiryResponse,
   Payment,
   PaymentDetail,
+  SupportPaymentDetail,
 } from '../../api/types'
 import {
   addMoney,
@@ -32,11 +34,13 @@ import {
   respond,
 } from '../http'
 
-const TOP_UP_BILLER = 'TOPUPNET'
 const INQUIRY_TTL_MS = 5 * 60_000
 const PROCESSING_COMPLETION_MS = 3_000
 
-function detailFor(payment: Payment, viewer: MockAccount): PaymentDetail {
+function detailFor(
+  payment: Payment,
+  viewer: MockAccount,
+): PaymentDetail | SupportPaymentDetail {
   const biller = findBiller(payment.billerCode ?? '')
   const service = biller?.services?.find(
     (entry) => entry.code === payment.serviceCode,
@@ -87,50 +91,6 @@ function detailFor(payment: Payment, viewer: MockAccount): PaymentDetail {
 
   const isSupport = viewer.user.role === 'support'
   const reference = payment.reference ?? ''
-  const ledgerEntries: NonNullable<PaymentDetail['ledgerEntries']> = isSupport
-    ? [
-        {
-          id: crypto.randomUUID(),
-          reference,
-          walletId: payment.customerId ?? crypto.randomUUID(),
-          walletType: 'CUSTOMER',
-          entryType: 'PAYMENT_DEBIT',
-          bucket: 'AVAILABLE',
-          amount: payment.total ?? '0.00',
-          direction: 'debit',
-          currency: payment.currency ?? 'EGP',
-          description: 'Payment total',
-          createdAt,
-        },
-        {
-          id: crypto.randomUUID(),
-          reference,
-          walletId: crypto.randomUUID(),
-          walletType: 'PLATFORM_FEE',
-          entryType: 'FEE_CREDIT',
-          bucket: 'AVAILABLE',
-          amount: payment.fee ?? '0.00',
-          direction: 'credit',
-          currency: payment.currency ?? 'EGP',
-          description: 'Service fee',
-          createdAt: updatedAt,
-        },
-        {
-          id: crypto.randomUUID(),
-          reference,
-          walletId: crypto.randomUUID(),
-          walletType: 'BILLER_CLEARING',
-          entryType: 'BILLER_CREDIT',
-          bucket: 'AVAILABLE',
-          amount: payment.amount ?? '0.00',
-          direction: 'credit',
-          currency: payment.currency ?? 'EGP',
-          description: 'Bill amount for the biller',
-          createdAt: updatedAt,
-        },
-      ]
-    : []
-
   const notifications: NonNullable<PaymentDetail['notifications']> = isSupport
     ? [
         {
@@ -152,7 +112,7 @@ function detailFor(payment: Payment, viewer: MockAccount): PaymentDetail {
       ]
     : []
 
-  return {
+  const ownerDetail: PaymentDetail = {
     id: payment.id,
     reference: payment.reference,
     status,
@@ -182,13 +142,64 @@ function detailFor(payment: Payment, viewer: MockAccount): PaymentDetail {
     createdAt,
     updatedAt,
     history,
-    ledgerEntries,
-    eventPublications: [],
     notifications,
     ...(viewer.user.role === 'customer'
       ? {}
       : { commission: payment.commission }),
-    ...(isSupport ? { customerId: payment.customerId } : {}),
+  }
+
+  if (!isSupport) {
+    return ownerDetail
+  }
+
+  const ledgerEntries: NonNullable<SupportPaymentDetail['ledgerEntries']> = [
+    {
+      id: crypto.randomUUID(),
+      reference,
+      walletId: payment.customerId ?? crypto.randomUUID(),
+      walletType: 'CUSTOMER',
+      entryType: 'PAYMENT_DEBIT',
+      bucket: 'AVAILABLE',
+      amount: payment.total ?? '0.00',
+      direction: 'debit',
+      currency: payment.currency ?? 'EGP',
+      description: 'Payment total',
+      createdAt,
+    },
+    {
+      id: crypto.randomUUID(),
+      reference,
+      walletId: crypto.randomUUID(),
+      walletType: 'PLATFORM_FEE',
+      entryType: 'FEE_CREDIT',
+      bucket: 'AVAILABLE',
+      amount: payment.fee ?? '0.00',
+      direction: 'credit',
+      currency: payment.currency ?? 'EGP',
+      description: 'Service fee',
+      createdAt: updatedAt,
+    },
+    {
+      id: crypto.randomUUID(),
+      reference,
+      walletId: crypto.randomUUID(),
+      walletType: 'BILLER_CLEARING',
+      entryType: 'BILLER_CREDIT',
+      bucket: 'AVAILABLE',
+      amount: payment.amount ?? '0.00',
+      direction: 'credit',
+      currency: payment.currency ?? 'EGP',
+      description: 'Bill amount for the biller',
+      createdAt: updatedAt,
+    },
+  ]
+
+  return {
+    ...ownerDetail,
+    customerId: payment.customerId,
+    agentWalletId: null,
+    ledgerEntries,
+    eventPublications: [],
   }
 }
 
@@ -269,6 +280,7 @@ function billAmountFor(
 
 function createInquiryRecord(
   body: InquiryRequest,
+  amountMode: AmountMode,
   billAmount: string,
   serviceFee: string,
 ): MockInquiry {
@@ -281,6 +293,8 @@ function createInquiryRecord(
     billerCode: body.billerCode,
     serviceCode: body.serviceCode,
     customerInputs: body.customerInputs,
+    amountMode,
+    ...(body.amount !== undefined ? { amount: body.amount } : {}),
     billAmount,
     serviceFee,
     totalAmount,
@@ -289,12 +303,16 @@ function createInquiryRecord(
   }
 }
 
-function inquiryBody(inquiry: MockInquiry): InquiryResponse {
+function inquiryBody(
+  inquiry: MockInquiry,
+  amountMode: AmountMode = 'fixed',
+): InquiryResponse {
   return {
     inquiryId: inquiry.inquiryId,
     billerCode: inquiry.billerCode,
     serviceCode: inquiry.serviceCode,
     billerReference: inquiry.billerReference,
+    amountMode,
     billAmount: inquiry.billAmount,
     serviceFee: inquiry.serviceFee,
     totalAmount: inquiry.totalAmount,
@@ -319,26 +337,63 @@ function moveToHeld(ownerId: string, total: string): boolean {
   return true
 }
 
-function captureHold(ownerId: string, payment: Payment): void {
+function captureHold(
+  ownerId: string,
+  payment: Payment,
+  commission?: { agentId: string; amount: string },
+): void {
   const wallet = walletFor(ownerId)
-  if (!wallet) return
+  if (wallet) {
+    const total = payment.total ?? '0.00'
+    wallet.heldBalance = subMoney(wallet.heldBalance ?? '0.00', total)
+    wallet.totalBalance = subMoney(wallet.totalBalance ?? '0.00', total)
+    wallet.updatedAt = new Date().toISOString()
 
-  const total = payment.total ?? '0.00'
-  wallet.heldBalance = subMoney(wallet.heldBalance ?? '0.00', total)
-  wallet.totalBalance = subMoney(wallet.totalBalance ?? '0.00', total)
-  wallet.updatedAt = new Date().toISOString()
+    const entries = db.transactions.get(ownerId) ?? []
+    entries.unshift({
+      id: crypto.randomUUID(),
+      type: 'payment',
+      direction: 'debit',
+      amount: total,
+      currency: 'EGP',
+      status: 'completed',
+      reference: payment.reference,
+      paymentReference: payment.reference ?? null,
+      description: `${payment.billerCode ?? 'Biller'} ${payment.serviceCode ?? ''}`.trim(),
+      createdAt: new Date().toISOString(),
+    })
+    db.transactions.set(ownerId, entries)
+  }
 
-  const entries = db.transactions.get(ownerId) ?? []
-  entries.unshift({
-    id: crypto.randomUUID(),
-    type: 'payment',
-    amount: total,
-    status: 'completed',
-    reference: payment.reference,
-    description: `${payment.billerCode ?? 'Biller'} ${payment.serviceCode ?? ''}`.trim(),
-    createdAt: new Date().toISOString(),
-  })
-  db.transactions.set(ownerId, entries)
+  if (commission && compareMoney(commission.amount, '0.00') > 0) {
+    const agentWallet = walletFor(commission.agentId)
+    const now = new Date().toISOString()
+    if (agentWallet) {
+      agentWallet.availableBalance = addMoney(
+        agentWallet.availableBalance ?? '0.00',
+        commission.amount,
+      )
+      agentWallet.totalBalance = addMoney(
+        agentWallet.totalBalance ?? '0.00',
+        commission.amount,
+      )
+      agentWallet.updatedAt = now
+    }
+    const agentEntries = db.transactions.get(commission.agentId) ?? []
+    agentEntries.unshift({
+      id: crypto.randomUUID(),
+      type: 'commission',
+      direction: 'credit',
+      amount: commission.amount,
+      currency: 'EGP',
+      status: 'completed',
+      reference: payment.reference,
+      paymentReference: payment.reference ?? null,
+      description: `Commission for ${payment.reference ?? ''}`.trim(),
+      createdAt: now,
+    })
+    db.transactions.set(commission.agentId, agentEntries)
+  }
 }
 
 function replayKey(userId: string, key: string): string {
@@ -353,6 +408,7 @@ function replay(
     request,
     stored.body as Record<string, unknown>,
     stored.status,
+    { replayed: true },
   )
 }
 
@@ -362,16 +418,18 @@ function rejectedPayment(
   status: Payment['status'],
   failureReason: string,
   reference: string,
+  agentId?: string,
 ): Payment {
   return {
     id: crypto.randomUUID(),
     reference,
     customerId: ownerId,
+    ...(agentId ? { agentId } : {}),
     billerCode: inquiry.billerCode,
     serviceCode: inquiry.serviceCode,
     amount: inquiry.billAmount,
     fee: inquiry.serviceFee,
-    commission: '0.00',
+    ...(agentId ? { commission: '0.00' } : {}),
     total: inquiry.totalAmount,
     currency: 'EGP',
     status,
@@ -379,6 +437,221 @@ function rejectedPayment(
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   }
+}
+
+export interface ExecuteMockPaymentInput {
+  request: Request
+  actor: MockAccount
+  ownerId: string
+  customerStatus?: 'active' | 'blocked'
+  inquiryId: string
+  requestHash: string
+  idempotencyKey: string
+  agentId?: string
+  commissionAmount?: string
+}
+
+export function executeMockPayment({
+  request,
+  actor,
+  ownerId,
+  customerStatus,
+  inquiryId,
+  requestHash,
+  idempotencyKey,
+  agentId,
+  commissionAmount = '0.00',
+}: ExecuteMockPaymentInput): Response {
+  const actorId = actor.user.id ?? ''
+  const scope = replayKey(actorId, idempotencyKey)
+  const stored = db.paymentReplays.get(scope)
+  if (stored) {
+    if (stored.requestHash !== requestHash) {
+      return fail(
+        request,
+        409,
+        'IDEMPOTENCY_KEY_REUSED',
+        'This key was already used with a different payment.',
+      )
+    }
+    return replay(request, stored)
+  }
+
+  const inquiry = db.inquiries.get(inquiryId)
+  if (!inquiry) {
+    return fail(
+      request,
+      agentId ? 422 : 404,
+      'INQUIRY_NOT_FOUND',
+      'This inquiry no longer exists. Start the payment again.',
+    )
+  }
+  if (Date.parse(inquiry.expiresAt) <= Date.now()) {
+    return fail(
+      request,
+      agentId ? 422 : 409,
+      'INQUIRY_EXPIRED',
+      'This inquiry has expired. Check the bill again.',
+    )
+  }
+
+  const meter = inputValue(inquiry.customerInputs, 'meterNumber')
+  const openAmountValue = inquiry.amount
+  const openAmount = inquiry.amountMode === 'open'
+  const reference = `PL-2026-${String(nextPaymentSequence()).padStart(8, '0')}`
+
+  const reject = (
+    status: Payment['status'],
+    failureReason: string,
+    code: string,
+    message: string,
+  ) => {
+    const payment = rejectedPayment(
+      inquiry,
+      ownerId,
+      status,
+      failureReason,
+      reference,
+      agentId,
+    )
+    const responseBody = {
+      code,
+      message,
+      payment,
+      timestamp: new Date().toISOString(),
+      requestId: request.headers.get('x-request-id') ?? crypto.randomUUID(),
+    }
+    db.paymentReplays.set(scope, {
+      requestHash,
+      status: 422,
+      body: responseBody,
+    })
+    return respond(request, responseBody, 422)
+  }
+
+  if (customerStatus === 'blocked' || actor.user.status === 'blocked') {
+    return reject(
+      'REJECTED',
+      'This account is blocked.',
+      'ACCOUNT_BLOCKED',
+      'This account cannot make payments right now.',
+    )
+  }
+
+  if (openAmount && openAmountValue === '9999.00') {
+    return reject(
+      'REJECTED',
+      'This payment would exceed the daily limit.',
+      'DAILY_LIMIT',
+      'This payment would exceed your daily limit.',
+    )
+  }
+
+  if (meter === '10000099') {
+    return reject(
+      'REJECTED',
+      'The biller refused this meter.',
+      'PAYMENT_REJECTED',
+      'The biller refused this payment.',
+    )
+  }
+
+  const processing = meter === '10000098'
+  const unknown = meter === '10000097'
+  const failed = meter === '10000002'
+  const refunded = meter === '10000003'
+  const status: Payment['status'] = processing
+    ? 'SENT_TO_BILLER'
+    : unknown
+      ? 'UNKNOWN'
+      : failed
+        ? 'FAILED'
+        : refunded
+          ? 'REFUNDED'
+          : 'COMPLETED'
+
+  if (!processing && !unknown && !failed && !refunded) {
+    if (!moveToHeld(ownerId, inquiry.totalAmount)) {
+      return reject(
+        'REJECTED',
+        'The wallet does not have enough available funds.',
+        'INSUFFICIENT_FUNDS',
+        'The wallet does not have enough available funds.',
+      )
+    }
+  }
+
+  const now = new Date().toISOString()
+  const earnedCommission =
+    agentId && status === 'COMPLETED' ? commissionAmount : agentId ? '0.00' : undefined
+  const payment: Payment = {
+    id: crypto.randomUUID(),
+    reference,
+    customerId: ownerId,
+    ...(agentId ? { agentId } : {}),
+    billerCode: inquiry.billerCode,
+    serviceCode: inquiry.serviceCode,
+    amount: inquiry.billAmount,
+    fee: inquiry.serviceFee,
+    ...(earnedCommission !== undefined ? { commission: earnedCommission } : {}),
+    total: inquiry.totalAmount,
+    currency: 'EGP',
+    status,
+    ...(failed || refunded
+      ? {
+          failureCode: failed
+            ? ('BILLER_REFUSED' as const)
+            : ('BILLER_AMOUNT_REJECTED' as const),
+          failureReason: failed
+            ? 'The biller could not apply this payment.'
+            : 'The biller returned this payment after it was applied.',
+        }
+      : {}),
+    createdAt: now,
+    updatedAt: now,
+  }
+  db.paymentBillerReferences.set(reference, inquiry.billerReference)
+
+  const commissionCredit =
+    agentId && compareMoney(commissionAmount, '0.00') > 0
+      ? { agentId, amount: commissionAmount }
+      : undefined
+
+  if (processing || unknown) {
+    if (!moveToHeld(ownerId, inquiry.totalAmount)) {
+      return reject(
+        'REJECTED',
+        'The wallet does not have enough available funds.',
+        'INSUFFICIENT_FUNDS',
+        'The wallet does not have enough available funds.',
+      )
+    }
+    if (processing) {
+      const timer = setTimeout(() => {
+        const current = db.payments.find((entry) => entry.id === payment.id)
+        if (!current) return
+        current.status = 'COMPLETED'
+        if (agentId) {
+          current.commission = commissionAmount
+        }
+        current.updatedAt = new Date().toISOString()
+        captureHold(ownerId, current, commissionCredit)
+      }, PROCESSING_COMPLETION_MS)
+      db.paymentTimers.push(timer)
+    }
+  } else if (status === 'COMPLETED') {
+    captureHold(ownerId, payment, commissionCredit)
+  }
+
+  db.payments.unshift(payment)
+  const responseStatus = processing ? 202 : 200
+  db.paymentReplays.set(scope, {
+    requestHash,
+    status: responseStatus,
+    body: payment,
+  })
+
+  return ok(request, payment, responseStatus)
 }
 
 export const paymentHandlers = [
@@ -402,7 +675,7 @@ export const paymentHandlers = [
 
     const biller = findBiller(body.billerCode)
     if (!biller) {
-      return fail(request, 404, 'NOT_FOUND', 'Biller not found.')
+      return fail(request, 404, 'RESOURCE_NOT_FOUND', 'Biller not found.')
     }
 
     const service = biller.services?.find(
@@ -421,12 +694,13 @@ export const paymentHandlers = [
       return failValidation(request, invalid.field, invalid.message)
     }
 
-    const topUp = biller.code?.toUpperCase() === TOP_UP_BILLER
+    const amountMode: AmountMode =
+      service.amountMode === 'open' ? 'open' : 'fixed'
     let billAmount: string
     let serviceFee: string
 
-    if (topUp) {
-      const rawAmount = inputValue(body.customerInputs, 'amount')
+    if (amountMode === 'open') {
+      const rawAmount = (body.amount ?? '').trim()
       if (!isValidAmount(rawAmount)) {
         return failValidation(
           request,
@@ -462,6 +736,13 @@ export const paymentHandlers = [
       billAmount = amount
       serviceFee = '0.00'
     } else {
+      if (body.amount !== undefined) {
+        return failValidation(
+          request,
+          'amount',
+          'Amount must be omitted when amountMode is fixed.',
+        )
+      }
       const bill = billAmountFor(
         biller.code?.toUpperCase() ?? '',
         body.serviceCode,
@@ -470,10 +751,10 @@ export const paymentHandlers = [
       serviceFee = bill.serviceFee
     }
 
-    const inquiry = createInquiryRecord(body, billAmount, serviceFee)
+    const inquiry = createInquiryRecord(body, amountMode, billAmount, serviceFee)
     db.inquiries.set(inquiry.inquiryId, inquiry)
 
-    return ok(request, inquiryBody(inquiry))
+    return ok(request, inquiryBody(inquiry, amountMode))
   }),
 
   http.post('*/v1/payments', async ({ request }) => {
@@ -490,7 +771,7 @@ export const paymentHandlers = [
       return fail(
         request,
         422,
-        'IDEMPOTENCY_KEY_REQUIRED',
+        'VALIDATION_ERROR',
         'An Idempotency-Key header is required.',
       )
     }
@@ -500,169 +781,17 @@ export const paymentHandlers = [
       return failValidation(request, 'inquiryId', 'inquiryId is required.')
     }
 
-    const userId = account.user.id ?? ''
-    const scope = replayKey(userId, idempotencyKey)
-    const stored = db.paymentReplays.get(scope)
-    if (stored) {
-      if (stored.requestHash !== body.inquiryId) {
-        return fail(
-          request,
-          409,
-          'IDEMPOTENCY_KEY_REUSED',
-          'This key was already used with a different payment.',
-        )
-      }
-      return replay(request, stored)
-    }
-
-    const inquiry = db.inquiries.get(body.inquiryId)
-    if (!inquiry) {
-      return fail(
-        request,
-        404,
-        'INQUIRY_NOT_FOUND',
-        'This inquiry no longer exists. Start the payment again.',
-      )
-    }
-    if (Date.parse(inquiry.expiresAt) <= Date.now()) {
-      return fail(
-        request,
-        409,
-        'INQUIRY_EXPIRED',
-        'This inquiry has expired. Check the bill again.',
-      )
-    }
-
-    const meter = inputValue(inquiry.customerInputs, 'meterNumber')
-    const topUpAmount = inputValue(inquiry.customerInputs, 'amount')
-    const topUp = inquiry.billerCode.toUpperCase() === TOP_UP_BILLER
-    const ownerId = userId
-    const agentId = account.user.role === 'agent' ? userId : undefined
-    const reference = `PL-2026-${String(nextPaymentSequence()).padStart(8, '0')}`
-
-    const reject = (
-      status: Payment['status'],
-      failureReason: string,
-      code: string,
-      message: string,
-    ) => {
-      const payment = rejectedPayment(
-        inquiry,
-        ownerId,
-        status,
-        failureReason,
-        reference,
-      )
-      const responseBody = {
-        code,
-        message,
-        payment,
-        timestamp: new Date().toISOString(),
-      }
-      db.paymentReplays.set(scope, {
-        requestHash: body.inquiryId ?? '',
-        status: 422,
-        body: responseBody,
-      })
-      return respond(request, responseBody, 422)
-    }
-
-    if (topUp && topUpAmount === '9999.00') {
-      return reject(
-        'REJECTED',
-        'This payment would exceed the daily limit.',
-        'DAILY_LIMIT',
-        'This payment would exceed your daily limit.',
-      )
-    }
-
-    if (meter === '10000099') {
-      return reject(
-        'REJECTED',
-        'The biller refused this meter.',
-        'PAYMENT_REJECTED',
-        'The biller refused this payment.',
-      )
-    }
-
-    const processing = meter === '10000098'
-    const failed = meter === '10000002'
-    const refunded = meter === '10000003'
-    const status: Payment['status'] = processing
-      ? 'SENT_TO_BILLER'
-      : failed
-        ? 'FAILED'
-        : refunded
-          ? 'REFUNDED'
-          : 'COMPLETED'
-
-    if (!processing && !failed && !refunded) {
-      if (!moveToHeld(ownerId, inquiry.totalAmount)) {
-        return reject(
-          'REJECTED',
-          'The wallet does not have enough available funds.',
-          'INSUFFICIENT_FUNDS',
-          'The wallet does not have enough available funds.',
-        )
-      }
-    }
-
-    const now = new Date().toISOString()
-    const payment: Payment = {
-      id: crypto.randomUUID(),
-      reference,
-      customerId: ownerId,
-      ...(agentId ? { agentId } : {}),
-      billerCode: inquiry.billerCode,
-      serviceCode: inquiry.serviceCode,
-      amount: inquiry.billAmount,
-      fee: inquiry.serviceFee,
-      commission: '0.00',
-      total: inquiry.totalAmount,
-      currency: 'EGP',
-      status,
-      ...(failed || refunded
-        ? {
-            failureReason: failed
-              ? 'The biller could not apply this payment.'
-              : 'The biller returned this payment after it was applied.',
-          }
-        : {}),
-      createdAt: now,
-      updatedAt: now,
-    }
-    db.paymentBillerReferences.set(reference, inquiry.billerReference)
-
-    if (processing) {
-      if (!moveToHeld(ownerId, inquiry.totalAmount)) {
-        return reject(
-          'REJECTED',
-          'The wallet does not have enough available funds.',
-          'INSUFFICIENT_FUNDS',
-          'The wallet does not have enough available funds.',
-        )
-      }
-      const timer = setTimeout(() => {
-        const current = db.payments.find((entry) => entry.id === payment.id)
-        if (!current) return
-        current.status = 'COMPLETED'
-        current.updatedAt = new Date().toISOString()
-        captureHold(ownerId, current)
-      }, PROCESSING_COMPLETION_MS)
-      db.paymentTimers.push(timer)
-    } else if (status === 'COMPLETED') {
-      captureHold(ownerId, payment)
-    }
-
-    db.payments.unshift(payment)
-    const responseStatus = processing ? 202 : 200
-    db.paymentReplays.set(scope, {
+    return executeMockPayment({
+      request,
+      actor: account,
+      ownerId: account.user.id ?? '',
+      customerStatus: account.user.status,
+      inquiryId: body.inquiryId,
       requestHash: body.inquiryId,
-      status: responseStatus,
-      body: payment,
+      idempotencyKey,
+      agentId: account.user.role === 'agent' ? account.user.id : undefined,
+      commissionAmount: account.user.role === 'agent' ? '2.50' : '0.00',
     })
-
-    return ok(request, payment, responseStatus)
   }),
 
   http.get('*/v1/payments', ({ request }) => {
@@ -674,11 +803,17 @@ export const paymentHandlers = [
       return fail(request, 403, 'FORBIDDEN', 'This role cannot read payments.')
     }
 
+    const isCustomer = account.user.role === 'customer'
     const status = new URL(request.url).searchParams.get('status')
     const rows = db.payments
       .filter((payment) => ownedBy(payment, account))
       .filter((payment) => !status || payment.status === status)
       .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
+      .map((payment) => {
+        if (!isCustomer) return payment
+        const { commission: _omitted, ...customerPayment } = payment
+        return customerPayment
+      })
 
     return ok(request, pageOf(request, rows))
   }),
@@ -697,7 +832,7 @@ export const paymentHandlers = [
       (entry) => entry.reference === reference && ownedBy(entry, account),
     )
     if (!payment) {
-      return fail(request, 404, 'NOT_FOUND', 'Payment not found.')
+      return fail(request, 404, 'RESOURCE_NOT_FOUND', 'Payment not found.')
     }
 
     return ok(request, detailFor(payment, account))
@@ -720,7 +855,7 @@ export const paymentHandlers = [
     const reference = String(params.reference)
     const payment = db.payments.find((entry) => entry.reference === reference)
     if (!payment) {
-      return fail(request, 404, 'NOT_FOUND', 'Payment not found.')
+      return fail(request, 404, 'RESOURCE_NOT_FOUND', 'Payment not found.')
     }
 
     return ok(request, detailFor(payment, account))

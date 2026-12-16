@@ -284,6 +284,11 @@
   overflow-wrap: anywhere;
 }
 
+.txn__link {
+  color: var(--primary);
+  font-weight: 500;
+}
+
 .txn__right {
   display: flex;
   align-items: center;

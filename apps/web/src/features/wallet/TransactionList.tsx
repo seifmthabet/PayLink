@@ -1,10 +1,11 @@
+import { Link } from 'react-router-dom'
 import { Card } from '../../components/Card'
 import { AmountDisplay } from '../../components/Financial'
 import { ArrowDownLeftIcon, ArrowUpRightIcon } from '../../components/Icons'
 import { Tag } from '../../components/Tag'
 import type { WalletTransaction } from '../../api/types'
 import { en } from '../../i18n/en'
-import { formatEgp } from '../../lib/money'
+import { formatMoney } from '../../lib/money'
 import {
   formatTransactionDate,
   statusTag,
@@ -23,12 +24,17 @@ export function TransactionList({ transactions }: TransactionListProps) {
     <Card padding="sm" className="txn-card">
       <ul className="txn-list" aria-label={strings.activityLabel}>
         {transactions.map((transaction, index) => {
-          const direction = transactionDirection(transaction.type)
+          const direction = transactionDirection(
+            transaction.direction,
+            transaction.type,
+          )
           const tag = statusTag(transaction.status)
           const amount = transaction.amount ?? '0.00'
+          const currency = transaction.currency ?? en.common.currency
           const title =
             transaction.description?.trim() || typeLabel(transaction.type)
           const date = formatTransactionDate(transaction.createdAt)
+          const paymentRef = transaction.paymentReference?.trim()
 
           return (
             <li
@@ -58,7 +64,27 @@ export function TransactionList({ transactions }: TransactionListProps) {
                     <span aria-hidden="true"> · </span>
                   ) : null}
                   {transaction.reference ? (
-                    <span className="mono-sm">{transaction.reference}</span>
+                    paymentRef && paymentRef === transaction.reference ? (
+                      <Link
+                        className="txn__link mono-sm"
+                        to={`/payments/${encodeURIComponent(paymentRef)}`}
+                      >
+                        {transaction.reference}
+                      </Link>
+                    ) : (
+                      <span className="mono-sm">{transaction.reference}</span>
+                    )
+                  ) : null}
+                  {paymentRef && paymentRef !== transaction.reference ? (
+                    <>
+                      <span aria-hidden="true"> · </span>
+                      <Link
+                        className="txn__link mono-sm"
+                        to={`/payments/${encodeURIComponent(paymentRef)}`}
+                      >
+                        {strings.viewPayment(paymentRef)}
+                      </Link>
+                    </>
                   ) : null}
                 </p>
               </div>
@@ -68,10 +94,14 @@ export function TransactionList({ transactions }: TransactionListProps) {
 
                 <p className="txn__amount">
                   <span aria-hidden="true">
-                    <AmountDisplay value={amount} signed={direction} />
+                    <AmountDisplay
+                      value={amount}
+                      currency={currency}
+                      signed={direction}
+                    />
                   </span>
                   <span className="sr-only">
-                    {`${direction === 'debit' ? strings.debit : strings.credit} ${formatEgp(amount)}`}
+                    {`${direction === 'debit' ? strings.debit : strings.credit} ${currency} ${formatMoney(amount)}`}
                   </span>
                 </p>
               </div>

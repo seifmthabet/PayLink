@@ -1,17 +1,19 @@
 import { en } from '../../i18n/en'
-import { compareMoney, isValidAmount, normalize } from '../../lib/money'
-import type { BillerService, InputField } from '../../api/types'
+import { compareMoney, isValidAmount } from '../../lib/money'
+import type { AmountMode, BillerService, InputField } from '../../api/types'
 
 const validation = en.pages.pay.validation
 
-/**
- * The catalog does not expose a bill-vs-top-up category. The seeded top-up
- * biller is TOPUPNET; its amount travels as a biller input named `amount`.
- */
-const TOP_UP_BILLER_CODES = new Set(['TOPUPNET'])
+export function serviceAmountMode(
+  service: Pick<BillerService, 'amountMode'> | undefined,
+): AmountMode {
+  return service?.amountMode === 'open' ? 'open' : 'fixed'
+}
 
-export function isTopUpBiller(billerCode: string | undefined): boolean {
-  return Boolean(billerCode && TOP_UP_BILLER_CODES.has(billerCode.toUpperCase()))
+export function isOpenAmountService(
+  service: Pick<BillerService, 'amountMode'> | undefined,
+): boolean {
+  return serviceAmountMode(service) === 'open'
 }
 
 function matchesPattern(pattern: string, value: string): boolean {
@@ -89,16 +91,25 @@ export function validateAmount(
 }
 
 export function buildCustomerInputs(
+  service: BillerService | undefined,
   values: Record<string, string>,
-  rawAmount: string,
-  topUp: boolean,
 ): Record<string, string> {
   const inputs: Record<string, string> = {}
-  for (const [name, value] of Object.entries(values)) {
-    inputs[name] = value.trim()
+  const fields = service?.inputFields ?? []
+  if (fields.length === 0) {
+    for (const [name, value] of Object.entries(values)) {
+      const trimmed = value.trim()
+      if (trimmed !== '') {
+        inputs[name] = trimmed
+      }
+    }
+    return inputs
   }
-  if (topUp) {
-    inputs.amount = normalize(rawAmount.trim())
+  for (const field of fields) {
+    const trimmed = (values[field.name] ?? '').trim()
+    if (trimmed !== '' || field.required) {
+      inputs[field.name] = trimmed
+    }
   }
   return inputs
 }
@@ -117,15 +128,17 @@ export interface FingerprintParts {
   inputs: Record<string, string>
   amount: string
   inquiryId: string
+  customerId?: string
 }
 
-/** One key per payment intent: service, sorted inputs, amount, inquiry. */
+/** One key per payment intent: service, sorted inputs, amount, inquiry, customer. */
 export function buildIntentFingerprint(parts: FingerprintParts): string {
   return [
     parts.serviceId,
     sortedInputFingerprint(parts.inputs),
     parts.amount,
     parts.inquiryId,
+    parts.customerId ?? '',
   ].join('|')
 }
 

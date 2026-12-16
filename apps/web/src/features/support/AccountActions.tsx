@@ -6,7 +6,7 @@ import { Field } from '../../components/Field'
 import { ShieldIcon } from '../../components/Icons'
 import { Toast } from '../../components/Toast'
 import type { ToastTone } from '../../components/Toast'
-import { userMessage } from '../../api/errors'
+import { fieldErrorsMap, requestIdOf, userMessage } from '../../api/errors'
 import type { User } from '../../api/types'
 import { en } from '../../i18n/en'
 import { blockUser, unblockUser } from './api'
@@ -58,7 +58,16 @@ export function AccountActions() {
       }
     },
     onError: (error) => {
-      setNotice({ tone: 'danger', message: userMessage(error) })
+      const serverFields = fieldErrorsMap(error)
+      if (serverFields.reason) {
+        setErrors((current) => ({ ...current, reason: serverFields.reason }))
+      }
+      const id = requestIdOf(error)
+      const message = userMessage(error)
+      setNotice({
+        tone: 'danger',
+        message: id ? `${message} (${en.errors.requestIdLabel}: ${id})` : message,
+      })
     },
   })
 

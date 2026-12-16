@@ -20,15 +20,18 @@ describe('App routing', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('redirects unknown paths to the landing page', async () => {
+  it('renders a 404 page for unknown paths', async () => {
     renderApp(['/not-a-page'])
 
     expect(
       await screen.findByRole('heading', {
         level: 1,
-        name: landing.hero.title,
+        name: 'Page not found',
       }),
     ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Go to home' }),
+    ).toHaveAttribute('href', '/')
   })
 
   it('renders a protected page inside the app shell for a signed-in user', async () => {
@@ -46,5 +49,25 @@ describe('App routing', () => {
     expect(
       screen.getByRole('navigation', { name: 'Main' }),
     ).toBeInTheDocument()
+  })
+
+  it('renders a 404 page inside the shell for signed-in users on unknown paths', async () => {
+    const auth = await loginRequest({
+      identifier: 'customer@example.com',
+      password: 'password123',
+    })
+    saveToken(auth.accessToken ?? '')
+
+    renderApp(['/does-not-exist'])
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Page not found' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('navigation', { name: 'Main' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Go to your home page' }),
+    ).toHaveAttribute('href', '/wallet')
   })
 })

@@ -24,6 +24,7 @@ export interface TableProps<T> {
   onToggleAll?: () => void
   selectAllLabel?: string
   selectRowLabel?: (row: T) => string
+  footer?: ReactNode
 }
 
 export function Table<T>({
@@ -39,6 +40,7 @@ export function Table<T>({
   onToggleAll,
   selectAllLabel = 'Select all rows',
   selectRowLabel,
+  footer,
 }: TableProps<T>) {
   const selectable = variant === 'selectable'
   const interactive = variant === 'interactive'
@@ -134,6 +136,7 @@ export function Table<T>({
           })}
         </tbody>
       </table>
+      {footer ? <div className="pl-table-footer">{footer}</div> : null}
     </div>
   )
 }

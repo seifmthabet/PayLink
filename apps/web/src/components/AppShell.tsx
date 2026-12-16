@@ -1,5 +1,6 @@
 import { Outlet, useLocation } from 'react-router-dom'
 import { Layout } from './Layout'
+import { AgentCustomerProvider } from '../features/agent/AgentCustomerContext'
 import { useAuth } from '../features/auth/useAuth'
 import { homeForRole, navItemsForRole } from '../features/auth/roles'
 
@@ -23,7 +24,9 @@ export function AppShell() {
       homePath={homeForRole(user.role)}
       wide={isWideRoute}
     >
-      <Outlet />
+      <AgentCustomerProvider userId={user.id} role={user.role}>
+        <Outlet />
+      </AgentCustomerProvider>
     </Layout>
   )
 }

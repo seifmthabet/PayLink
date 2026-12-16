@@ -67,6 +67,80 @@
   line-height: 16px;
 }
 
+.payment-list__failure {
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.payments-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-block-end: var(--space-md);
+}
+
+.payments-toolbar__summary {
+  color: var(--on-surface-variant);
+  font-size: 13px;
+}
+
+.payments-toolbar__control {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.payments-toolbar__label {
+  color: var(--on-surface-variant);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.payments-toolbar__select {
+  width: auto;
+  min-width: 170px;
+}
+
+.payment-notifications {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.payment-notifications__item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding-block: 10px;
+  border-block-end: 1px solid var(--outline-variant);
+}
+
+.payment-notifications__item:last-child {
+  border-block-end: 0;
+}
+
+.payment-notifications__title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--on-surface);
+}
+
+.payment-notifications__message {
+  color: var(--on-surface-variant);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.payment-notifications__time {
+  flex: none;
+  color: var(--on-surface-variant);
+  font-size: 12px;
+}
+
 .payment-list__side {
   display: flex;
   flex-direction: column;

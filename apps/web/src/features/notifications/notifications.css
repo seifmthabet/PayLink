@@ -1,0 +1,18 @@
+.notifications-table__title {
+  color: var(--on-surface);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.notifications-table__message {
+  margin-block-start: 2px;
+  color: var(--on-surface-variant);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.notifications-skeletons {
+  display: grid;
+  gap: var(--space-md);
+}

@@ -32,6 +32,13 @@
   line-height: 18px;
 }
 
+.error-state__meta {
+  margin-block-start: var(--space-xs);
+  font-size: 12px;
+  line-height: 16px;
+  opacity: 0.85;
+}
+
 .error-state__action {
   margin-block-start: 12px;
   padding-inline-start: 30px;

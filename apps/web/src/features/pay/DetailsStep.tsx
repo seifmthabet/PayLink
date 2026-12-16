@@ -3,14 +3,15 @@ import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
 import { Field } from '../../components/Field'
 import { XCircleIcon } from '../../components/Icons'
-import type { BillerService, InputField } from '../../api/types'
+import type { AmountMode, BillerService, InputField } from '../../api/types'
 import { en } from '../../i18n/en'
+import { formatServiceRange } from './format'
 
 const strings = en.pages.pay
 
 interface DetailsStepProps {
   service: BillerService
-  topUp: boolean
+  amountMode: AmountMode
   values: Record<string, string>
   amount: string
   errors: Record<string, string>
@@ -24,9 +25,25 @@ interface DetailsStepProps {
   onContinue: () => void
 }
 
+function fieldHint(field: InputField): string | undefined {
+  const parts: string[] = []
+  if (field.type === 'number') {
+    parts.push(strings.digitsHint)
+  }
+  const rules = field.validation
+  if (rules?.minLength !== undefined && rules?.maxLength !== undefined) {
+    parts.push(strings.lengthRange(rules.minLength, rules.maxLength))
+  } else if (rules?.minLength !== undefined) {
+    parts.push(strings.minLengthHint(rules.minLength))
+  } else if (rules?.maxLength !== undefined) {
+    parts.push(strings.maxLengthHint(rules.maxLength))
+  }
+  return parts.length > 0 ? parts.join(' · ') : undefined
+}
+
 export function DetailsStep({
   service,
-  topUp,
+  amountMode,
   values,
   amount,
   errors,
@@ -40,6 +57,8 @@ export function DetailsStep({
   onContinue,
 }: DetailsStepProps) {
   const fields = service.inputFields ?? []
+  const openAmount = amountMode === 'open'
+  const range = formatServiceRange(service)
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -54,7 +73,7 @@ export function DetailsStep({
         </h2>
         <p className="pay-step__lead">
           {service.name}
-          {topUp ? ` — ${strings.topUpNote}` : ''}
+          {openAmount ? ` — ${strings.topUpNote}` : ''}
         </p>
 
         <form className="pay-form" onSubmit={handleSubmit} noValidate>
@@ -71,21 +90,25 @@ export function DetailsStep({
             <Field
               key={field.name}
               label={`${field.label ?? field.name}${field.required ? ' *' : ''}`}
+              hint={fieldHint(field)}
               error={errors[field.name]}
               value={values[field.name] ?? ''}
               onChange={(event) => onValueChange(field.name, event.target.value)}
               onBlur={() => onFieldBlur(field)}
               inputMode={field.type === 'number' ? 'numeric' : undefined}
+              minLength={field.validation?.minLength}
+              maxLength={field.validation?.maxLength}
+              pattern={field.validation?.pattern}
               autoComplete="off"
               required={field.required}
               disabled={submitting}
             />
           ))}
 
-          {topUp ? (
+          {openAmount ? (
             <Field
               label={`${strings.topUpAmount} *`}
-              hint={strings.amountHint}
+              hint={range ? `${strings.amountHint} (${range})` : strings.amountHint}
               error={errors.amount}
               value={amount}
               onChange={(event) => onAmountChange(event.target.value)}
@@ -99,7 +122,7 @@ export function DetailsStep({
             <p className="pay-note">{strings.billAmountHint}</p>
           )}
 
-          {fields.length === 0 && !topUp ? (
+          {fields.length === 0 && !openAmount ? (
             <p className="pay-note">{strings.noInputs}</p>
           ) : null}
 
@@ -108,7 +131,11 @@ export function DetailsStep({
               {strings.back}
             </Button>
             <Button type="submit" loading={submitting}>
-              {submitting ? strings.checking : strings.continue}
+              {submitting
+                ? strings.checking
+                : formError
+                  ? strings.retryInquiry
+                  : strings.continue}
             </Button>
           </div>
         </form>

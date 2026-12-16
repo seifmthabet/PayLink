@@ -35,7 +35,7 @@ export const authHandlers = [
   http.post('*/v1/auth/register', async ({ request }) => {
     const body = await readJson<Partial<RegisterInput>>(request)
     if (!body) {
-      return fail(request, 400, 'BAD_REQUEST', 'A JSON body is required.')
+      return failValidation(request, 'body', 'A JSON body is required.')
     }
 
     const name = body.name?.trim() ?? ''
@@ -160,6 +160,15 @@ export const authHandlers = [
         401,
         'UNAUTHORIZED',
         'Authentication is required.',
+      )
+    }
+
+    if (account.user.status === 'blocked') {
+      return fail(
+        request,
+        403,
+        'ACCOUNT_BLOCKED',
+        'This account is blocked. Contact support.',
       )
     }
 

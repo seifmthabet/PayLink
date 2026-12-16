@@ -52,4 +52,36 @@ describe('role-based navigation', () => {
     ).toBeInTheDocument()
     expect(getToken()).toBeNull()
   })
+
+  it('shows Refunds and Notifications to customers but hides them from agents', async () => {
+    await authenticateAs('customer@example.com')
+    const { unmount } = renderApp(['/wallet'])
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Wallet' }),
+    ).toBeInTheDocument()
+
+    const customerNav = screen.getByRole('navigation', { name: 'Main' })
+    expect(customerNav).toHaveTextContent(en.nav.refunds)
+    expect(customerNav).toHaveTextContent(en.nav.notifications)
+    expect(customerNav).not.toHaveTextContent(en.nav.customers)
+    unmount()
+
+    await authenticateAs('agent@example.com')
+    renderApp(['/wallet'])
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Wallet' }),
+    ).toBeInTheDocument()
+
+    const agentNav = screen.getByRole('navigation', { name: 'Main' })
+    expect(agentNav).toHaveTextContent(en.nav.customers)
+    expect(agentNav).toHaveTextContent(en.nav.wallet)
+    expect(agentNav).toHaveTextContent(en.nav.pay)
+    expect(agentNav).toHaveTextContent(en.nav.payments)
+    expect(agentNav).not.toHaveTextContent(en.nav.refunds)
+    expect(agentNav).not.toHaveTextContent(en.nav.notifications)
+    expect(agentNav).not.toHaveTextContent(en.nav.support)
+    expect(agentNav).not.toHaveTextContent(en.nav.admin)
+  })
 })

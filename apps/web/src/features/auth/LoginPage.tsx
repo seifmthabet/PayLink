@@ -8,24 +8,11 @@ import { XCircleIcon } from '../../components/Icons'
 import { PageTitle } from '../../components/PageTitle'
 import { userMessage } from '../../api/errors'
 import { en } from '../../i18n/en'
-import { canAccessPath, homeForRole } from './roles'
+import { postAuthTarget } from './roles'
 import { useAuth } from './useAuth'
 import './auth.css'
 
 const strings = en.pages.login
-
-interface LocationState {
-  from?: unknown
-}
-
-function redirectTarget(state: unknown): string | null {
-  if (typeof state !== 'object' || state === null) return null
-  const from = (state as LocationState).from
-  if (typeof from !== 'string' || !from.startsWith('/') || from.startsWith('//')) {
-    return null
-  }
-  return from
-}
 
 export function LoginPage() {
   const { login } = useAuth()
@@ -51,12 +38,7 @@ export function LoginPage() {
         identifier: identifier.trim(),
         password,
       })
-      const requested = redirectTarget(location.state)
-      const target =
-        requested && canAccessPath(user.role, requested)
-          ? requested
-          : homeForRole(user.role)
-      navigate(target, { replace: true })
+      navigate(postAuthTarget(user.role, location.state), { replace: true })
     } catch (error) {
       setFormError(userMessage(error))
     } finally {

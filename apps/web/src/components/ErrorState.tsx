@@ -6,6 +6,7 @@ import './ErrorState.css'
 interface ErrorStateProps {
   message: string
   title?: string
+  requestId?: string
   retryLabel?: string
   onRetry?: () => void
 }
@@ -13,6 +14,7 @@ interface ErrorStateProps {
 export function ErrorState({
   message,
   title,
+  requestId,
   retryLabel,
   onRetry,
 }: ErrorStateProps) {
@@ -27,6 +29,12 @@ export function ErrorState({
             {title ?? en.components.error.title}
           </p>
           <p className="error-state__message">{message}</p>
+          {requestId ? (
+            <p className="error-state__meta">
+              <span>{en.errors.requestIdLabel}:</span>{' '}
+              <span className="mono-sm">{requestId}</span>
+            </p>
+          ) : null}
         </div>
       </div>
       {onRetry ? (

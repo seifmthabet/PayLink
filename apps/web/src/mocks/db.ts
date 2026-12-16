@@ -1,7 +1,14 @@
 import type {
+  AuditLog,
   BillerDetails,
   FeeRule,
+  Notification,
   Payment,
+  Promotion,
+  ReconciliationItem,
+  ReconciliationJob,
+  RefundRequest,
+  Setting,
   TopUp,
   User,
   Wallet,
@@ -27,6 +34,8 @@ export interface MockInquiry {
   billerCode: string
   serviceCode: string
   customerInputs: Record<string, string>
+  amountMode: 'fixed' | 'open'
+  amount?: string
   billAmount: string
   serviceFee: string
   totalAmount: string
@@ -47,6 +56,12 @@ export interface MockSeed {
   payments: Payment[]
   billers: BillerDetails[]
   feeRules: FeeRule[]
+  notifications: Array<{ ownerId: string; entries: Notification[] }>
+  reconciliationItems: ReconciliationItem[]
+  promotions: Promotion[]
+  settings: Setting[]
+  reconciliationJobs: ReconciliationJob[]
+  auditLogs: AuditLog[]
 }
 
 export const db = {
@@ -62,6 +77,13 @@ export const db = {
   paymentBillerReferences: new Map<string, string>(),
   paymentTimers: [] as Array<ReturnType<typeof setTimeout>>,
   tokens: new Map<string, string>(),
+  refundRequests: [] as RefundRequest[],
+  notifications: new Map<string, Notification[]>(),
+  promotions: [] as Promotion[],
+  settings: [] as Setting[],
+  reconciliationJobs: [] as ReconciliationJob[],
+  reconciliationItems: [] as ReconciliationItem[],
+  auditLogs: [] as AuditLog[],
 }
 
 let tokenCounter = 0
@@ -103,6 +125,24 @@ export function resetMockDb(): void {
   db.paymentReplays.clear()
   db.paymentBillerReferences.clear()
   db.tokens.clear()
+  db.refundRequests.splice(0, db.refundRequests.length)
+  db.notifications.clear()
+  for (const entry of seed.notifications) {
+    db.notifications.set(entry.ownerId, entry.entries)
+  }
+  db.promotions.splice(0, db.promotions.length, ...seed.promotions)
+  db.settings.splice(0, db.settings.length, ...seed.settings)
+  db.reconciliationJobs.splice(
+    0,
+    db.reconciliationJobs.length,
+    ...seed.reconciliationJobs,
+  )
+  db.reconciliationItems.splice(
+    0,
+    db.reconciliationItems.length,
+    ...seed.reconciliationItems,
+  )
+  db.auditLogs.splice(0, db.auditLogs.length, ...seed.auditLogs)
   tokenCounter = 0
   paymentSequence = 0
   inquirySequence = 0
@@ -119,8 +159,20 @@ export function issueToken(userId: string): string {
 
 export function accountForToken(token: string): MockAccount | null {
   const userId = db.tokens.get(token)
-  if (!userId) return null
-  return db.accounts.find((account) => account.user.id === userId) ?? null
+  if (userId) {
+    return db.accounts.find((account) => account.user.id === userId) ?? null
+  }
+  // In browser mock dev mode (VITE_USE_MOCKS=true), a full reload resets the
+  // in-memory db.tokens map while sessionStorage retains `mock.<userId>.<n>`.
+  if (typeof window !== 'undefined' && !import.meta.env.VITEST) {
+    const match = /^mock\.([0-9a-f-]+)\.\d+$/i.exec(token)
+    if (match?.[1]) {
+      return (
+        db.accounts.find((account) => account.user.id === match[1]) ?? null
+      )
+    }
+  }
+  return null
 }
 
 export function accountForLogin(identifier: string): MockAccount | null {

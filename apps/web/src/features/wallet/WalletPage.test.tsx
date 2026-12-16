@@ -79,6 +79,7 @@ describe('WalletPage', () => {
     await user.click(screen.getByRole('button', { name: strings.cardSubmit }))
 
     expect(await screen.findByText(strings.success)).toBeInTheDocument()
+    expect(screen.getByText(/Card · TU-2026-000101 · EGP 125\.00/)).toBeInTheDocument()
     expect(idempotencyHeader).toBeTruthy()
     expect(submittedBody).toEqual({
       amount: '125.00',
@@ -454,5 +455,186 @@ describe('WalletPage', () => {
 
     expect(await screen.findByText('Pending')).toBeInTheDocument()
     expect(screen.getByText('Failed')).toBeInTheDocument()
+  })
+
+  it('surfaces Idempotency-Replayed notice and handles 409 key-reuse vs in-progress', async () => {
+    const user = userEvent.setup()
+    const keys: string[] = []
+    let mode: 'in_progress' | 'reused' | 'replay' = 'in_progress'
+
+    server.use(
+      http.post('*/v1/wallet/top-ups', ({ request }) => {
+        keys.push(request.headers.get('idempotency-key') ?? '')
+        if (mode === 'in_progress') {
+          return HttpResponse.json(
+            { code: 'REQUEST_IN_PROGRESS', message: 'Still running.' },
+            { status: 409 },
+          )
+        }
+        if (mode === 'reused') {
+          return HttpResponse.json(
+            { code: 'IDEMPOTENCY_KEY_REUSED', message: 'Key reused.' },
+            { status: 409 },
+          )
+        }
+        return HttpResponse.json(
+          {
+            id: crypto.randomUUID(),
+            reference: 'TU-2026-000201',
+            amount: '90.00',
+            method: 'card',
+            status: 'completed',
+            createdAt: new Date().toISOString(),
+          },
+          { status: 201, headers: { 'Idempotency-Replayed': 'true' } },
+        )
+      }),
+    )
+
+    await authenticateAs('customer@example.com')
+    renderApp(['/wallet'])
+
+    await screen.findAllByText('EGP 350.00')
+    await user.click(screen.getByRole('button', { name: strings.topUp }))
+    await user.type(screen.getByLabelText(strings.amount), '90')
+    await user.click(screen.getByRole('button', { name: strings.cardSubmit }))
+
+    expect(
+      await screen.findByText(en.errors.requestInProgress),
+    ).toBeInTheDocument()
+
+    mode = 'reused'
+    await user.click(screen.getByRole('button', { name: strings.cardSubmit }))
+    expect(
+      await screen.findByText(en.errors.idempotencyKeyReused),
+    ).toBeInTheDocument()
+    expect(keys[1]).toBe(keys[0])
+
+    mode = 'replay'
+    await user.click(screen.getByRole('button', { name: strings.cardSubmit }))
+    expect(
+      await screen.findByText(strings.replayedNotice),
+    ).toBeInTheDocument()
+    expect(keys[2]).not.toBe(keys[1])
+  })
+
+  it('uses direction over type, displays currency, links paymentReference, and handles card 422 rejection', async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.get('*/v1/wallet/transactions', ({ request }) =>
+        ok(request, {
+          data: [
+            {
+              id: 'adj-debit-1',
+              type: 'adjustment',
+              direction: 'debit',
+              amount: '35.00',
+              currency: 'EGP',
+              status: 'completed',
+              reference: 'ADJ-001',
+              paymentReference: 'PL-2026-00000042',
+              description: 'Manual fee adjustment',
+              createdAt: '2026-01-10T09:00:00.000Z',
+            },
+          ],
+          pagination: { page: 1, limit: 20, totalItems: 1, totalPages: 1 },
+        }),
+      ),
+      http.post('*/v1/wallet/top-ups', () =>
+        HttpResponse.json(
+          {
+            code: 'TOPUP_PROVIDER_NOT_CONFIGURED',
+            message: 'Card top-ups are unavailable right now.',
+          },
+          { status: 422 },
+        ),
+      ),
+    )
+
+    await authenticateAs('customer@example.com')
+    renderApp(['/wallet'])
+
+    expect(
+      await screen.findByText('Manual fee adjustment'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('-EGP 35.00')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: /Payment PL-2026-00000042/ }),
+    ).toHaveAttribute('href', '/payments/PL-2026-00000042')
+
+    await user.click(screen.getByRole('button', { name: strings.topUp }))
+    await user.type(screen.getByLabelText(strings.amount), '100')
+    await user.click(screen.getByRole('button', { name: strings.cardSubmit }))
+
+    expect(
+      await screen.findByText(en.errors.topUpProviderTitle),
+    ).toBeInTheDocument()
+    expect(screen.getByText(en.errors.topUpProvider)).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', { name: strings.switchToAgentCash }),
+    )
+    expect(screen.getByText(CUSTOMER_ID)).toBeInTheDocument()
+  })
+
+  it('connects inline customer lookup in agent cash top-up to the selected customer', async () => {
+    const user = userEvent.setup()
+    let submittedBody: Record<string, unknown> | null = null
+    const originalFetch = globalThis.fetch
+
+    server.use(
+      http.post('*/v1/wallet/top-ups', async ({ request }) => {
+        submittedBody = (await request.clone().json()) as Record<string, unknown>
+        return HttpResponse.json(
+          {
+            id: crypto.randomUUID(),
+            reference: 'TU-2026-000555',
+            amount: submittedBody.amount,
+            method: submittedBody.method,
+            status: 'completed',
+            createdAt: new Date().toISOString(),
+          },
+          { status: 201 },
+        )
+      }),
+    )
+
+    expect(originalFetch).toBeDefined()
+    await authenticateAs('agent@example.com')
+    renderApp(['/wallet'])
+
+    await screen.findAllByText('EGP 1,250.00')
+    await user.click(screen.getByRole('button', { name: strings.topUp }))
+    await user.click(
+      screen.getByRole('button', { name: en.pages.agent.lookupTitle }),
+    )
+
+    await user.type(
+      screen.getByLabelText(en.pages.agent.identifierLabel),
+      'CUST-1001',
+    )
+    await user.click(
+      screen.getByRole('button', { name: en.pages.agent.search }),
+    )
+
+    expect(await screen.findByText('Mona Hassan')).toBeInTheDocument()
+    expect(screen.getByText('•••••678')).toBeInTheDocument()
+    expect(screen.queryByText('+201012345678')).not.toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', { name: en.pages.agent.selectCustomer }),
+    )
+
+    expect(screen.getByLabelText(strings.customerId)).toHaveValue(CUSTOMER_ID)
+
+    await user.type(screen.getByLabelText(strings.amount), '80')
+    await user.click(screen.getByRole('button', { name: strings.submit }))
+
+    expect(await screen.findByText(strings.success)).toBeInTheDocument()
+    expect(submittedBody).toMatchObject({
+      amount: '80.00',
+      method: 'agent_cash',
+      customerId: CUSTOMER_ID,
+    })
   })
 })

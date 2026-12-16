@@ -8,8 +8,11 @@ function requestId(request: Request): string {
   return request.headers.get('x-request-id') ?? crypto.randomUUID()
 }
 
-function headers(request: Request) {
-  return { 'X-Request-Id': requestId(request) }
+function responseHeaders(id: string, replayed = false) {
+  return {
+    'X-Request-Id': id,
+    ...(replayed ? { 'Idempotency-Replayed': 'true' } : {}),
+  }
 }
 
 export function ok<T extends JsonBodyType>(
@@ -17,7 +20,11 @@ export function ok<T extends JsonBodyType>(
   body: T,
   status = 200,
 ) {
-  return HttpResponse.json(body, { status, headers: headers(request) })
+  const id = requestId(request)
+  return HttpResponse.json(body, {
+    status,
+    headers: responseHeaders(id),
+  })
 }
 
 /** A response replayed verbatim from the idempotency store. */
@@ -25,8 +32,13 @@ export function respond<T extends JsonBodyType>(
   request: Request,
   body: T,
   status: number,
+  options?: { replayed?: boolean },
 ) {
-  return HttpResponse.json(body, { status, headers: headers(request) })
+  const id = requestId(request)
+  return HttpResponse.json(body, {
+    status,
+    headers: responseHeaders(id, options?.replayed),
+  })
 }
 
 export function fail(
@@ -34,10 +46,18 @@ export function fail(
   status: number,
   code: string,
   message: string,
+  details?: Record<string, unknown>,
 ) {
+  const id = requestId(request)
   return HttpResponse.json(
-    { code, message, timestamp: new Date().toISOString() },
-    { status, headers: headers(request) },
+    {
+      code,
+      message,
+      ...(details ? { details } : {}),
+      timestamp: new Date().toISOString(),
+      requestId: id,
+    },
+    { status, headers: responseHeaders(id) },
   )
 }
 
@@ -46,14 +66,16 @@ export function failValidation(
   field: string,
   message: string,
 ) {
+  const id = requestId(request)
   return HttpResponse.json(
     {
       code: 'VALIDATION_ERROR',
       message: 'The request has invalid fields.',
       errors: [{ field, message }],
       timestamp: new Date().toISOString(),
+      requestId: id,
     },
-    { status: 422, headers: headers(request) },
+    { status: 422, headers: responseHeaders(id) },
   )
 }
 

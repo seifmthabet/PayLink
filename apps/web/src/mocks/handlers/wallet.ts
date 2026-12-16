@@ -1,7 +1,16 @@
 import { http } from 'msw'
 import type { TopUp } from '../../api/types'
 import { addMoney, isValidAmount, normalize } from '../../lib/money'
-import { authenticated, fail, failValidation, hasRole, ok, pageOf, readJson } from '../http'
+import {
+  authenticated,
+  fail,
+  failValidation,
+  hasRole,
+  ok,
+  pageOf,
+  readJson,
+  respond,
+} from '../http'
 import { db, walletFor } from '../db'
 
 interface TopUpBody {
@@ -23,7 +32,7 @@ export const walletHandlers = [
 
     const wallet = walletFor(account.user.id ?? '')
     if (!wallet) {
-      return fail(request, 404, 'NOT_FOUND', 'Wallet not found.')
+      return fail(request, 404, 'RESOURCE_NOT_FOUND', 'Wallet not found.')
     }
 
     return ok(request, wallet)
@@ -64,14 +73,14 @@ export const walletHandlers = [
       return fail(
         request,
         422,
-        'TOPUP_IDEMPOTENCY_KEY_REQUIRED',
+        'VALIDATION_ERROR',
         'An Idempotency-Key header is required.',
       )
     }
 
     const body = await readJson<TopUpBody>(request)
     if (!body) {
-      return fail(request, 400, 'BAD_REQUEST', 'A JSON body is required.')
+      return failValidation(request, 'body', 'A JSON body is required.')
     }
 
     if (body.method !== 'card' && body.method !== 'agent_cash') {
@@ -93,6 +102,14 @@ export const walletHandlers = [
     const normalized = normalize(amount)
     const method = body.method
     const customerId = body.customerId?.trim() ?? ''
+
+    if (method === 'card' && customerId) {
+      return failValidation(
+        request,
+        'customerId',
+        'customerId must be omitted for customer top-ups.',
+      )
+    }
 
     if (method === 'agent_cash') {
       if (!hasRole(account, ['agent'])) {
@@ -120,7 +137,7 @@ export const walletHandlers = [
       return fail(
         request,
         404,
-        'WALLET_NOT_FOUND',
+        'RESOURCE_NOT_FOUND',
         'The wallet for that customer could not be found.',
       )
     }
@@ -136,11 +153,11 @@ export const walletHandlers = [
         return fail(
           request,
           409,
-          'TOPUP_IDEMPOTENCY_KEY_REUSED',
+          'IDEMPOTENCY_KEY_REUSED',
           'The idempotency key was reused with a different top-up.',
         )
       }
-      return ok(request, existing.topUp, 201)
+      return respond(request, existing.topUp, 201, { replayed: true })
     }
 
     const now = new Date().toISOString()
@@ -182,9 +199,12 @@ export const walletHandlers = [
       {
         id: crypto.randomUUID(),
         type: 'top_up',
+        direction: 'credit',
         amount: normalized,
+        currency: 'EGP',
         status: 'completed',
         reference,
+        paymentReference: null,
         description:
           method === 'card' ? 'Card top-up' : 'Cash top-up',
         createdAt: now,

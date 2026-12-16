@@ -1,0 +1,104 @@
+.agent-lookup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.agent-lookup__search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-sm);
+}
+
+.agent-lookup__field {
+  flex: 1 1 240px;
+}
+
+.agent-customer-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.agent-customer-card__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.agent-customer-card__name {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--on-surface);
+}
+
+.agent-customer-card__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.agent-customer-card__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-md);
+  margin: 0;
+}
+
+.agent-customer-card__grid dt {
+  color: var(--on-surface-variant);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.agent-customer-card__grid dd {
+  margin: var(--space-xs) 0 0;
+  color: var(--on-surface);
+  font-weight: 500;
+}
+
+.agent-customer-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.agent-selected-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-block-end: var(--space-md);
+  padding: 12px var(--space-md);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-md);
+  background: var(--surface-container-low);
+}
+
+.agent-selected-banner__info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.agent-selected-banner__label {
+  color: var(--on-surface-variant);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.agent-selected-banner__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  font-size: 14px;
+  color: var(--on-surface);
+}

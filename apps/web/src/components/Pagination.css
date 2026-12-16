@@ -3,3 +3,27 @@
   justify-content: center;
   margin-block-start: var(--space-lg);
 }
+
+.page-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm) var(--space-md);
+  padding: 12px var(--space-md);
+  border-block-start: 1px solid var(--outline-variant);
+  background: var(--surface-container-low);
+}
+
+.page-pagination__summary,
+.page-pagination__status {
+  color: var(--on-surface-variant);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.page-pagination__controls {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+}

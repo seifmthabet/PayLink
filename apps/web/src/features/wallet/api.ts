@@ -1,5 +1,6 @@
 import { apiClient } from '../../api/client'
-import { callApi } from '../../api/errors'
+import { callApi, callApiWithMeta } from '../../api/errors'
+import type { ApiCallResult } from '../../api/errors'
 import type { Schemas, TopUp, Wallet } from '../../api/types'
 
 export type WalletTransactionPage = Schemas['WalletTransactionPage']
@@ -21,14 +22,21 @@ export function getWalletTransactions(
   )
 }
 
-export function createTopUp(
+export function createTopUpWithMeta(
   input: TopUpRequest,
   idempotencyKey: string,
-): Promise<TopUp> {
-  return callApi<TopUp>(() =>
+): Promise<ApiCallResult<TopUp>> {
+  return callApiWithMeta<TopUp>(() =>
     apiClient.POST('/v1/wallet/top-ups', {
       body: input,
       params: { header: { 'Idempotency-Key': idempotencyKey } },
     }),
   )
+}
+
+export function createTopUp(
+  input: TopUpRequest,
+  idempotencyKey: string,
+): Promise<TopUp> {
+  return createTopUpWithMeta(input, idempotencyKey).then((res) => res.data)
 }
