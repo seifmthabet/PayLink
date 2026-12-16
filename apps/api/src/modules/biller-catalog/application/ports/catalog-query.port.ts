@@ -35,6 +35,7 @@ export interface BillerInputFieldView {
 /** Read model for one service under a biller. */
 export interface BillerServiceView {
   id: string;
+  code: string;
   name: string;
   minAmount: string;
   maxAmount: string;
@@ -54,6 +55,7 @@ export interface BillerDetailsView extends BillerListItem {
  */
 export interface PayableServiceView {
   serviceId: string;
+  serviceCode: string;
   serviceName: string;
   category: ServiceCategory;
   minAmount: string;
@@ -83,5 +85,14 @@ export interface CatalogQueryPort {
    */
   findActivePayableService(
     serviceId: string,
+  ): Promise<PayableServiceView | null>;
+  /**
+   * A service that can take new payments, resolved by its stable public keys:
+   * the biller code and the service code. Returns `null` for an unknown,
+   * disabled or hidden service or biller.
+   */
+  findActivePayableServiceByCode(
+    billerCode: string,
+    serviceCode: string,
   ): Promise<PayableServiceView | null>;
 }

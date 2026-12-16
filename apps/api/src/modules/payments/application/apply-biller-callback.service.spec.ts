@@ -78,6 +78,7 @@ describe('ApplyBillerCallbackService', () => {
       findActiveBillerByCode: vi.fn(),
       findBillerById,
       findActivePayableService: vi.fn(),
+      findActivePayableServiceByCode: vi.fn(),
     };
     const outcomes: Pick<BillerOutcomeHandler, 'applyBillerCallback'> = {
       applyBillerCallback,

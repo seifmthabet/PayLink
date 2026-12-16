@@ -108,6 +108,7 @@ describe('Catalog visibility and input validation (e2e)', () => {
     const waterService = await admin()
       .post(`/v1/admin/billers/${waterBillerId}/services`)
       .send({
+        code: 'water_bill',
         name: 'Water bill',
         category: 'WATER',
         minAmount: '5',
@@ -135,6 +136,7 @@ describe('Catalog visibility and input validation (e2e)', () => {
     const oldService = await admin()
       .post(`/v1/admin/billers/${waterBillerId}/services`)
       .send({
+        code: 'old_tariff',
         name: 'Old tariff',
         category: 'WATER',
         minAmount: '5',
@@ -153,6 +155,7 @@ describe('Catalog visibility and input validation (e2e)', () => {
     const sleepService = await admin()
       .post(`/v1/admin/billers/${sleepBillerId}/services`)
       .send({
+        code: 'sleepy_bill',
         name: 'Sleepy bill',
         category: 'ELECTRICITY',
         minAmount: '5',
@@ -221,6 +224,7 @@ describe('Catalog visibility and input validation (e2e)', () => {
 
       expect(service).toMatchObject({
         serviceId: waterServiceId,
+        serviceCode: 'water_bill',
         serviceName: 'Water bill',
         category: 'WATER',
         minAmount: '5.00',
@@ -232,6 +236,26 @@ describe('Catalog visibility and input validation (e2e)', () => {
         'accountNumber',
         'phone',
       ]);
+    });
+
+    it('resolves and validates a service by biller and service code', async () => {
+      const service = await validator.validateInputsByCode(
+        'WATERCO',
+        'water_bill',
+        { accountNumber: '123456' },
+      );
+
+      expect(service).toMatchObject({
+        serviceId: waterServiceId,
+        serviceCode: 'water_bill',
+        billerCode: 'WATERCO',
+      });
+      await expect(
+        validator.validateInputsByCode('WATERCO', 'missing', {}),
+      ).rejects.toBeInstanceOf(EntityNotFoundError);
+      await expect(
+        validator.validateInputsByCode('UNKNOWN', 'water_bill', {}),
+      ).rejects.toBeInstanceOf(EntityNotFoundError);
     });
 
     it('accepts the optional field when it is valid', async () => {
@@ -338,6 +362,17 @@ describe('Catalog visibility and input validation (e2e)', () => {
       expect(rows).toEqual([{ is_active: true }]);
       await expect(
         validator.validateInputs(sleepServiceId, { meterNumber: '12345678' }),
+      ).rejects.toBeInstanceOf(EntityNotFoundError);
+    });
+
+    it('hides a disabled service and disabled biller from code-based lookups', async () => {
+      await expect(
+        validator.validateInputsByCode('WATERCO', 'old_tariff', {}),
+      ).rejects.toBeInstanceOf(EntityNotFoundError);
+      await expect(
+        validator.validateInputsByCode('SLEEPCO', 'sleepy_bill', {
+          meterNumber: '12345678',
+        }),
       ).rejects.toBeInstanceOf(EntityNotFoundError);
     });
 

@@ -50,6 +50,14 @@ export const billerCodeSchema = z
     'Uppercase letters, digits and _ only, for example POWERCO',
   );
 
+/** Stable public service code, immutable after creation. */
+export const serviceCodeSchema = z
+  .string()
+  .regex(
+    /^[a-z][a-z0-9_]{1,49}$/,
+    'Lowercase letters, digits and _ only, for example prepaid',
+  );
+
 // ---- Billers ----
 
 export const createBillerSchema = z.strictObject({
@@ -115,6 +123,7 @@ const serviceShape = {
 
 export const createServiceSchema = z
   .strictObject({
+    code: serviceCodeSchema,
     ...serviceShape,
     inputFields: z.array(createInputFieldSchema).max(20).default([]),
     reason: optionalReason,

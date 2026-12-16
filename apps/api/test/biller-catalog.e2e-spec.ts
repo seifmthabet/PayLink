@@ -210,6 +210,7 @@ describe('Biller catalog admin API (e2e)', () => {
       const res = await http()
         .post(`/v1/admin/billers/${billerId}/services`)
         .send({
+          code: 'electricity',
           name: 'Electricity bill',
           category: 'ELECTRICITY',
           minAmount: '5',
@@ -224,6 +225,7 @@ describe('Biller catalog admin API (e2e)', () => {
         })
         .expect(201);
 
+      expect(res.body.code).toBe('electricity');
       expect(res.body.minAmount).toBe('5.00');
       expect(res.body.maxAmount).toBe('10000.00');
       expect(res.body.isActive).toBe(true);
@@ -241,6 +243,7 @@ describe('Biller catalog admin API (e2e)', () => {
       await http()
         .post(`/v1/admin/billers/${billerId}/services`)
         .send({
+          code: 'bad_range',
           name: 'Bad range',
           category: 'WATER',
           minAmount: '50',
@@ -253,6 +256,7 @@ describe('Biller catalog admin API (e2e)', () => {
       await http()
         .post(`/v1/admin/billers/${randomUUID()}/services`)
         .send({
+          code: 'orphan',
           name: 'Orphan',
           category: 'WATER',
           minAmount: '5',
@@ -265,7 +269,21 @@ describe('Biller catalog admin API (e2e)', () => {
       await http()
         .post(`/v1/admin/billers/${billerId}/services`)
         .send({
+          code: 'electricity',
           name: 'Electricity bill',
+          category: 'ELECTRICITY',
+          minAmount: '5',
+          maxAmount: '100',
+        })
+        .expect(409);
+    });
+
+    it('answers 409 for a duplicate service code under the same biller', async () => {
+      await http()
+        .post(`/v1/admin/billers/${billerId}/services`)
+        .send({
+          code: 'electricity',
+          name: 'Another electricity bill',
           category: 'ELECTRICITY',
           minAmount: '5',
           maxAmount: '100',
@@ -278,6 +296,7 @@ describe('Biller catalog admin API (e2e)', () => {
       await http()
         .post(`/v1/admin/billers/${billerId}/services`)
         .send({
+          code: 'electricity',
           name: 'Electricity bill',
           category: 'ELECTRICITY',
           minAmount: '5',
@@ -301,6 +320,13 @@ describe('Biller catalog admin API (e2e)', () => {
         .expect(200);
       expect(res.body.minAmount).toBe('10.50');
       expect(res.body.maxAmount).toBe('9000.00');
+    });
+
+    it('does not allow changing the service code', async () => {
+      await http()
+        .patch(`/v1/admin/services/${serviceId}`)
+        .send({ code: 'changed' })
+        .expect(400);
     });
 
     it('answers 422 when a single changed limit breaks the range (database CHECK)', async () => {
@@ -395,6 +421,7 @@ describe('Biller catalog admin API (e2e)', () => {
       });
       expect(res.body.services).toHaveLength(1);
       expect(res.body.services[0]).toMatchObject({
+        code: 'electricity',
         name: 'Electricity bill',
         minAmount: '10.50',
         maxAmount: '9000.00',

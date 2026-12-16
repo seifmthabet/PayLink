@@ -13,6 +13,7 @@ const SERVICE_ID = '3f2b9c1e-5a4d-4e6f-8b7a-1c2d3e4f5a6b';
 
 const service: PayableServiceView = {
   serviceId: SERVICE_ID,
+  serviceCode: 'electricity',
   serviceName: 'Electricity bill',
   category: 'ELECTRICITY',
   minAmount: '5.00',
@@ -40,12 +41,14 @@ const service: PayableServiceView = {
 
 describe('CatalogInputValidator', () => {
   const findActivePayableService = vi.fn();
+  const findActivePayableServiceByCode = vi.fn();
   let validator: CatalogInputValidator;
 
   beforeEach(() => {
     vi.resetAllMocks();
     validator = new CatalogInputValidator({
       findActivePayableService,
+      findActivePayableServiceByCode,
     } as unknown as CatalogQueryPort);
   });
 
@@ -116,5 +119,37 @@ describe('CatalogInputValidator', () => {
     await expect(
       validator.validateInputs(SERVICE_ID, {}),
     ).rejects.toBeInstanceOf(EntityNotFoundError);
+  });
+
+  describe('validateInputsByCode', () => {
+    it('resolves the service by biller and service code and validates inputs', async () => {
+      findActivePayableServiceByCode.mockResolvedValue(service);
+
+      const result = await validator.validateInputsByCode(
+        'ELECTROCO',
+        'electricity',
+        { meterNumber: '12345678' },
+      );
+
+      expect(result).toBe(service);
+      expect(findActivePayableServiceByCode).toHaveBeenCalledWith(
+        'ELECTROCO',
+        'electricity',
+      );
+    });
+
+    it('answers not found when the biller or service code is unknown or hidden', async () => {
+      findActivePayableServiceByCode.mockResolvedValue(null);
+
+      const error = await validator
+        .validateInputsByCode('ELECTROCO', 'missing', {})
+        .catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(EntityNotFoundError);
+      expect(error).toMatchObject({
+        code: 'CATALOG_SERVICE_NOT_FOUND',
+        details: { billerCode: 'ELECTROCO', serviceCode: 'missing' },
+      });
+    });
   });
 });

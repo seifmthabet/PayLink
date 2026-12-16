@@ -6,6 +6,7 @@ import {
 } from './catalog.schemas.js';
 
 const validService = {
+  code: 'electricity',
   name: 'Electricity bill',
   category: 'ELECTRICITY',
   minAmount: '5.00',
@@ -57,6 +58,17 @@ describe('catalog request schemas', () => {
     it('defaults inputFields to an empty list', () => {
       const result = createServiceSchema.parse(validService);
       expect(result.inputFields).toEqual([]);
+    });
+
+    it('requires a valid service code', () => {
+      expect(
+        createServiceSchema.safeParse({ ...validService, code: 'Electricity' })
+          .success,
+      ).toBe(false);
+      expect(
+        createServiceSchema.safeParse({ ...validService, code: 'electricity' })
+          .success,
+      ).toBe(true);
     });
 
     it('accepts amounts as decimal strings and rejects numbers', () => {
@@ -141,6 +153,12 @@ describe('catalog request schemas', () => {
       expect(
         updateServiceSchema.safeParse({ minAmount: '20.00' }).success,
       ).toBe(true);
+    });
+
+    it('does not allow the code to be changed', () => {
+      expect(updateServiceSchema.safeParse({ code: 'changed' }).success).toBe(
+        false,
+      );
     });
 
     it('rejects min above max when both are sent', () => {

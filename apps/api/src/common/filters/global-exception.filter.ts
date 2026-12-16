@@ -23,6 +23,7 @@ const DOMAIN_ERROR_STATUS: Record<DomainErrorKind, number> = {
   FORBIDDEN: HttpStatus.FORBIDDEN,
   UNAUTHORIZED: HttpStatus.UNAUTHORIZED,
   BAD_GATEWAY: HttpStatus.BAD_GATEWAY,
+  RATE_LIMITED: HttpStatus.TOO_MANY_REQUESTS,
 };
 
 const STATUS_ERROR_CODES: Record<number, string> = {

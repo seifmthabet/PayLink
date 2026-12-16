@@ -3,10 +3,12 @@ import { DisplayName } from './value-objects/display-name.js';
 import { InputField } from './input-field.js';
 import type { InputFieldSnapshot, NewInputField } from './input-field.js';
 import type { ServiceCategory } from './service-category.js';
+import { ServiceCode } from './value-objects/service-code.js';
 
 export interface BillerServiceSnapshot {
   id: string;
   billerId: string;
+  code: string;
   name: string;
   category: ServiceCategory;
   minAmount: string;
@@ -21,6 +23,7 @@ export interface BillerServiceWithFieldsSnapshot extends BillerServiceSnapshot {
 }
 
 export interface NewService {
+  code: string;
   name: string;
   category: ServiceCategory;
   minAmount: string;
@@ -48,6 +51,7 @@ export class BillerService {
     InputField.assertUniqueNames(fields);
 
     return {
+      code: ServiceCode.create(input.code).value,
       name: DisplayName.create(input.name).value,
       category: input.category,
       ...range.toAmounts(),

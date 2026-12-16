@@ -26,6 +26,7 @@ const biller: Biller = {
 const service: BillerServiceWithFields = {
   id: 'service-1',
   billerId: 'biller-1',
+  code: 'electricity',
   name: 'Electricity bill',
   category: 'ELECTRICITY',
   minAmount: '5.00',
@@ -155,6 +156,7 @@ describe('BillerCatalogService', () => {
 
   describe('addService', () => {
     const input = {
+      code: 'electricity',
       name: 'Electricity bill',
       category: 'ELECTRICITY' as const,
       minAmount: '5.00',
