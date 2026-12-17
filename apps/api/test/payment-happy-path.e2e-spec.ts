@@ -475,6 +475,23 @@ describe('ElectroCo payment happy path (e2e)', () => {
     );
     expect(holdAuditDuringCall).toEqual([
       {
+        action: 'fraud.account_limit.checked',
+        entity_id: accountId,
+        actor_id: null,
+        actor_type: 'SYSTEM',
+        correlation_id: paymentId,
+        details: {
+          accountId,
+          paymentId,
+          accountType: 'basic',
+          configuredLimit: '5000.00',
+          usedBeforeRequest: '0.00',
+          requestedAmount: '352.50',
+          remainingBeforeRequest: '5000.00',
+          currency: 'EGP',
+        },
+      },
+      {
         action: 'wallet.hold.succeeded',
         entity_id: holdId,
         actor_id: accountId,
@@ -651,6 +668,22 @@ describe('ElectroCo payment happy path (e2e)', () => {
       [paymentId],
     );
     expect(finalAudit).toEqual([
+      {
+        action: 'fraud.account_limit.checked',
+        entity_id: accountId,
+        actor_id: null,
+        actor_type: 'SYSTEM',
+        details: {
+          accountId,
+          paymentId,
+          accountType: 'basic',
+          configuredLimit: '5000.00',
+          usedBeforeRequest: '0.00',
+          requestedAmount: '352.50',
+          remainingBeforeRequest: '5000.00',
+          currency: 'EGP',
+        },
+      },
       {
         action: 'payment.outcome.applied',
         entity_id: paymentId,

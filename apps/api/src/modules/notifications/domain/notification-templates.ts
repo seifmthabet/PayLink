@@ -2,6 +2,7 @@ import type {
   Envelope,
   PaymentCompleted,
   PaymentFailed,
+  PaymentUnknown,
 } from '@repo/contracts';
 import { EntityNotFoundError } from '../../../common/errors/domain.error.js';
 import type {
@@ -12,6 +13,7 @@ import type {
 export interface NotificationEventPayloadMap {
   'payment.completed': PaymentCompleted;
   'payment.failed': PaymentFailed;
+  'payment.unknown': PaymentUnknown;
 }
 
 export type NotificationEventType = keyof NotificationEventPayloadMap;
@@ -121,6 +123,44 @@ export const NOTIFICATION_TEMPLATES: EventTemplatesRegistry = {
       },
     },
   },
+  'payment.unknown': {
+    sms: {
+      templateCode: 'PAYMENT_UNKNOWN_SMS',
+      eventType: 'payment.unknown',
+      channel: 'sms',
+      render: (payload) => ({
+        templateCode: 'PAYMENT_UNKNOWN_SMS',
+        eventType: 'payment.unknown',
+        channel: 'sms',
+        title: 'Payment Processing',
+        message: `PayLink: Payment ${payload.reference} of ${payload.total} EGP is being processed. We will notify you once the biller confirms.`,
+      }),
+    },
+    email: {
+      templateCode: 'PAYMENT_UNKNOWN_EMAIL',
+      eventType: 'payment.unknown',
+      channel: 'email',
+      render: (payload) => ({
+        templateCode: 'PAYMENT_UNKNOWN_EMAIL',
+        eventType: 'payment.unknown',
+        channel: 'email',
+        title: `PayLink Payment Processing - ${payload.reference}`,
+        message: `Your payment ${payload.reference} for ${payload.total} EGP is being processed. We will notify you once the biller confirms the final outcome.`,
+      }),
+    },
+    push: {
+      templateCode: 'PAYMENT_UNKNOWN_PUSH',
+      eventType: 'payment.unknown',
+      channel: 'push',
+      render: (payload) => ({
+        templateCode: 'PAYMENT_UNKNOWN_PUSH',
+        eventType: 'payment.unknown',
+        channel: 'push',
+        title: 'Payment Processing',
+        message: `Payment ${payload.reference} of ${payload.total} EGP is being processed.`,
+      }),
+    },
+  },
 };
 
 function isKnownEventType(eventType: string): eventType is NotificationEventType {
@@ -182,11 +222,11 @@ export function getNotificationTemplate(
 }
 
 export function renderNotificationFromEnvelope(
-  envelope: Envelope<PaymentCompleted | PaymentFailed>,
+  envelope: Envelope<PaymentCompleted | PaymentFailed | PaymentUnknown>,
   channel: NotificationChannel,
 ): RenderedNotification {
   const template = getNotificationTemplate(envelope.type, channel);
   return template.render(
-    envelope.payload as PaymentCompleted & PaymentFailed,
+    envelope.payload as PaymentCompleted & PaymentFailed & PaymentUnknown,
   );
 }

@@ -50,6 +50,14 @@ export interface PaymentFailed {
   billerReference?: string;
 }
 
+export interface PaymentUnknown {
+  paymentId: string;
+  reference: string;
+  customerId: string;
+  total: string;
+  reason?: string;
+}
+
 export interface EventPublisher {
   publish<T>(envelope: Envelope<T>): Promise<void>;
 }

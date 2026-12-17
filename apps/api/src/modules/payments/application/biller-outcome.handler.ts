@@ -7,6 +7,7 @@ import type {
   PaymentOutcomeResult,
   PaymentOutcomeStatus,
   PaymentStatus,
+  PaymentUnknown,
 } from '@repo/contracts';
 import type { Clock } from '@repo/shared-kernel';
 
@@ -59,9 +60,10 @@ export class BillerOutcomeHandler
   }
 
   /**
-   * Records an uncertain read timeout without settling the hold or emitting
-   * an event. The holder keeps the reservation until a later confirmed or
-   * refused outcome resolves the payment through `applyBillerOutcome`.
+   * Records an uncertain read timeout without settling the hold and enqueues
+   * one processing notification event in the same transaction. The holder
+   * keeps the reservation until a later confirmed or refused outcome resolves
+   * the payment through `applyBillerOutcome`.
    */
   async recordTimeout(input: PaymentTimeoutInput): Promise<PaymentTimeoutResult> {
     const result = await this.transactions.run(async (tx) => {
@@ -145,6 +147,8 @@ export class BillerOutcomeHandler
           billerReference: payment.billerReference ?? null,
         },
       });
+
+      await tx.outbox.enqueue(this.unknownEnvelope(payment), tx.transaction);
 
       return {
         ...base,
@@ -426,6 +430,22 @@ export class BillerOutcomeHandler
         ...(payment.billerReference === undefined
           ? {}
           : { billerReference: payment.billerReference }),
+      },
+    };
+  }
+
+  private unknownEnvelope(payment: Payment): Envelope<PaymentUnknown> {
+    return {
+      messageId: `payment-unknown:${payment.id}`,
+      type: 'payment.unknown',
+      version: 1,
+      occurredAt: this.clock.now().toISOString(),
+      payload: {
+        paymentId: payment.id,
+        reference: payment.reference,
+        customerId: payment.customerId,
+        total: payment.total.toFixed(2),
+        reason: 'BILLER_TIMEOUT',
       },
     };
   }

@@ -556,7 +556,7 @@ describe('BillerOutcomeHandler', () => {
     });
   });
 
-  it('records a SENT_TO_BILLER timeout as UNKNOWN without settlement or outbox', async () => {
+  it('records a SENT_TO_BILLER timeout as UNKNOWN without settlement and enqueues one payment.unknown event', async () => {
     const { transactions, settlement, handler } = setup('SENT_TO_BILLER');
 
     const result = await handler.recordTimeout({
@@ -578,7 +578,19 @@ describe('BillerOutcomeHandler', () => {
       status: 'UNKNOWN',
       version: 3,
     });
-    expect(transactions.envelopes).toHaveLength(0);
+    expect(transactions.envelopes).toHaveLength(1);
+    expect(transactions.envelopes[0]?.envelope).toMatchObject({
+      messageId: 'payment-unknown:payment-1',
+      type: 'payment.unknown',
+      version: 1,
+      payload: {
+        paymentId: 'payment-1',
+        reference: 'PAY-1',
+        customerId: 'customer-1',
+        total: '100.00',
+        reason: 'BILLER_TIMEOUT',
+      },
+    });
     expect(settlement.captures).toHaveLength(0);
     expect(settlement.releases).toHaveLength(0);
     expect(transactions.auditEvents).toEqual([
@@ -614,6 +626,7 @@ describe('BillerOutcomeHandler', () => {
       version: 3,
     });
     expect(transactions.auditEvents).toHaveLength(0);
+    expect(transactions.envelopes).toHaveLength(0);
     expect(settlement.captures).toHaveLength(0);
     expect(settlement.releases).toHaveLength(0);
   });

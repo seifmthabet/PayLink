@@ -388,7 +388,10 @@ describe('Payment requery via RabbitMQ TTL wait queues (e2e)', () => {
        WHERE payload->>'paymentId' = $1`,
       [paymentId],
     );
-    expect(outbox).toEqual([{ type: 'payment.completed' }]);
+    expect(outbox).toEqual([
+      { type: 'payment.unknown' },
+      { type: 'payment.completed' },
+    ]);
 
     // Once the first re-query resolved the payment, later attempts are skipped.
     expect(statusRequests(stack, reference)).toBe(1);
@@ -481,10 +484,10 @@ describe('Payment requery via RabbitMQ TTL wait queues (e2e)', () => {
     expect(
       await rows(
         stack.observer,
-        `SELECT id FROM messaging.outbox_messages
+        `SELECT type FROM messaging.outbox_messages
          WHERE payload->>'paymentId' = $1`,
         [paymentId],
       ),
-    ).toHaveLength(0);
+    ).toEqual([{ type: 'payment.unknown' }]);
   });
 });

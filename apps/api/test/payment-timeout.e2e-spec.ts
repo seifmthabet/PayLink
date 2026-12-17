@@ -488,6 +488,23 @@ describe('ElectroCo payment timeout to UNKNOWN (e2e)', () => {
       );
       expect(audit).toEqual([
         {
+          action: 'fraud.account_limit.checked',
+          entity_id: accountId,
+          actor_id: null,
+          actor_type: 'SYSTEM',
+          reason: 'Daily account limit check passed',
+          details: {
+            accountId,
+            paymentId,
+            accountType: 'basic',
+            configuredLimit: '5000.00',
+            usedBeforeRequest: '0.00',
+            requestedAmount: '352.50',
+            remainingBeforeRequest: '5000.00',
+            currency: 'EGP',
+          },
+        },
+        {
           action: 'payment.outcome.applied',
           entity_id: paymentId,
           actor_id: null,
@@ -520,11 +537,11 @@ describe('ElectroCo payment timeout to UNKNOWN (e2e)', () => {
       expect(
         await rows(
           observer,
-          `SELECT id FROM messaging.outbox_messages
+          `SELECT type FROM messaging.outbox_messages
            WHERE payload->>'paymentId' = $1`,
           [paymentId],
         ),
-      ).toHaveLength(0);
+      ).toEqual([{ type: 'payment.unknown' }]);
 
       const counts = async () =>
         rows<{ name: string; count: string }>(
@@ -571,11 +588,11 @@ describe('ElectroCo payment timeout to UNKNOWN (e2e)', () => {
       expect(
         await rows(
           observer,
-          `SELECT id FROM messaging.outbox_messages
+          `SELECT type FROM messaging.outbox_messages
            WHERE payload->>'paymentId' = $1`,
           [paymentId],
         ),
-      ).toHaveLength(0);
+      ).toEqual([{ type: 'payment.unknown' }]);
 
       const detail = await request(app.getHttpServer())
         .get(`/v1/payments/${mockPayment.reference}`)
