@@ -1,6 +1,8 @@
 import type {
+  PaymentFailureCode,
   PaymentOutcome,
   PaymentOutcomeResult,
+  PaymentStatus,
 } from '@repo/contracts';
 import type {
   PaymentTimeoutInput,
@@ -36,17 +38,39 @@ export interface AgentPaymentCreationResult extends PaymentCreationResult {
   readonly commission: string;
 }
 
+export interface PaymentRefusalPayment {
+  readonly id: string;
+  readonly reference: string;
+  readonly billerCode: string;
+  readonly serviceCode: string;
+  readonly amount: string;
+  readonly fee: string;
+  readonly commission?: string;
+  readonly total: string;
+  readonly currency: string;
+  readonly status: PaymentStatus;
+  readonly failureCode: PaymentFailureCode;
+  readonly failureReason: string;
+  readonly billerReference: string | null;
+}
+
+export interface PaymentRefusalErrorBody {
+  readonly code: PaymentFailureCode;
+  readonly message: string;
+  readonly timestamp: string;
+  readonly payment: PaymentRefusalPayment;
+}
+
 export interface PaymentCreationHttpResponse {
-  readonly status: 200 | 202;
-  readonly body: PaymentCreationResult;
+  readonly status: 200 | 202 | 422;
+  readonly body: PaymentCreationResult | PaymentRefusalErrorBody;
 }
 
 export interface AgentPaymentErrorBody {
-  readonly statusCode: 422;
-  readonly code: string;
+  readonly code: PaymentFailureCode;
   readonly message: string;
   readonly timestamp: string;
-  readonly path: string;
+  readonly payment: PaymentRefusalPayment & { readonly commission: string };
 }
 
 export interface AgentPaymentCreationHttpResponse {

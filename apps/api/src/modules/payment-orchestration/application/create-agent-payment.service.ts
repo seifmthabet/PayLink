@@ -160,6 +160,21 @@ export class CreateAgentPaymentService {
             status: 'UNKNOWN',
             billerReference: null,
           }),
+          formatRefusalBody: (payment, service, refusal) => ({
+            id: payment.id,
+            reference: payment.reference,
+            billerCode: service.billerCode,
+            serviceCode: service.serviceCode,
+            amount: payment.amount.toFixed(2),
+            fee: payment.fee.toFixed(2),
+            commission: '0.00',
+            total: payment.total.toFixed(2),
+            currency: payment.amount.currency,
+            status: refusal.status,
+            failureCode: refusal.failureCode,
+            failureReason: refusal.failureReason,
+            billerReference: null,
+          }),
         });
       },
     });

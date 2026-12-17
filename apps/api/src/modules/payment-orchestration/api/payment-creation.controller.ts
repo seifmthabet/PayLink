@@ -29,7 +29,10 @@ import type { AuthenticatedUser } from '../../../common/auth/authenticated-user.
 import { Roles } from '../../../common/auth/roles.decorator.js';
 import { Role } from '../../../common/auth/roles.enum.js';
 import { CreatePaymentService } from '../application/create-payment.service.js';
-import type { PaymentCreationResult } from '../application/payment-creation.types.js';
+import type {
+  PaymentCreationResult,
+  PaymentRefusalErrorBody,
+} from '../application/payment-creation.types.js';
 import { requireIdempotencyKeyHeader } from './idempotency-header.js';
 import {
   createPaymentSchema,
@@ -144,7 +147,7 @@ export class PaymentCreationController {
     @Headers('Idempotency-Key') idempotencyKey: string | undefined,
     @Body({ schema: createPaymentSchema }) body: CreatePaymentBody,
     @Res({ passthrough: true }) response: Response,
-  ): Promise<PaymentCreationResult> {
+  ): Promise<PaymentCreationResult | PaymentRefusalErrorBody> {
     const key = requireIdempotencyKeyHeader(idempotencyKey);
 
     const result = await this.payments.createPayment(
