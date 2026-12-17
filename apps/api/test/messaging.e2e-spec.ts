@@ -32,6 +32,7 @@ import {
 } from './helpers/rabbitmq-testcontainer.js';
 
 const TEST_QUEUE = 'payment.requery.e2e-test';
+const EVENTS_TEST_QUEUE = 'notification.payment.e2e-test';
 
 describe('RabbitMQ Messaging (e2e)', () => {
   let app: INestApplication<App> | undefined;
@@ -79,6 +80,8 @@ describe('RabbitMQ Messaging (e2e)', () => {
       },
     });
     await verifierChannel.bindQueue(TEST_QUEUE, EXCHANGES.jobs, TEST_QUEUE);
+    await verifierChannel.assertQueue(EVENTS_TEST_QUEUE, { durable: true });
+    await verifierChannel.bindQueue(EVENTS_TEST_QUEUE, EXCHANGES.events, '#');
   });
 
   afterAll(async () => {
@@ -159,7 +162,7 @@ describe('RabbitMQ Messaging (e2e)', () => {
     const publisher = app!.get<EventPublisher>(EVENT_PUBLISHER);
     expect(publisher).toBeInstanceOf(RabbitMqEventPublisher);
 
-    await verifierChannel!.purgeQueue(QUEUES.notification);
+    await verifierChannel!.purgeQueue(EVENTS_TEST_QUEUE);
 
     const envelope: Envelope<PaymentCompleted> = {
       messageId: 'evt-e2e-1',
@@ -175,7 +178,7 @@ describe('RabbitMQ Messaging (e2e)', () => {
     };
 
     const received = new Promise<Envelope<PaymentCompleted>>((resolve) => {
-      void verifierChannel!.consume(QUEUES.notification, (msg) => {
+      void verifierChannel!.consume(EVENTS_TEST_QUEUE, (msg) => {
         if (!msg) {
           return;
         }

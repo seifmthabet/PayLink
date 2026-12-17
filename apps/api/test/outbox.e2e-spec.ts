@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import {
-  QUEUES,
+  EXCHANGES,
   type Envelope,
   type EventPublisher,
   type PaymentCompleted,
@@ -44,6 +44,8 @@ import {
   startRabbitMqTestBroker,
   type StartedRabbitMqTestBroker,
 } from './helpers/rabbitmq-testcontainer.js';
+
+const EVENTS_TEST_QUEUE = 'outbox.events.e2e-test';
 
 function createPaymentEnvelope(
   messageId = `evt-${randomUUID()}`,
@@ -186,6 +188,8 @@ describe('Transactional Outbox (e2e)', () => {
 
     verifierConnection = await connect(testBroker.amqpUrl);
     verifierChannel = await verifierConnection.createChannel();
+    await verifierChannel.assertQueue(EVENTS_TEST_QUEUE, { durable: true });
+    await verifierChannel.bindQueue(EVENTS_TEST_QUEUE, EXCHANGES.events, '#');
   });
 
   afterAll(async () => {
@@ -230,7 +234,7 @@ describe('Transactional Outbox (e2e)', () => {
 
   beforeEach(async () => {
     await db.delete(outboxMessages);
-    await verifierChannel!.purgeQueue(QUEUES.notification);
+    await verifierChannel!.purgeQueue(EVENTS_TEST_QUEUE);
   });
 
   it('publishes committed outbox events to RabbitMQ and marks them published', async () => {
@@ -240,7 +244,7 @@ describe('Transactional Outbox (e2e)', () => {
       await outboxWriter.enqueue(envelope, tx);
     });
 
-    const delivery = consumeMessages(verifierChannel!, QUEUES.notification, 1);
+    const delivery = consumeMessages(verifierChannel!, EVENTS_TEST_QUEUE, 1);
     const attempted = await outboxRelay.runOnce();
 
     expect(attempted).toBe(1);
@@ -276,7 +280,7 @@ describe('Transactional Outbox (e2e)', () => {
     const attempted = await outboxRelay.runOnce();
     expect(attempted).toBe(0);
 
-    const queued = await verifierChannel!.get(QUEUES.notification, {
+    const queued = await verifierChannel!.get(EVENTS_TEST_QUEUE, {
       noAck: true,
     });
     expect(queued).toBe(false);
@@ -331,7 +335,7 @@ describe('Transactional Outbox (e2e)', () => {
       .where(eq(outboxMessages.id, afterFailure.id));
     brokerUp = true;
 
-    const delivery = consumeMessages(verifierChannel!, QUEUES.notification, 1);
+    const delivery = consumeMessages(verifierChannel!, EVENTS_TEST_QUEUE, 1);
     await expect(relay.runOnce()).resolves.toBe(1);
     await expect(delivery).resolves.toEqual([envelope]);
 
@@ -396,7 +400,7 @@ describe('Transactional Outbox (e2e)', () => {
 
     const delivery = consumeMessages(
       verifierChannel!,
-      QUEUES.notification,
+      EVENTS_TEST_QUEUE,
       batchEnvelopes.length,
     );
     const [countA, countB] = await Promise.all([
@@ -605,7 +609,7 @@ describe('Transactional Outbox (e2e)', () => {
 
       const delivered = await consumeMessages(
         verifierChannel,
-        QUEUES.notification,
+        EVENTS_TEST_QUEUE,
         1,
         20_000,
       );

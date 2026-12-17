@@ -4,9 +4,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import {
   EXCHANGES,
-  QUEUES,
   type Envelope,
-  type EventPublisher,
   type PaymentCompleted,
 } from '@repo/contracts';
 import { connect, type Channel, type ChannelModel } from 'amqplib';
@@ -20,11 +18,13 @@ import {
 import { auditLog } from '../src/modules/audit/infrastructure/audit.schema.js';
 import { DATABASE_CONNECTION, type Database } from '../src/database/index.js';
 import {
-  EVENT_PUBLISHER,
   MESSAGE_CONSUMER,
   type MessageConsumer,
 } from '../src/messaging/index.js';
-import { DEAD_LETTER_QUEUES } from '../src/messaging/rabbitmq.topology.js';
+import {
+  DEAD_LETTER_EXCHANGE,
+  DEAD_LETTER_QUEUES,
+} from '../src/messaging/rabbitmq.topology.js';
 import {
   PROCESSED_MESSAGE_STORE,
   type ProcessedMessageStore,
@@ -38,6 +38,8 @@ import {
   startRabbitMqTestBroker,
   type StartedRabbitMqTestBroker,
 } from './helpers/rabbitmq-testcontainer.js';
+
+const CONSUMER_TEST_QUEUE = 'notification.payment.consumer-test';
 
 function createPaymentEnvelope(
   messageId = `evt-${randomUUID()}`,
@@ -79,7 +81,6 @@ describe('Idempotent RabbitMQ Consumers (e2e)', () => {
   let verifierConnection: ChannelModel | undefined;
   let verifierChannel: Channel | undefined;
   let db: Database;
-  let publisher: EventPublisher;
   let consumer: MessageConsumer;
   let processedStore: ProcessedMessageStore;
   let auditTxFactory: AuditTransactionFactory;
@@ -113,13 +114,19 @@ describe('Idempotent RabbitMQ Consumers (e2e)', () => {
     await app.init();
 
     db = app.get<Database>(DATABASE_CONNECTION);
-    publisher = app.get<EventPublisher>(EVENT_PUBLISHER);
     consumer = app.get<MessageConsumer>(MESSAGE_CONSUMER);
     processedStore = app.get<ProcessedMessageStore>(PROCESSED_MESSAGE_STORE);
     auditTxFactory = app.get<AuditTransactionFactory>(AUDIT_TRANSACTION_FACTORY);
 
     verifierConnection = await connect(testBroker.amqpUrl);
     verifierChannel = await verifierConnection.createChannel();
+    await verifierChannel.assertQueue(CONSUMER_TEST_QUEUE, {
+      durable: true,
+      arguments: {
+        'x-dead-letter-exchange': DEAD_LETTER_EXCHANGE,
+        'x-dead-letter-routing-key': DEAD_LETTER_QUEUES.notification,
+      },
+    });
   });
 
   afterAll(async () => {
@@ -157,7 +164,7 @@ describe('Idempotent RabbitMQ Consumers (e2e)', () => {
   });
 
   it('skips duplicate deliveries for the same (consumer_name, message_id) and executes business writes once', async () => {
-    await verifierChannel!.purgeQueue(QUEUES.notification);
+    await verifierChannel!.purgeQueue(CONSUMER_TEST_QUEUE);
 
     const envelope = createPaymentEnvelope(`evt-dup-${randomUUID()}`);
     const consumerName = `e2e-dup-consumer-${randomUUID().slice(0, 8)}`;
@@ -165,7 +172,7 @@ describe('Idempotent RabbitMQ Consumers (e2e)', () => {
 
     const subscription = await consumer.consume<PaymentCompleted>(
       {
-        queue: QUEUES.notification,
+        queue: CONSUMER_TEST_QUEUE,
         consumerName,
         deduplicationStore: processedStore,
         prefetch: 2,
@@ -183,13 +190,22 @@ describe('Idempotent RabbitMQ Consumers (e2e)', () => {
     );
 
     try {
-      await Promise.all([
-        publisher.publish(envelope),
-        publisher.publish(envelope),
-      ]);
+      const payload = Buffer.from(JSON.stringify(envelope), 'utf8');
+      verifierChannel!.sendToQueue(CONSUMER_TEST_QUEUE, payload, {
+        persistent: true,
+        contentType: 'application/json',
+        messageId: envelope.messageId,
+        type: envelope.type,
+      });
+      verifierChannel!.sendToQueue(CONSUMER_TEST_QUEUE, payload, {
+        persistent: true,
+        contentType: 'application/json',
+        messageId: envelope.messageId,
+        type: envelope.type,
+      });
 
       await waitFor(async () => {
-        const info = await verifierChannel!.checkQueue(QUEUES.notification);
+        const info = await verifierChannel!.checkQueue(CONSUMER_TEST_QUEUE);
         const rows = await db
           .select()
           .from(processedMessages)
@@ -213,7 +229,7 @@ describe('Idempotent RabbitMQ Consumers (e2e)', () => {
         .where(eq(auditLog.entityId, envelope.payload.paymentId));
       expect(auditRows).toHaveLength(1);
 
-      const queueState = await verifierChannel!.checkQueue(QUEUES.notification);
+      const queueState = await verifierChannel!.checkQueue(CONSUMER_TEST_QUEUE);
       expect(queueState.messageCount).toBe(0);
     } finally {
       await subscription.cancel();
@@ -342,7 +358,7 @@ describe('Idempotent RabbitMQ Consumers (e2e)', () => {
   });
 
   it('routes malformed poison messages immediately to DLQ and exhausted retries to DLQ', async () => {
-    await verifierChannel!.purgeQueue(QUEUES.notification);
+    await verifierChannel!.purgeQueue(CONSUMER_TEST_QUEUE);
     await verifierChannel!.purgeQueue(DEAD_LETTER_QUEUES.notification);
 
     const consumerName = `e2e-dlq-consumer-${randomUUID().slice(0, 8)}`;
@@ -350,7 +366,7 @@ describe('Idempotent RabbitMQ Consumers (e2e)', () => {
 
     const subscription = await consumer.consume<PaymentCompleted>(
       {
-        queue: QUEUES.notification,
+        queue: CONSUMER_TEST_QUEUE,
         consumerName,
         deduplicationStore: processedStore,
         maxRetries: 1,
@@ -377,16 +393,19 @@ describe('Idempotent RabbitMQ Consumers (e2e)', () => {
 
     try {
       // 1. Poison non-JSON payload -> immediate DLQ without invoking handler
-      verifierChannel!.publish(
-        EXCHANGES.events,
-        'payment.completed',
+      verifierChannel!.sendToQueue(
+        CONSUMER_TEST_QUEUE,
         Buffer.from('not-valid-json', 'utf8'),
         { persistent: true },
       );
 
       // 2. Valid envelope whose handler keeps failing -> 1 delayed retry, then DLQ
       const failingEnvelope = createPaymentEnvelope(`evt-dlq-${randomUUID()}`);
-      await publisher.publish(failingEnvelope);
+      verifierChannel!.sendToQueue(
+        CONSUMER_TEST_QUEUE,
+        Buffer.from(JSON.stringify(failingEnvelope), 'utf8'),
+        { persistent: true, contentType: 'application/json' },
+      );
 
       await waitFor(
         () => (dlqMessages.length >= 2 ? dlqMessages : undefined),

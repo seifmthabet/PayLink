@@ -2,6 +2,7 @@ import type {
   Envelope,
   PaymentCompleted,
   PaymentFailed,
+  PaymentUnknown,
 } from '@repo/contracts';
 import { EntityNotFoundError } from '../../../common/errors/domain.error.js';
 import {
@@ -14,10 +15,11 @@ import {
 } from './notification-templates.js';
 
 describe('notification templates', () => {
-  it('defines templates keyed by payment.completed and payment.failed events', () => {
+  it('defines templates keyed by payment.completed, payment.failed, and payment.unknown events', () => {
     expect(Object.keys(NOTIFICATION_TEMPLATES).sort()).toEqual([
       'payment.completed',
       'payment.failed',
+      'payment.unknown',
     ]);
 
     const completedTemplates =
@@ -30,6 +32,13 @@ describe('notification templates', () => {
 
     const failedTemplates = getNotificationTemplatesForEvent('payment.failed');
     expect(failedTemplates.map((template) => template.channel).sort()).toEqual([
+      'email',
+      'push',
+      'sms',
+    ]);
+
+    const unknownTemplates = getNotificationTemplatesForEvent('payment.unknown');
+    expect(unknownTemplates.map((template) => template.channel).sort()).toEqual([
       'email',
       'push',
       'sms',
@@ -135,6 +144,44 @@ describe('notification templates', () => {
     );
     expect(pushWithoutReason.message).toBe(
       'Payment PAY-1003 of 50.00 EGP failed.',
+    );
+  });
+
+  it('renders SMS, email, and push processing notifications from a PaymentUnknown envelope', () => {
+    const envelope: Envelope<PaymentUnknown> = {
+      messageId: 'payment-unknown:pay-4',
+      type: 'payment.unknown',
+      version: 1,
+      occurredAt: '2026-12-09T12:10:00.000Z',
+      payload: {
+        paymentId: 'pay-4',
+        reference: 'PAY-1004',
+        customerId: 'cust-1',
+        total: '200.00',
+        reason: 'BILLER_TIMEOUT',
+      },
+    };
+
+    const sms = renderNotificationFromEnvelope(envelope, 'sms');
+    expect(sms).toEqual({
+      templateCode: 'PAYMENT_UNKNOWN_SMS',
+      eventType: 'payment.unknown',
+      channel: 'sms',
+      title: 'Payment Processing',
+      message:
+        'PayLink: Payment PAY-1004 of 200.00 EGP is being processed. We will notify you once the biller confirms.',
+    });
+
+    const email = renderNotificationFromEnvelope(envelope, 'email');
+    expect(email.templateCode).toBe('PAYMENT_UNKNOWN_EMAIL');
+    expect(email.title).toContain('PAY-1004');
+    expect(email.message).toContain('200.00 EGP');
+
+    const push = renderNotificationFromEnvelope(envelope, 'push');
+    expect(push.templateCode).toBe('PAYMENT_UNKNOWN_PUSH');
+    expect(push.title).toBe('Payment Processing');
+    expect(push.message).toBe(
+      'Payment PAY-1004 of 200.00 EGP is being processed.',
     );
   });
 });
