@@ -47,6 +47,7 @@ import {
 import {
   PAYMENT_QUERY_PORT,
   type PaymentQueryPort,
+  RECONCILIATION_PAYMENT_PORT,
 } from './application/payment-query.port.js';
 import { GetPaymentByReferenceService } from './application/get-payment-by-reference.service.js';
 import {
@@ -60,6 +61,7 @@ import { DrizzleIdempotencyStore } from './infrastructure/drizzle-idempotency.st
 import { DrizzlePaymentCreationTransaction } from './infrastructure/drizzle-payment-creation.transaction.js';
 import { DrizzlePaymentOutcomeTransaction } from './infrastructure/drizzle-payment-outcome.transaction.js';
 import { DrizzlePaymentQueryAdapter } from './infrastructure/drizzle-payment-query.adapter.js';
+import { DrizzleReconciliationPaymentAdapter } from './infrastructure/drizzle-reconciliation-payment.adapter.js';
 import { NestBillerOutcomeLogger } from './infrastructure/nest-biller-outcome.logger.js';
 import {
   PAYMENT_LIMIT_USAGE_PORT,
@@ -83,6 +85,11 @@ const CLOCK = Symbol('CLOCK');
     { provide: IDEMPOTENCY_STORE, useExisting: DrizzleIdempotencyStore },
     DrizzlePaymentQueryAdapter,
     { provide: PAYMENT_QUERY_PORT, useExisting: DrizzlePaymentQueryAdapter },
+    DrizzleReconciliationPaymentAdapter,
+    {
+      provide: RECONCILIATION_PAYMENT_PORT,
+      useExisting: DrizzleReconciliationPaymentAdapter,
+    },
     {
       provide: ApplyBillerCallbackService,
       useFactory: (
@@ -183,6 +190,7 @@ const CLOCK = Symbol('CLOCK');
     PAYMENT_OUTCOME_HANDLER,
     PAYMENT_QUERY_PORT,
     PAYMENT_LIMIT_USAGE_PORT,
+    RECONCILIATION_PAYMENT_PORT,
   ],
 })
 export class PaymentsModule {}

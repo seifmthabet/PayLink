@@ -97,6 +97,10 @@ class FakeCatalog implements CatalogQueryPort {
     return biller;
   }
 
+  async findBillerByCode(): Promise<BillerIdentityView | null> {
+    return null;
+  }
+
   async findActivePayableService(): Promise<null> {
     return null;
   }

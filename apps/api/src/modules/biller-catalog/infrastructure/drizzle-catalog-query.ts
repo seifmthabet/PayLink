@@ -120,6 +120,22 @@ export class DrizzleCatalogQuery implements CatalogQueryPort {
     return biller ?? null;
   }
 
+  async findBillerByCode(code: string): Promise<BillerIdentityView | null> {
+    // Includes disabled billers so historical settlement reconciliation still works.
+    const [biller] = await this.db
+      .select({
+        id: billers.id,
+        code: billers.code,
+        name: billers.name,
+        isActive: billers.isActive,
+      })
+      .from(billers)
+      .where(eq(billers.code, code))
+      .limit(1);
+
+    return biller ?? null;
+  }
+
   async findActivePayableService(
     serviceId: string,
   ): Promise<PayableServiceView | null> {

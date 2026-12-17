@@ -80,6 +80,11 @@ export interface CatalogQueryPort {
    */
   findBillerById(id: string): Promise<BillerIdentityView | null>;
   /**
+   * Historical read: the biller's current identity by code, including disabled
+   * billers. Returns `null` only when the code does not resolve at all.
+   */
+  findBillerByCode(code: string): Promise<BillerIdentityView | null>;
+  /**
    * A service that can take new payments: the service AND its biller are
    * active. Returns `null` for an unknown, disabled or hidden service.
    */

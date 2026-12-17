@@ -37,12 +37,27 @@ export interface SettlementFileIngestor {
   ingest(input: SettlementFileRequest): Promise<SettlementFileReceipt>;
 }
 
+export interface SettlementFileWithItems {
+  readonly id: string;
+  readonly billerCode: SettlementBillerCode;
+  readonly businessDate: string;
+  readonly fileName: string;
+  readonly items: readonly SettlementItemInput[];
+}
+
 export interface SettlementFileStore {
   hasFileForDate(
     billerCode: SettlementBillerCode,
     businessDate: string,
   ): Promise<boolean>;
   ingest(input: SettlementFileInput): Promise<SettlementFileReceipt>;
+  listItemsForDate(
+    billerCode: SettlementBillerCode,
+    businessDate: string,
+  ): Promise<readonly SettlementItemInput[]>;
+  listFilesForDate(
+    businessDate: string,
+  ): Promise<readonly SettlementFileWithItems[]>;
 }
 
 export interface SettlementIngestionOptions {

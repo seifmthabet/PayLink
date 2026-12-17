@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { Inject, Injectable } from '@nestjs/common';
 import { AUDIT_TRANSACTION_FACTORY } from '../../audit/index.js';
 import type { AuditTransactionFactory } from '../../audit/index.js';
@@ -8,7 +8,9 @@ import type {
   SettlementFileInput,
   SettlementFileReceipt,
   SettlementFileStore,
+  SettlementFileWithItems,
 } from '../application/settlement-file.port.js';
+import type { SettlementItemInput } from '../../biller-integration/index.js';
 import {
   reconciliationItems,
   settlementFiles,
@@ -37,6 +39,111 @@ export class DrizzleSettlementFileStore implements SettlementFileStore {
       )
       .limit(1);
     return file !== undefined;
+  }
+
+  async listItemsForDate(
+    billerCode: SettlementBillerCode,
+    businessDate: string,
+  ): Promise<readonly SettlementItemInput[]> {
+    const files = await this.db
+      .select({ id: settlementFiles.id })
+      .from(settlementFiles)
+      .where(
+        and(
+          eq(settlementFiles.billerCode, billerCode),
+          eq(settlementFiles.businessDate, businessDate),
+        ),
+      )
+      .orderBy(desc(settlementFiles.receivedAt))
+      .limit(1);
+
+    if (!files[0]) return [];
+
+    const rows = await this.db
+      .select({
+        reference: reconciliationItems.reference,
+        billerReference: reconciliationItems.billerReference,
+        accountReference: reconciliationItems.accountReference,
+        amount: reconciliationItems.amount,
+        status: reconciliationItems.status,
+        settledAt: reconciliationItems.settledAt,
+      })
+      .from(reconciliationItems)
+      .where(eq(reconciliationItems.settlementFileId, files[0].id));
+
+    return rows.map((row) => ({
+      reference: row.reference,
+      billerReference: row.billerReference,
+      accountReference: row.accountReference,
+      amount: row.amount,
+      status: row.status as 'PAID' | 'REFUSED',
+      settledAt: row.settledAt.toISOString(),
+    }));
+  }
+
+  async listFilesForDate(
+    businessDate: string,
+  ): Promise<readonly SettlementFileWithItems[]> {
+    const files = await this.db
+      .select({
+        id: settlementFiles.id,
+        billerCode: settlementFiles.billerCode,
+        businessDate: settlementFiles.businessDate,
+        fileName: settlementFiles.fileName,
+      })
+      .from(settlementFiles)
+      .where(eq(settlementFiles.businessDate, businessDate))
+      .orderBy(desc(settlementFiles.receivedAt));
+
+    if (files.length === 0) return [];
+
+    const latestByBiller = new Map<string, (typeof files)[number]>();
+    for (const file of files) {
+      if (!latestByBiller.has(file.billerCode)) {
+        latestByBiller.set(file.billerCode, file);
+      }
+    }
+
+    const selectedFiles = [...latestByBiller.values()];
+    const itemRows = await this.db
+      .select({
+        settlementFileId: reconciliationItems.settlementFileId,
+        reference: reconciliationItems.reference,
+        billerReference: reconciliationItems.billerReference,
+        accountReference: reconciliationItems.accountReference,
+        amount: reconciliationItems.amount,
+        status: reconciliationItems.status,
+        settledAt: reconciliationItems.settledAt,
+      })
+      .from(reconciliationItems)
+      .where(
+        inArray(
+          reconciliationItems.settlementFileId,
+          selectedFiles.map((file) => file.id),
+        ),
+      );
+
+    const itemsByFileId = new Map<string, SettlementItemInput[]>();
+    for (const row of itemRows) {
+      const list = itemsByFileId.get(row.settlementFileId) ?? [];
+      list.push({
+        reference: row.reference,
+        billerReference: row.billerReference,
+        accountReference: row.accountReference,
+        amount: row.amount,
+        status: row.status as 'PAID' | 'REFUSED',
+        settledAt: row.settledAt.toISOString(),
+      });
+      itemsByFileId.set(row.settlementFileId, list);
+    }
+
+    return selectedFiles.map((file) => ({
+      id: file.id,
+      billerCode: file.billerCode,
+      businessDate: file.businessDate,
+      fileName: file.fileName,
+      items: itemsByFileId.get(file.id) ?? [],
+    }));
   }
 
   async ingest(input: SettlementFileInput): Promise<SettlementFileReceipt> {

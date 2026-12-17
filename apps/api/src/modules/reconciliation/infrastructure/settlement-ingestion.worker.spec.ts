@@ -33,6 +33,8 @@ describe('SettlementIngestionWorker', () => {
     const store: SettlementFileStore = {
       hasFileForDate,
       ingest: vi.fn(),
+      listItemsForDate: vi.fn(),
+      listFilesForDate: vi.fn(),
     };
     const items = [
       {
@@ -92,6 +94,8 @@ describe('SettlementIngestionWorker', () => {
     const store: SettlementFileStore = {
       hasFileForDate,
       ingest: vi.fn(),
+      listItemsForDate: vi.fn(),
+      listFilesForDate: vi.fn(),
     };
     const alphaFetch = vi.fn();
     const betaFetch = vi.fn().mockRejectedValue(new Error('down'));

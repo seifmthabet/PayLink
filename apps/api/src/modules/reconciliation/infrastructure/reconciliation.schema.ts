@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   date,
   index,
@@ -78,5 +79,68 @@ export const reconciliationItems = reconciliationSchema.table(
       table.reference,
     ),
     index('reconciliation_items_reference_idx').on(table.reference),
+  ],
+);
+
+export const reconciliationDifferences = reconciliationSchema.table(
+  'reconciliation_differences',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    businessDate: date('business_date', { mode: 'string' }).notNull(),
+    billerCode: varchar('biller_code', { length: 32 }).notNull(),
+    settlementFileId: uuid('settlement_file_id').references(
+      () => settlementFiles.id,
+      { onDelete: 'set null' },
+    ),
+    paymentReference: varchar('payment_reference', { length: 200 }).notNull(),
+    differenceType: varchar('difference_type', { length: 32 }).notNull(),
+    payLinkStatus: varchar('pay_link_status', { length: 24 }),
+    settlementStatus: varchar('settlement_status', { length: 24 }),
+    payLinkAmount: numeric('pay_link_amount', { precision: 19, scale: 2 }),
+    billerAmount: numeric('biller_amount', { precision: 19, scale: 2 }),
+    supportFlagged: boolean('support_flagged').notNull().default(false),
+    failedButListed: boolean('failed_but_listed').notNull().default(false),
+    status: varchar('status', { length: 24 }).notNull().default('unreviewed'),
+    notes: text('notes'),
+    reviewedBy: varchar('reviewed_by', { length: 200 }),
+    reviewedAt: timestamp('reviewed_at', {
+      withTimezone: true,
+      mode: 'date',
+    }),
+    createdAt: timestamp('created_at', {
+      withTimezone: true,
+      mode: 'date',
+    })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', {
+      withTimezone: true,
+      mode: 'date',
+    })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check(
+      'reconciliation_differences_type_check',
+      sql`${table.differenceType} IN ('STATUS_MISMATCH', 'AMOUNT_MISMATCH', 'MISSING_AT_BILLER', 'MISSING_IN_PAYLINK')`,
+    ),
+    check(
+      'reconciliation_differences_status_check',
+      sql`${table.status} IN ('unreviewed', 'reviewed', 'resolved')`,
+    ),
+    uniqueIndex('reconciliation_differences_date_biller_ref_uq').on(
+      table.businessDate,
+      table.billerCode,
+      table.paymentReference,
+    ),
+    index('reconciliation_differences_status_created_idx').on(
+      table.status,
+      table.createdAt,
+    ),
+    index('reconciliation_differences_date_biller_idx').on(
+      table.businessDate,
+      table.billerCode,
+    ),
   ],
 );
