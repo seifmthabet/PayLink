@@ -555,4 +555,118 @@ describe('BillerOutcomeHandler', () => {
       message: 'payment.outcome.applied',
     });
   });
+
+  it('records a SENT_TO_BILLER timeout as UNKNOWN without settlement or outbox', async () => {
+    const { transactions, settlement, handler } = setup('SENT_TO_BILLER');
+
+    const result = await handler.recordTimeout({
+      paymentId: 'payment-1',
+      reference: 'PAY-1',
+    });
+
+    expect(result).toEqual({
+      paymentId: 'payment-1',
+      reference: 'PAY-1',
+      disposition: 'APPLIED',
+      reason: 'UNKNOWN',
+      previousStatus: 'SENT_TO_BILLER',
+      currentStatus: 'UNKNOWN',
+      version: 3,
+    });
+    expect(transactions.runs).toBe(1);
+    expect(transactions.repository.records.get('payment-1')).toMatchObject({
+      status: 'UNKNOWN',
+      version: 3,
+    });
+    expect(transactions.envelopes).toHaveLength(0);
+    expect(settlement.captures).toHaveLength(0);
+    expect(settlement.releases).toHaveLength(0);
+    expect(transactions.auditEvents).toEqual([
+      expect.objectContaining({
+        action: 'payment.outcome.applied',
+        entityType: 'payment',
+        entityId: 'payment-1',
+        actorType: 'SYSTEM',
+        details: expect.objectContaining({
+          outcomeStatus: 'UNKNOWN',
+          source: 'SYNC',
+          previousStatus: 'SENT_TO_BILLER',
+          currentStatus: 'UNKNOWN',
+          version: 3,
+          appliedTransitions: 1,
+        }),
+      }),
+    ]);
+  });
+
+  it('treats recording a timeout for an already UNKNOWN payment as a no-op', async () => {
+    const { transactions, settlement, handler } = setup('UNKNOWN');
+
+    const result = await handler.recordTimeout({
+      paymentId: 'payment-1',
+      reference: 'PAY-1',
+    });
+
+    expect(result).toMatchObject({
+      disposition: 'IGNORED',
+      reason: 'ALREADY_UNKNOWN',
+      currentStatus: 'UNKNOWN',
+      version: 3,
+    });
+    expect(transactions.auditEvents).toHaveLength(0);
+    expect(settlement.captures).toHaveLength(0);
+    expect(settlement.releases).toHaveLength(0);
+  });
+
+  it.each<PaymentStatus>(['COMPLETED', 'FAILED', 'REFUNDED'])(
+    'never downgrades a %s payment to UNKNOWN',
+    async (status) => {
+      const { transactions, settlement, handler } = setup(status);
+
+      const result = await handler.recordTimeout({
+        paymentId: 'payment-1',
+        reference: 'PAY-1',
+      });
+
+      expect(result).toMatchObject({
+        disposition: 'REJECTED',
+        reason: 'ILLEGAL_TRANSITION',
+        currentStatus: status,
+      });
+      expect(transactions.auditEvents).toHaveLength(0);
+      expect(settlement.captures).toHaveLength(0);
+      expect(settlement.releases).toHaveLength(0);
+    },
+  );
+
+  it('rejects a timeout for a missing payment', async () => {
+    const { handler } = setup(null);
+
+    const result = await handler.recordTimeout({
+      paymentId: 'payment-1',
+      reference: 'PAY-1',
+    });
+
+    expect(result).toMatchObject({
+      disposition: 'REJECTED',
+      reason: 'NOT_FOUND',
+    });
+  });
+
+  it('rejects a timeout whose save loses its version guard', async () => {
+    const { transactions, handler } = setup('SENT_TO_BILLER');
+    transactions.repository.failNextSave = true;
+
+    const result = await handler.recordTimeout({
+      paymentId: 'payment-1',
+      reference: 'PAY-1',
+    });
+
+    expect(result).toMatchObject({
+      disposition: 'REJECTED',
+      reason: 'VERSION_CONFLICT',
+    });
+    expect(transactions.auditEvents).toHaveLength(0);
+  });
+
 });

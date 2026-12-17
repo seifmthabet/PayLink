@@ -20,10 +20,13 @@ import type { Payment } from '../domain/payment.js';
 import { PaymentTrigger } from '../domain/payment-trigger.js';
 import type {
   BillerOutcomeLogger,
+  BillerTimeoutRecorder,
   BillerCallbackEvent,
   BillerOutcomeSettlement,
   PaymentOutcomeTransactionContext,
   PaymentOutcomeTransactionPort,
+  PaymentTimeoutInput,
+  PaymentTimeoutResult,
 } from './biller-outcome.port.js';
 
 const SYSTEM_ACTOR = 'system:biller-outcome';
@@ -41,7 +44,9 @@ class DuplicateBillerCallbackError extends Error {}
  * 5. settle the hold, audit and enqueue the outbox event in the same
  *    transaction.
  */
-export class BillerOutcomeHandler implements PaymentOutcomePort {
+export class BillerOutcomeHandler
+  implements PaymentOutcomePort, BillerTimeoutRecorder
+{
   constructor(
     private readonly transactions: PaymentOutcomeTransactionPort,
     private readonly settlement: BillerOutcomeSettlement,
@@ -51,6 +56,114 @@ export class BillerOutcomeHandler implements PaymentOutcomePort {
 
   async handleOutcome(outcome: PaymentOutcome): Promise<void> {
     await this.applyBillerOutcome(outcome);
+  }
+
+  /**
+   * Records an uncertain read timeout without settling the hold or emitting
+   * an event. The holder keeps the reservation until a later confirmed or
+   * refused outcome resolves the payment through `applyBillerOutcome`.
+   */
+  async recordTimeout(input: PaymentTimeoutInput): Promise<PaymentTimeoutResult> {
+    const result = await this.transactions.run(async (tx) => {
+      const payment = await tx.payments.findByIdForUpdate(input.paymentId);
+
+      if (!payment) {
+        return {
+          paymentId: input.paymentId,
+          reference: input.reference,
+          disposition: 'REJECTED' as const,
+          reason: 'NOT_FOUND' as const,
+        };
+      }
+
+      const previousStatus = payment.status;
+      const base = {
+        paymentId: payment.id,
+        reference: payment.reference,
+        previousStatus,
+        currentStatus: previousStatus,
+        version: payment.version,
+      };
+
+      if (previousStatus === 'UNKNOWN') {
+        return {
+          ...base,
+          disposition: 'IGNORED' as const,
+          reason: 'ALREADY_UNKNOWN' as const,
+        };
+      }
+
+      if (previousStatus !== 'SENT_TO_BILLER') {
+        return {
+          ...base,
+          disposition: 'REJECTED' as const,
+          reason: 'ILLEGAL_TRANSITION' as const,
+        };
+      }
+
+      const transition = payment.apply(PaymentTrigger.BILLER_TIMEOUT, {
+        actorId: SYSTEM_ACTOR,
+        metadata: { source: 'SYNC' },
+      });
+
+      if (!transition.applied) {
+        return {
+          ...base,
+          disposition: 'REJECTED' as const,
+          reason: 'ILLEGAL_TRANSITION' as const,
+        };
+      }
+
+      const saved = await tx.payments.save(payment, {
+        version: base.version,
+        status: previousStatus,
+      });
+
+      if (!saved) {
+        return {
+          ...base,
+          disposition: 'REJECTED' as const,
+          reason: 'VERSION_CONFLICT' as const,
+        };
+      }
+
+      await tx.audit.record({
+        action: 'payment.outcome.applied',
+        entityType: 'payment',
+        entityId: payment.id,
+        actorId: null,
+        actorType: 'SYSTEM',
+        reason: null,
+        correlationId: payment.id,
+        details: {
+          outcomeStatus: 'UNKNOWN',
+          source: 'SYNC',
+          previousStatus,
+          currentStatus: payment.status,
+          version: payment.version,
+          appliedTransitions: 1,
+          billerReference: payment.billerReference ?? null,
+        },
+      });
+
+      return {
+        ...base,
+        disposition: 'APPLIED' as const,
+        reason: 'UNKNOWN' as const,
+        currentStatus: payment.status,
+        version: payment.version,
+      };
+    });
+
+    if (result.disposition === 'APPLIED') {
+      this.logger.info('payment.timeout.recorded', { ...result });
+    } else if (result.disposition === 'IGNORED') {
+      this.logger.warn('payment.timeout.ignored', { ...result });
+    } else {
+      this.logger.error('payment.timeout.rejected', { ...result });
+    }
+
+    return result;
   }
 
   async applyBillerOutcome(

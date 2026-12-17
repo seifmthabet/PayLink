@@ -41,9 +41,12 @@ export {
   type BillerCallbackEventRepository,
   type BillerOutcomeLogger,
   type BillerOutcomeSettlement,
+  type BillerTimeoutRecorder,
   type PaymentOutcomeRepository,
   type PaymentOutcomeTransactionContext,
   type PaymentOutcomeTransactionPort,
+  type PaymentTimeoutInput,
+  type PaymentTimeoutResult,
 } from './application/biller-outcome.port.js';
 export { IdempotencyService } from './application/idempotency.service.js';
 export type {
