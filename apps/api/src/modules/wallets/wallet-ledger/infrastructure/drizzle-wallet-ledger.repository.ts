@@ -578,118 +578,130 @@ export class DrizzleWalletLedgerRepository
     }));
   }
 
-  async holdFunds(input: HoldFundsInput): Promise<HoldView> {
-    if (!this.auditFactory)
+  async holdFunds(
+    input: HoldFundsInput,
+    options?: WalletHoldTransaction,
+  ): Promise<HoldView> {
+    const auditFactory = this.auditFactory;
+    if (!auditFactory)
       throw new Error('Audit transaction factory is not configured.');
     try {
-      return await this.db.transaction(async (tx) => {
-        await this.lockWallets(tx, [input.walletId]);
-
-        const [existing] = await tx
-          .select()
-          .from(walletHolds)
-          .where(eq(walletHolds.paymentId, input.paymentId));
-        if (existing) {
-          assertHoldReplayAmount(existing.amount, input.amount);
-          if (existing.walletId !== input.walletId) {
-            throw new ConflictDomainError(
-              'This payment is already held by another wallet.',
-              'HOLD_WALLET_MISMATCH',
-            );
-          }
-          return toHoldView(existing);
-        }
-
-        const [balance] = await tx
-          .select({
-            insufficient: sql<boolean>`coalesce(sum(${ledgerEntries.amount}), 0) < ${input.amount}::numeric`,
-          })
-          .from(ledgerEntries)
-          .where(
-            sql`${ledgerEntries.walletId} = ${input.walletId} AND ${ledgerEntries.bucket} = 'AVAILABLE'`,
-          );
-        if (balance?.insufficient ?? true) {
-          throw new DomainValidationError(
-            'The wallet has insufficient available funds.',
-            'INSUFFICIENT_FUNDS',
-          );
-        }
-
-        const [hold] = await tx
-          .insert(walletHolds)
-          .values({
-            walletId: input.walletId,
-            paymentId: input.paymentId,
-            amount: input.amount,
-          })
-          .onConflictDoNothing({ target: walletHolds.paymentId })
-          .returning();
-
-        if (!hold) {
-          const [raced] = await tx
-            .select()
-            .from(walletHolds)
-            .where(eq(walletHolds.paymentId, input.paymentId));
-          if (!raced) throw new Error('Conflicting hold could not be loaded.');
-          assertHoldReplayAmount(raced.amount, input.amount);
-          if (raced.walletId !== input.walletId)
-            throw new ConflictDomainError(
-              'This payment is already held by another wallet.',
-              'HOLD_WALLET_MISMATCH',
-            );
-          return toHoldView(raced);
-        }
-
-        const [transaction] = await tx
-          .insert(ledgerTransactions)
-          .values({
-            reference: `hold:${input.paymentId}`,
-            description: 'Hold funds for payment',
-          })
-          .returning();
-        if (!transaction)
-          throw new Error('Hold ledger transaction was not created.');
-        await tx.insert(ledgerEntries).values([
-          {
-            ledgerTransactionId: transaction.id,
-            walletId: input.walletId,
-            amount: `-${input.amount}`,
-            bucket: 'AVAILABLE',
-            entryType: 'HOLD',
-            holdId: hold.id,
-            paymentId: input.paymentId,
-          },
-          {
-            ledgerTransactionId: transaction.id,
-            walletId: input.walletId,
-            amount: input.amount,
-            bucket: 'HELD',
-            entryType: 'HOLD',
-            holdId: hold.id,
-            paymentId: input.paymentId,
-          },
-        ]);
-        await this.auditFactory!.forTransaction(tx).record({
-          action: 'wallet.hold.succeeded',
-          entityType: 'hold',
-          entityId: hold.id,
-          actorId: input.actorId,
-          actorType:
-            input.actorType ??
-            (input.actorId.startsWith('system:') ? 'SYSTEM' : 'USER'),
-          reason: input.reason?.trim() || null,
-          correlationId: input.correlationId ?? input.paymentId,
-          details: {
-            paymentId: input.paymentId,
-            walletId: input.walletId,
-            amount: input.amount,
-          },
-        });
-        return toHoldView(hold);
-      });
+      return await this.runInTransaction(options?.transaction, (tx) =>
+        this.holdFundsInTransaction(tx, input, auditFactory),
+      );
     } catch (error) {
       throw mapLedgerWriteError(error);
     }
+  }
+
+  private async holdFundsInTransaction(
+    tx: DatabaseExecutor,
+    input: HoldFundsInput,
+    auditFactory: AuditTransactionFactory,
+  ): Promise<HoldView> {
+    await this.lockWallets(tx, [input.walletId]);
+
+    const [existing] = await tx
+      .select()
+      .from(walletHolds)
+      .where(eq(walletHolds.paymentId, input.paymentId));
+    if (existing) {
+      assertHoldReplayAmount(existing.amount, input.amount);
+      if (existing.walletId !== input.walletId) {
+        throw new ConflictDomainError(
+          'This payment is already held by another wallet.',
+          'HOLD_WALLET_MISMATCH',
+        );
+      }
+      return toHoldView(existing);
+    }
+
+    const [balance] = await tx
+      .select({
+        insufficient: sql<boolean>`coalesce(sum(${ledgerEntries.amount}), 0) < ${input.amount}::numeric`,
+      })
+      .from(ledgerEntries)
+      .where(
+        sql`${ledgerEntries.walletId} = ${input.walletId} AND ${ledgerEntries.bucket} = 'AVAILABLE'`,
+      );
+    if (balance?.insufficient ?? true) {
+      throw new DomainValidationError(
+        'The wallet has insufficient available funds.',
+        'INSUFFICIENT_FUNDS',
+      );
+    }
+
+    const [hold] = await tx
+      .insert(walletHolds)
+      .values({
+        walletId: input.walletId,
+        paymentId: input.paymentId,
+        amount: input.amount,
+      })
+      .onConflictDoNothing({ target: walletHolds.paymentId })
+      .returning();
+
+    if (!hold) {
+      const [raced] = await tx
+        .select()
+        .from(walletHolds)
+        .where(eq(walletHolds.paymentId, input.paymentId));
+      if (!raced) throw new Error('Conflicting hold could not be loaded.');
+      assertHoldReplayAmount(raced.amount, input.amount);
+      if (raced.walletId !== input.walletId)
+        throw new ConflictDomainError(
+          'This payment is already held by another wallet.',
+          'HOLD_WALLET_MISMATCH',
+        );
+      return toHoldView(raced);
+    }
+
+    const [transaction] = await tx
+      .insert(ledgerTransactions)
+      .values({
+        reference: `hold:${input.paymentId}`,
+        description: 'Hold funds for payment',
+      })
+      .returning();
+    if (!transaction)
+      throw new Error('Hold ledger transaction was not created.');
+    await tx.insert(ledgerEntries).values([
+      {
+        ledgerTransactionId: transaction.id,
+        walletId: input.walletId,
+        amount: `-${input.amount}`,
+        bucket: 'AVAILABLE',
+        entryType: 'HOLD',
+        holdId: hold.id,
+        paymentId: input.paymentId,
+      },
+      {
+        ledgerTransactionId: transaction.id,
+        walletId: input.walletId,
+        amount: input.amount,
+        bucket: 'HELD',
+        entryType: 'HOLD',
+        holdId: hold.id,
+        paymentId: input.paymentId,
+      },
+    ]);
+    await auditFactory.forTransaction(tx).record({
+      action: 'wallet.hold.succeeded',
+      entityType: 'hold',
+      entityId: hold.id,
+      actorId: input.actorId,
+      actorType:
+        input.actorType ??
+        (input.actorId.startsWith('system:') ? 'SYSTEM' : 'USER'),
+      reason: input.reason?.trim() || null,
+      correlationId: input.correlationId ?? input.paymentId,
+      details: {
+        paymentId: input.paymentId,
+        walletId: input.walletId,
+        amount: input.amount,
+      },
+    });
+    return toHoldView(hold);
   }
 
   async captureHold(

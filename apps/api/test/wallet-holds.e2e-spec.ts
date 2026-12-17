@@ -435,6 +435,137 @@ describe('wallet holds (PostgreSQL)', () => {
     ).rejects.toMatchObject({ code: 'WALLET_NOT_FOUND' });
   });
 
+  it('commits a hold inside a caller transaction with its ledger rows and audit', async () => {
+    const walletId = await createFundedWallet('500.00');
+    const paymentId = randomUUID();
+
+    const hold = await testDb.db.transaction((tx) =>
+      holds.holdFunds(
+        {
+          paymentId,
+          walletId,
+          amount: '200.00',
+          actorId: 'customer-1',
+        },
+        { transaction: tx },
+      ),
+    );
+
+    await expect(holds.getWalletBalances(walletId)).resolves.toEqual({
+      available: '300.00',
+      held: '200.00',
+      total: '500.00',
+    });
+
+    const persisted = await testDb.pool.query<{ id: string; status: string }>(
+      'SELECT id, status FROM wallet.holds WHERE payment_id = $1',
+      [paymentId],
+    );
+    expect(persisted.rows).toEqual([{ id: hold.id, status: 'ACTIVE' }]);
+
+    const transactions = await testDb.pool.query(
+      'SELECT id FROM wallet.ledger_transactions WHERE reference = $1',
+      [`hold:${paymentId}`],
+    );
+    expect(transactions.rows).toHaveLength(1);
+
+    const audit = await testDb.pool.query(
+      `SELECT id FROM audit.audit_log WHERE action = 'wallet.hold.succeeded' AND entity_id = $1`,
+      [hold.id],
+    );
+    expect(audit.rows).toHaveLength(1);
+  });
+
+  it('rolls back the hold, ledger rows and audit with a caller transaction', async () => {
+    const walletId = await createFundedWallet('500.00');
+    const paymentId = randomUUID();
+
+    await expect(
+      testDb.db.transaction(async (tx) => {
+        await holds.holdFunds(
+          {
+            paymentId,
+            walletId,
+            amount: '200.00',
+            actorId: 'customer-1',
+          },
+          { transaction: tx },
+        );
+        throw new Error('caller rollback');
+      }),
+    ).rejects.toThrow('caller rollback');
+
+    await expect(holds.getWalletBalances(walletId)).resolves.toEqual({
+      available: '500.00',
+      held: '0.00',
+      total: '500.00',
+    });
+
+    const persisted = await testDb.pool.query(
+      'SELECT id FROM wallet.holds WHERE payment_id = $1',
+      [paymentId],
+    );
+    expect(persisted.rows).toHaveLength(0);
+
+    const transactions = await testDb.pool.query(
+      'SELECT id FROM wallet.ledger_transactions WHERE reference = $1',
+      [`hold:${paymentId}`],
+    );
+    expect(transactions.rows).toHaveLength(0);
+
+    const audit = await testDb.pool.query(
+      `SELECT id FROM audit.audit_log WHERE action = 'wallet.hold.succeeded' AND details->>'paymentId' = $1`,
+      [paymentId],
+    );
+    expect(audit.rows).toHaveLength(0);
+  });
+
+  it('replays a hold inside a caller transaction without writing again', async () => {
+    const walletId = await createFundedWallet('500.00');
+    const paymentId = randomUUID();
+
+    const hold = await testDb.db.transaction(async (tx) => {
+      const first = await holds.holdFunds(
+        {
+          paymentId,
+          walletId,
+          amount: '200.00',
+          actorId: 'customer-1',
+        },
+        { transaction: tx },
+      );
+      const replay = await holds.holdFunds(
+        {
+          paymentId,
+          walletId,
+          amount: '200.00',
+          actorId: 'customer-1',
+        },
+        { transaction: tx },
+      );
+      expect(replay.id).toBe(first.id);
+      return first;
+    });
+
+    await expect(holds.getWalletBalances(walletId)).resolves.toEqual({
+      available: '300.00',
+      held: '200.00',
+      total: '500.00',
+    });
+
+    const transactions = await testDb.pool.query(
+      'SELECT id FROM wallet.ledger_transactions WHERE reference = $1',
+      [`hold:${paymentId}`],
+    );
+    expect(transactions.rows).toHaveLength(1);
+
+    const audit = await testDb.pool.query(
+      `SELECT id FROM audit.audit_log WHERE action = 'wallet.hold.succeeded' AND entity_id = $1`,
+      [hold.id],
+    );
+    expect(audit.rows).toHaveLength(1);
+  });
+
   it('keeps the deferred zero-sum trigger as defence in depth for hold entries', async () => {
     const walletId = await createFundedWallet('100.00');
 

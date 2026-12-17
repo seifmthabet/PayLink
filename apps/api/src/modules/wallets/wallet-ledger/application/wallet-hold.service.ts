@@ -11,12 +11,15 @@ import type {
 export class WalletHoldService {
   constructor(private readonly holds: WalletHoldPort) {}
 
-  holdFunds(input: HoldFundsInput) {
+  holdFunds(input: HoldFundsInput, options?: WalletHoldTransaction) {
     assertWalletId(input.walletId);
     if (!input.paymentId.trim() || !input.actorId.trim()) {
       throw new DomainValidationError('A payment id and actor id are required.', 'HOLD_INPUT_REQUIRED');
     }
-    return this.holds.holdFunds({ ...input, amount: HoldAmount.parse(input.amount).value });
+    return this.holds.holdFunds(
+      { ...input, amount: HoldAmount.parse(input.amount).value },
+      options,
+    );
   }
 
   captureHold(input: CaptureHoldInput, options?: WalletHoldTransaction) {
