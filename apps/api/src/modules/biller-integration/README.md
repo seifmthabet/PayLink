@@ -4,6 +4,9 @@ One adapter class per biller. Each adapter hides its biller's protocol (REST,
 XML, async callbacks, batch files) behind the `BillerAdapter` port, and the
 `BillerAdapterFactory` finds the right adapter by biller code.
 
+For the pattern rationale, refactoring prompt, critique, and folder mapping,
+see the [Adapter and Factory pattern note](../../../../docs/patterns/adapter-and-factory.md).
+
 See [ADR 0017](../../../../docs/adr/0017-biller-integration-owns-provider-protocols.md)
 for the boundary rule: `biller-integration` owns all outbound adapters, inbound
 callback protocols, settlement sources, and provider credentials/config.
