@@ -112,7 +112,7 @@ describe('ApplyBillerCallbackService', () => {
     );
   });
 
-  it('maps callback failure to a sanitized payment failure reason', async () => {
+  it('maps callback failure to a safe customer failure code and message', async () => {
     await service.apply({
       ...callback,
       status: 'FAILED',
@@ -122,7 +122,25 @@ describe('ApplyBillerCallbackService', () => {
     expect(applyBillerCallback).toHaveBeenCalledWith(
       expect.objectContaining({
         status: 'FAILED',
-        reason: 'Biller rejected the top-up',
+        reason: 'The biller refused this payment.',
+        failureCode: 'BILLER_REFUSED',
+      }),
+      expect.objectContaining({ status: 'FAILED' }),
+    );
+  });
+
+  it('maps canonical callback failure codes without exposing raw text', async () => {
+    await service.apply({
+      ...callback,
+      status: 'FAILED',
+      failureCode: 'ACCOUNT_SUSPENDED',
+      failureReason: 'TopUpNet says card is suspended',
+    });
+    expect(applyBillerCallback).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'FAILED',
+        reason: 'That account is suspended at the biller.',
+        failureCode: 'BILLER_ACCOUNT_SUSPENDED',
       }),
       expect.objectContaining({ status: 'FAILED' }),
     );

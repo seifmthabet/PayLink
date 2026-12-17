@@ -142,7 +142,30 @@ describe('PaymentRequeryService', () => {
       paymentId: 'payment-1',
       reference: 'PAY-1',
       status: 'FAILED',
-      reason: 'ElectroCo rejected the payment',
+      reason: 'The biller refused this payment.',
+      failureCode: 'BILLER_REFUSED',
+      source: 'REQUERY',
+      actorId: 'system:payment-requery',
+    });
+  });
+
+  it('maps re-query suspended-account refusal to the safe failure code and keeps the raw code', async () => {
+    const harness = createHarness({
+      status: 'REFUSED',
+      reasonCode: 'ACCOUNT_SUSPENDED',
+      message: 'AquaCo says this account is suspended',
+      billerReasonCode: 'AQ-106',
+    });
+
+    await harness.service.requery(JOB);
+
+    expect(harness.outcomes.applyBillerOutcome).toHaveBeenCalledWith({
+      paymentId: 'payment-1',
+      reference: 'PAY-1',
+      status: 'FAILED',
+      reason: 'That account is suspended at the biller.',
+      failureCode: 'BILLER_ACCOUNT_SUSPENDED',
+      billerReasonCode: 'AQ-106',
       source: 'REQUERY',
       actorId: 'system:payment-requery',
     });
