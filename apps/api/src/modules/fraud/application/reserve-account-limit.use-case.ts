@@ -4,9 +4,12 @@ import {
   ConflictDomainError,
   DomainValidationError,
   EntityNotFoundError,
+  ForbiddenDomainError,
 } from '../../../common/errors/domain.error.js';
 import type { AccountVerificationPort } from '../../accounts/index.js';
-import type { LimitsProvider, LimitsLevel } from '../../settings/index.js';
+import type {
+  FraudSettingsProvider,
+} from '../../settings/index.js';
 import type { Clock } from '@repo/shared-kernel';
 import {
   parsePositiveLimit,
@@ -14,9 +17,7 @@ import {
   type AccountLimitType,
 } from '../domain/account-limit.js';
 import type {
-  FinalizeAccountLimitInput,
   FraudAccountLimitPort,
-  ReleaseAccountLimitInput,
   ReserveAccountLimitInput,
 } from './account-limit.port.js';
 
@@ -28,9 +29,8 @@ export interface AccountLimitRepositoryPort {
     readonly maximumAmount: Money;
     readonly accountType: AccountLimitType;
     readonly now: Date;
+    readonly transaction?: unknown;
   }): Promise<AccountLimitDecision>;
-  finalize(input: FinalizeAccountLimitInput): Promise<void>;
-  release(input: ReleaseAccountLimitInput): Promise<void>;
 }
 
 export class ReserveAccountLimitUseCase
@@ -38,7 +38,7 @@ export class ReserveAccountLimitUseCase
 {
   constructor(
     private readonly accounts: AccountVerificationPort,
-    private readonly limits: LimitsProvider,
+    private readonly settings: FraudSettingsProvider,
     private readonly repository: AccountLimitRepositoryPort,
     private readonly clock: Clock,
   ) {}
@@ -46,7 +46,12 @@ export class ReserveAccountLimitUseCase
   async reserve(
     input: ReserveAccountLimitInput,
   ): Promise<AccountLimitDecision> {
-    const account = await this.accounts.getVerificationLevel(input.accountId);
+    const account = await this.accounts.getVerificationLevel(
+      input.accountId,
+      input.transaction
+        ? { transaction: input.transaction }
+        : undefined,
+    );
     if (!account) {
       throw new EntityNotFoundError(
         'Account not found.',
@@ -55,9 +60,28 @@ export class ReserveAccountLimitUseCase
       );
     }
 
-    const level: LimitsLevel = account.verificationLevel;
-    const configured = this.limits.getLimits(level);
-    const maximumAmount = parsePositiveLimit(configured.dailyLimit, 'EGP');
+    if (account.status === 'blocked') {
+      throw new ForbiddenDomainError(
+        'This account is blocked from making payments.',
+        'ACCOUNT_BLOCKED',
+      );
+    }
+
+    const configured = await this.settings.getFraudSettings();
+    const minimumAmount = parsePositiveLimit(
+      configured.minimumPaymentAmount,
+      'EGP',
+    );
+    const maximumPaymentAmount = parsePositiveLimit(
+      configured.maximumPaymentAmount,
+      'EGP',
+    );
+    const maximumDailyAmount = parsePositiveLimit(
+      account.verificationLevel === 'basic'
+        ? configured.basicDailyLimit
+        : configured.verifiedDailyLimit,
+      'EGP',
+    );
 
     let requestedAmount: Money;
     try {
@@ -74,14 +98,35 @@ export class ReserveAccountLimitUseCase
         'ACCOUNT_LIMIT_REQUEST_INVALID',
       );
     }
+    if (requestedAmount.isLessThan(minimumAmount)) {
+      throw new DomainValidationError(
+        'The payment amount is below the minimum allowed amount.',
+        'PAYMENT_AMOUNT_BELOW_MINIMUM',
+        {
+          minimumAmount: minimumAmount.toFixed(2),
+          requestedAmount: requestedAmount.toFixed(2),
+        },
+      );
+    }
+    if (requestedAmount.isGreaterThan(maximumPaymentAmount)) {
+      throw new DomainValidationError(
+        'The payment amount exceeds the maximum allowed amount.',
+        'PAYMENT_AMOUNT_ABOVE_MAXIMUM',
+        {
+          maximumAmount: maximumPaymentAmount.toFixed(2),
+          requestedAmount: requestedAmount.toFixed(2),
+        },
+      );
+    }
 
     const decision = await this.repository.reserve({
       accountId: input.accountId,
       paymentId: input.paymentId,
       requestedAmount,
-      maximumAmount,
-      accountType: level,
+      maximumAmount: maximumDailyAmount,
+      accountType: account.verificationLevel,
       now: this.clock.now(),
+      transaction: input.transaction,
     });
 
     if (!decision.allowed) {
@@ -89,7 +134,7 @@ export class ReserveAccountLimitUseCase
         'The configured account limit would be exceeded.',
         'ACCOUNT_LIMIT_EXCEEDED',
         {
-          accountType: level,
+          accountType: account.verificationLevel,
           maximumAmount: decision.usage.maximumAmount.toFixed(2),
           remainingAmount: decision.usage.remainingAmount.toFixed(2),
           requestedAmount: decision.usage.requestedAmount.toFixed(2),
@@ -100,13 +145,5 @@ export class ReserveAccountLimitUseCase
     }
 
     return decision;
-  }
-
-  finalize(input: FinalizeAccountLimitInput): Promise<void> {
-    return this.repository.finalize(input);
-  }
-
-  release(input: ReleaseAccountLimitInput): Promise<void> {
-    return this.repository.release(input);
   }
 }

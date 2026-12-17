@@ -12,6 +12,10 @@ import type {
 } from '../../biller-integration/index.js';
 import type { FeeCalculationService } from '../../fees/index.js';
 import type {
+  FraudAccountLimitPort,
+  FraudPaymentEligibilityPort,
+} from '../../fraud/index.js';
+import type {
   IdempotencyService,
   PaymentCreationTransactionContext,
   PaymentCreationTransactionPort,
@@ -167,6 +171,23 @@ function createHarness(payResult: BillerPaymentResult = PAID) {
     }),
   } as unknown as IdempotencyService;
 
+  const fraudEligibility = {
+    evaluatePaymentAttempt: vi.fn().mockResolvedValue(undefined),
+    isAccountBlocked: vi.fn().mockResolvedValue(null),
+  } as unknown as FraudPaymentEligibilityPort;
+  const fraudLimits = {
+    reserve: vi.fn().mockResolvedValue({
+      allowed: true,
+      duplicate: false,
+      usage: {
+        usedAmount: new Money('0.00', 'EGP'),
+        requestedAmount: new Money('352.50', 'EGP'),
+        remainingAmount: new Money('5000.00', 'EGP'),
+        maximumAmount: new Money('5000.00', 'EGP'),
+      },
+    }),
+  } as unknown as FraudAccountLimitPort;
+
   const service = new CreatePaymentService(
     catalog,
     adapters as never,
@@ -176,6 +197,8 @@ function createHarness(payResult: BillerPaymentResult = PAID) {
     transaction,
     outcomes,
     idempotency,
+    fraudEligibility,
+    fraudLimits,
     clock,
   );
 
@@ -191,6 +214,8 @@ function createHarness(payResult: BillerPaymentResult = PAID) {
     pendingResponses,
     idempotency,
     idempotencyCalls,
+    fraudEligibility,
+    fraudLimits,
     holdInputs,
     saved,
     getCreatedPayment: () =>

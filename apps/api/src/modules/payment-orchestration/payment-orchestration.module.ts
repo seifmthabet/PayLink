@@ -20,6 +20,13 @@ import {
   type PaymentCreationTransactionPort,
 } from '../payments/index.js';
 import {
+  FraudModule,
+  FRAUD_ACCOUNT_LIMIT_PORT,
+  FRAUD_PAYMENT_ELIGIBILITY_PORT,
+  type FraudAccountLimitPort,
+  type FraudPaymentEligibilityPort,
+} from '../fraud/index.js';
+import {
   WALLET_HOLD_PORT,
   WalletLedgerService,
   WalletsModule,
@@ -38,6 +45,7 @@ const PAYMENT_ORCHESTRATION_CLOCK = Symbol('PAYMENT_ORCHESTRATION_CLOCK');
     BillerCatalogModule,
     FeesModule,
     BillerIntegrationModule,
+    FraudModule,
   ],
   controllers: [PaymentCreationController],
   providers: [
@@ -56,6 +64,8 @@ const PAYMENT_ORCHESTRATION_CLOCK = Symbol('PAYMENT_ORCHESTRATION_CLOCK');
         creationTransactions: PaymentCreationTransactionPort,
         outcomes: PaymentOutcomeApplier,
         idempotency: IdempotencyService,
+        fraudEligibility: FraudPaymentEligibilityPort,
+        fraudLimits: FraudAccountLimitPort,
         clock: Clock,
       ): CreatePaymentService =>
         new CreatePaymentService(
@@ -67,6 +77,8 @@ const PAYMENT_ORCHESTRATION_CLOCK = Symbol('PAYMENT_ORCHESTRATION_CLOCK');
           creationTransactions,
           outcomes,
           idempotency,
+          fraudEligibility,
+          fraudLimits,
           clock,
         ),
       inject: [
@@ -78,6 +90,8 @@ const PAYMENT_ORCHESTRATION_CLOCK = Symbol('PAYMENT_ORCHESTRATION_CLOCK');
         PAYMENT_CREATION_TRANSACTION_PORT,
         PAYMENT_OUTCOME_HANDLER,
         IdempotencyService,
+        FRAUD_PAYMENT_ELIGIBILITY_PORT,
+        FRAUD_ACCOUNT_LIMIT_PORT,
         PAYMENT_ORCHESTRATION_CLOCK,
       ],
     },

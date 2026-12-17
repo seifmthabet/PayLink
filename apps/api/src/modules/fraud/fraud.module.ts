@@ -25,14 +25,29 @@ import { DrizzleFraudRepository } from './infrastructure/drizzle-fraud.repositor
 import { DrizzleAccountLimitRepository } from './infrastructure/drizzle-account-limit.repository.js';
 import { ReserveAccountLimitUseCase } from './application/reserve-account-limit.use-case.js';
 import { FRAUD_ACCOUNT_LIMIT_PORT } from './application/account-limit.port.js';
-import { AccountsModule, ACCOUNT_VERIFICATION_PORT, type AccountVerificationPort } from '../accounts/index.js';
-import { SettingsModule, LIMITS_PORT, type LimitsProvider } from '../settings/index.js';
+import {
+  AccountsModule,
+  ACCOUNT_VERIFICATION_PORT,
+  type AccountVerificationPort,
+} from '../accounts/index.js';
+import {
+  SettingsModule,
+  FRAUD_SETTINGS_PORT,
+  type FraudSettingsProvider,
+} from '../settings/index.js';
 import { PaymentsModule } from '../payments/index.js';
+import { WalletsModule } from '../wallets/index.js';
 
 const FRAUD_CLOCK = Symbol('FRAUD_CLOCK');
 
 @Module({
-  imports: [AuditModule, AccountsModule, SettingsModule, PaymentsModule],
+  imports: [
+    AuditModule,
+    AccountsModule,
+    SettingsModule,
+    PaymentsModule,
+    WalletsModule,
+  ],
   providers: [
     { provide: FRAUD_CLOCK, useValue: new SystemClock() },
     {
@@ -84,14 +99,14 @@ const FRAUD_CLOCK = Symbol('FRAUD_CLOCK');
       provide: ReserveAccountLimitUseCase,
       useFactory: (
         accounts: AccountVerificationPort,
-        limits: LimitsProvider,
+        settings: FraudSettingsProvider,
         repository: DrizzleAccountLimitRepository,
         clock: Clock,
       ): ReserveAccountLimitUseCase =>
-        new ReserveAccountLimitUseCase(accounts, limits, repository, clock),
+        new ReserveAccountLimitUseCase(accounts, settings, repository, clock),
       inject: [
         ACCOUNT_VERIFICATION_PORT,
-        LIMITS_PORT,
+        FRAUD_SETTINGS_PORT,
         DrizzleAccountLimitRepository,
         FRAUD_CLOCK,
       ],

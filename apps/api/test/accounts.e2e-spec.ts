@@ -13,6 +13,10 @@ import {
   type AuditEvent,
   type AuditPort,
 } from '../src/modules/audit/index.js';
+import {
+  FRAUD_SETTINGS_PORT,
+  type FraudSettingsProvider,
+} from '../src/modules/settings/index.js';
 import { DrizzleAudit } from '../src/modules/audit/infrastructure/drizzle-audit.adapter.js';
 import {
   startPostgresTestDatabase,
@@ -29,6 +33,8 @@ describe('Accounts and authentication (e2e)', () => {
   let testDb: StartedPostgresTestDatabase;
   let previousDatabaseUrl: string | undefined;
   let adminToken: string;
+  let supportToken: string;
+  let customerToken: string;
   let auditFails = false;
   let counter = 0;
 
@@ -89,6 +95,12 @@ describe('Accounts and authentication (e2e)', () => {
     const tokens = app.get(TokenService);
     adminToken = (
       await tokens.issue('admin-e2e', { claims: { role: Role.Admin } })
+    ).accessToken;
+    supportToken = (
+      await tokens.issue('support-e2e', { claims: { role: Role.Support } })
+    ).accessToken;
+    customerToken = (
+      await tokens.issue('customer-e2e', { claims: { role: Role.Customer } })
     ).accessToken;
   });
 
@@ -512,6 +524,107 @@ describe('Accounts and authentication (e2e)', () => {
         true,
       );
       await expect(hasher.verify('wrong', hash)).resolves.toBe(false);
+    });
+
+    describe('fraud settings and support account status', () => {
+      it('retrieves and updates fraud settings for Admin only', async () => {
+        const list = await request(app.getHttpServer())
+          .get('/v1/admin/settings')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .expect(200);
+        expect(list.body.data).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ key: 'fraud.basic_daily_limit' }),
+            expect.objectContaining({ key: 'fraud.verified_daily_limit' }),
+            expect.objectContaining({ key: 'fraud.minimum_payment_amount' }),
+            expect.objectContaining({ key: 'fraud.maximum_payment_amount' }),
+          ]),
+        );
+
+        await request(app.getHttpServer())
+          .put('/v1/admin/settings/fraud.basic_daily_limit')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ value: '6000.00' })
+          .expect(200);
+
+        const provider = app.get(FRAUD_SETTINGS_PORT) as FraudSettingsProvider;
+        await expect(provider.getFraudSettings()).resolves.toMatchObject({
+          basicDailyLimit: '6000.00',
+        });
+
+        await request(app.getHttpServer())
+          .put('/v1/admin/settings/fraud.minimum_payment_amount')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ value: '10001.00' })
+          .expect(422);
+
+        await request(app.getHttpServer())
+          .put('/v1/admin/settings/fraud.basic_daily_limit')
+          .set('Authorization', `Bearer ${customerToken}`)
+          .send({ value: '7000.00' })
+          .expect(403);
+      });
+
+      it('blocks and unblocks an account transactionally without duplicate audit', async () => {
+        const registration = await register(registrationPayload()).expect(201);
+        const accountId = registration.body.user.id;
+
+        await request(app.getHttpServer())
+          .post(`/v1/support/accounts/${accountId}/block`)
+          .set('Authorization', `Bearer ${customerToken}`)
+          .send({ reason: 'Unauthorized attempt' })
+          .expect(403);
+
+        const blocked = await request(app.getHttpServer())
+          .post(`/v1/support/accounts/${accountId}/block`)
+          .set('Authorization', `Bearer ${supportToken}`)
+          .send({ reason: 'Suspicious activity' })
+          .expect(200);
+        expect(blocked.body).toMatchObject({
+          id: accountId,
+          status: 'blocked',
+          verificationLevel: 'basic',
+        });
+
+        await request(app.getHttpServer())
+          .post(`/v1/support/accounts/${accountId}/block`)
+          .set('Authorization', `Bearer ${supportToken}`)
+          .send({ reason: 'Repeated request' })
+          .expect(200);
+
+        const blockedAudit = await testDb.pool.query<{ count: string }>(
+          `SELECT count(*) FROM audit.audit_log
+           WHERE action = 'ACCOUNT_BLOCKED' AND entity_id = $1`,
+          [accountId],
+        );
+        expect(blockedAudit.rows[0]!.count).toBe('1');
+
+        const unblocked = await request(app.getHttpServer())
+          .post(`/v1/support/accounts/${accountId}/unblock`)
+          .set('Authorization', `Bearer ${supportToken}`)
+          .send({ reason: 'Review completed' })
+          .expect(200);
+        expect(unblocked.body).toMatchObject({
+          id: accountId,
+          status: 'active',
+          verificationLevel: 'basic',
+        });
+
+        const audit = await testDb.pool.query<{
+          actor_id: string;
+          reason: string;
+        }>(
+          `SELECT actor_id, reason FROM audit.audit_log
+           WHERE action = 'ACCOUNT_UNBLOCKED' AND entity_id = $1`,
+          [accountId],
+        );
+        expect(audit.rows).toEqual([
+          {
+            actor_id: 'support-e2e',
+            reason: 'Review completed',
+          },
+        ]);
+      });
     });
   });
 });
