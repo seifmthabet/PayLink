@@ -452,15 +452,30 @@ describe('CreateAgentPaymentService', () => {
       reference: expect.any(String),
       status: 'FAILED',
       source: 'SYNC',
-      reason: 'Meter suspended',
+      reason: 'The biller refused this payment.',
+      failureCode: 'BILLER_REFUSED',
     });
-    expect(result).toMatchObject({
+    expect(result).toEqual({
       status: 422,
       body: {
-        statusCode: 422,
-        code: 'PAYMENT_BILLER_REFUSED',
-        message: 'Meter suspended',
-        path: '/v1/agent/payments',
+        code: 'BILLER_REFUSED',
+        message: 'The biller refused this payment.',
+        timestamp: NOW.toISOString(),
+        payment: {
+          id: expect.any(String),
+          reference: expect.any(String),
+          billerCode: 'ELECTROCO',
+          serviceCode: 'postpaid',
+          amount: '350.00',
+          fee: '2.50',
+          commission: '0.00',
+          total: '352.50',
+          currency: 'EGP',
+          status: 'REFUNDED',
+          failureCode: 'BILLER_REFUSED',
+          failureReason: 'The biller refused this payment.',
+          billerReference: null,
+        },
       },
     });
   });
