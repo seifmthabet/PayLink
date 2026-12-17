@@ -30,6 +30,7 @@ describeBillerAdapterContract(
       dispose: () => stub.close(),
     });
   },
+  { liveInquiry: false, asyncPayments: true },
 );
 
 describe('TopUpNetAdapter', () => {

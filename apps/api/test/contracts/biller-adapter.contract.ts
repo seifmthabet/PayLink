@@ -4,6 +4,7 @@ import {
   BILLER_CODE_PATTERN,
   REFUSAL_REASONS,
   type BillerAdapter,
+  type BillerCapabilities,
   type BillerPaymentRequest,
   type BillerPaymentResult,
   type BillerStatusResult,
@@ -155,6 +156,7 @@ export function assertCanonicalInquiryResult(
 export function describeBillerAdapterContract(
   name: string,
   createSubject: () => BillerContractSubject | Promise<BillerContractSubject>,
+  capabilities: BillerCapabilities,
 ): void {
   describe(`BillerAdapter contract: ${name}`, () => {
     let subject: BillerContractSubject;
@@ -180,8 +182,8 @@ export function describeBillerAdapterContract(
       };
     };
 
-    const isAsync = () => subject.adapter.capabilities.asyncPayments;
-    const hasLiveInquiry = () => subject.adapter.capabilities.liveInquiry;
+    const isAsync = () => capabilities.asyncPayments;
+    const hasLiveInquiry = () => capabilities.liveInquiry;
 
     describe('identity', () => {
       it('declares an upper-case biller code the catalog can use', () => {
@@ -189,76 +191,61 @@ export function describeBillerAdapterContract(
       });
 
       it('declares its capabilities', () => {
-        const { liveInquiry, asyncPayments } = subject.adapter.capabilities;
-
-        expect(typeof liveInquiry).toBe('boolean');
-        expect(typeof asyncPayments).toBe('boolean');
+        expect(subject.adapter.capabilities).toEqual(capabilities);
       });
     });
 
     describe('inquire', () => {
-      it('returns the bill for a known account', async ({ skip }) => {
-        if (!hasLiveInquiry()) skip();
+      if (hasLiveInquiry()) {
+        it('returns the bill for a known account', async () => {
+          const result = await subject.adapter.inquire({
+            inputs: subject.knownAccountInputs,
+          });
 
-        const result = await subject.adapter.inquire({
-          inputs: subject.knownAccountInputs,
+          assertCanonicalInquiryResult(result);
+          expect(result.status).toBe('FOUND');
         });
 
-        assertCanonicalInquiryResult(result);
-        expect(result.status).toBe('FOUND');
-      });
+        it('answers NOT_FOUND for an unknown account', async () => {
+          const result = await subject.adapter.inquire({
+            inputs: subject.unknownAccountInputs,
+          });
 
-      it('answers NOT_FOUND for an unknown account', async ({ skip }) => {
-        if (!hasLiveInquiry()) skip();
-
-        const result = await subject.adapter.inquire({
-          inputs: subject.unknownAccountInputs,
+          assertCanonicalInquiryResult(result);
+          expect(result).toEqual({ status: 'NOT_FOUND' });
         });
 
-        assertCanonicalInquiryResult(result);
-        expect(result).toEqual({ status: 'NOT_FOUND' });
-      });
+        it('answers UNAVAILABLE instead of throwing when the biller does not answer', async () => {
+          await subject.arrange('NO_ANSWER');
 
-      it('answers UNAVAILABLE instead of throwing when the biller does not answer', async ({
-        skip,
-      }) => {
-        if (!hasLiveInquiry()) skip();
-        await subject.arrange('NO_ANSWER');
+          const result = await subject.adapter.inquire({
+            inputs: subject.knownAccountInputs,
+          });
 
-        const result = await subject.adapter.inquire({
-          inputs: subject.knownAccountInputs,
+          assertCanonicalInquiryResult(result);
+          expect(result).toEqual({ status: 'UNAVAILABLE' });
         });
 
-        assertCanonicalInquiryResult(result);
-        expect(result).toEqual({ status: 'UNAVAILABLE' });
-      });
+        it('answers UNAVAILABLE instead of throwing when the biller is unreachable', async () => {
+          await subject.arrange('UNREACHABLE');
 
-      it('answers UNAVAILABLE instead of throwing when the biller is unreachable', async ({
-        skip,
-      }) => {
-        if (!hasLiveInquiry()) skip();
-        await subject.arrange('UNREACHABLE');
+          const result = await subject.adapter.inquire({
+            inputs: subject.knownAccountInputs,
+          });
 
-        const result = await subject.adapter.inquire({
-          inputs: subject.knownAccountInputs,
+          assertCanonicalInquiryResult(result);
+          expect(result).toEqual({ status: 'UNAVAILABLE' });
         });
+      } else {
+        it('answers NOT_SUPPORTED when the biller has no live inquiry', async () => {
+          const result = await subject.adapter.inquire({
+            inputs: subject.knownAccountInputs,
+          });
 
-        assertCanonicalInquiryResult(result);
-        expect(result).toEqual({ status: 'UNAVAILABLE' });
-      });
-
-      it('answers NOT_SUPPORTED when the biller has no live inquiry', async ({
-        skip,
-      }) => {
-        if (hasLiveInquiry()) skip();
-
-        const result = await subject.adapter.inquire({
-          inputs: subject.knownAccountInputs,
+          assertCanonicalInquiryResult(result);
+          expect(result).toEqual({ status: 'NOT_SUPPORTED' });
         });
-
-        assertCanonicalInquiryResult(result);
-        expect(result).toEqual({ status: 'NOT_SUPPORTED' });
-      });
+      }
     });
 
     describe('pay', () => {
@@ -278,23 +265,21 @@ export function describeBillerAdapterContract(
         expect(result.status).toBe('REFUSED');
       });
 
-      it('refuses a payment for an unknown account with INVALID_ACCOUNT', async ({
-        skip,
-      }) => {
-        // An async biller may accept first and fail later, so only synchronous
-        // billers can answer this immediately.
-        if (isAsync()) skip();
+      if (!isAsync()) {
+        it('refuses a payment for an unknown account with INVALID_ACCOUNT', async () => {
+          // An async biller may accept first and fail later, so only synchronous
+          // billers can answer this immediately.
+          const result = await subject.adapter.pay(
+            paymentRequest({ inputs: { ...subject.unknownAccountInputs } }),
+          );
 
-        const result = await subject.adapter.pay(
-          paymentRequest({ inputs: { ...subject.unknownAccountInputs } }),
-        );
-
-        assertCanonicalPaymentResult(result);
-        expect(result).toMatchObject({
-          status: 'REFUSED',
-          reasonCode: 'INVALID_ACCOUNT',
+          assertCanonicalPaymentResult(result);
+          expect(result).toMatchObject({
+            status: 'REFUSED',
+            reasonCode: 'INVALID_ACCOUNT',
+          });
         });
-      });
+      }
 
       it('returns TIMEOUT instead of throwing when the biller does not answer in time', async () => {
         await subject.arrange('NO_ANSWER');

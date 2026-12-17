@@ -8,7 +8,10 @@ import {
   type AquaCoStub,
 } from '../../../../../test/contracts/aquaco-stub-server.js';
 import { findClosedPort } from '../../../../../test/contracts/electroco-stub-server.js';
-import { DATABASE_CONNECTION, DATABASE_POOL } from '../../../../database/index.js';
+import {
+  DATABASE_CONNECTION,
+  DATABASE_POOL,
+} from '../../../../database/index.js';
 import type { BillerAdapterFactory } from '../../application/biller-adapter.factory.js';
 import type { BillerPaymentRequest } from '../../application/biller-adapter.types.js';
 import { BILLER_ADAPTER_FACTORY } from '../../application/ports/biller-adapter.port.js';
@@ -34,6 +37,7 @@ describeBillerAdapterContract(
       dispose: () => stub.close(),
     });
   },
+  { liveInquiry: true, asyncPayments: false },
 );
 
 describe('AquaCoAdapter', () => {
