@@ -1,0 +1,348 @@
+import { Money, type Clock } from '@repo/shared-kernel';
+import { describe, expect, it, vi } from 'vitest';
+
+import { ExternalGatewayError } from '../../../common/errors/domain.error.js';
+import type {
+  CatalogInputValidationPort,
+  PayableServiceView,
+} from '../../biller-catalog/index.js';
+import type {
+  BillerAdapter,
+  BillerPaymentResult,
+} from '../../biller-integration/index.js';
+import type { FeeCalculationService } from '../../fees/index.js';
+import type {
+  IdempotencyService,
+  PaymentCreationTransactionContext,
+  PaymentCreationTransactionPort,
+  RunIdempotentInput,
+} from '../../payments/index.js';
+import type { WalletHoldPort, WalletLedgerService } from '../../wallets/index.js';
+import { CreatePaymentService } from './create-payment.service.js';
+
+const NOW = new Date('2026-12-17T10:00:00.000Z');
+
+const payableService: PayableServiceView = {
+  serviceId: 'service-1',
+  serviceCode: 'postpaid',
+  serviceName: 'Electricity postpaid',
+  category: 'ELECTRICITY',
+  minAmount: '5.00',
+  maxAmount: '500.00',
+  billerId: 'biller-1',
+  billerCode: 'ELECTROCO',
+  billerName: 'ElectroCo',
+  inputFields: [
+    {
+      name: 'meterNumber',
+      label: 'Meter number',
+      type: 'string',
+      required: true,
+      validation: { pattern: '^\\d{8}$' },
+    },
+  ],
+};
+
+const PAID: BillerPaymentResult = {
+  status: 'PAID',
+  billerReference: 'ELC-BILL-1',
+};
+
+function createHarness(payResult: BillerPaymentResult = PAID) {
+  const clock: Clock = { now: vi.fn(() => NOW) };
+  const catalog = {
+    validateInputs: vi.fn(),
+    validateInputsByCode: vi.fn().mockResolvedValue(payableService),
+  } as unknown as CatalogInputValidationPort;
+
+  const adapter = {
+    code: 'ELECTROCO',
+    capabilities: { liveInquiry: true, asyncPayments: false },
+    inquire: vi.fn().mockResolvedValue({
+      status: 'FOUND',
+      amountDue: new Money('350.00', 'EGP'),
+      billRef: 'BILL-REF-1',
+      customerName: 'Sensitive Customer',
+    }),
+    pay: vi.fn().mockResolvedValue(payResult),
+    queryStatus: vi.fn(),
+  } as unknown as BillerAdapter;
+  const adapters = {
+    forCode: vi.fn().mockReturnValue(adapter),
+  };
+
+  const fees = {
+    calculate: vi.fn().mockResolvedValue({
+      billerId: 'biller-1',
+      amount: new Money('350.00', 'EGP'),
+      baseFee: new Money('2.50', 'EGP'),
+      effectiveFee: new Money('2.50', 'EGP'),
+      // The quote's commission must never reach a customer payment.
+      commission: new Money('1.00', 'EGP'),
+      promotionId: null,
+    }),
+  } as unknown as FeeCalculationService;
+
+  const wallets = {
+    getWallet: vi.fn().mockResolvedValue({ id: 'wallet-1' }),
+  } as unknown as Pick<WalletLedgerService, 'getWallet'>;
+
+  const holdInputs: unknown[] = [];
+  const holds: WalletHoldPort = {
+    holdFunds: vi.fn(async (input) => {
+      holdInputs.push(input);
+      return {} as never;
+    }),
+    captureHold: vi.fn(),
+    releaseHold: vi.fn(),
+    getWalletBalances: vi.fn(),
+  };
+
+  const saved: Array<{
+    version: number;
+    status: string;
+    expected: { version: number; status: string };
+  }> = [];
+  let createdPayment: unknown;
+  const transaction: PaymentCreationTransactionPort = {
+    run: vi.fn(async (work) => {
+      const payments = {
+        create: vi.fn(async (payment: unknown) => {
+          createdPayment = payment;
+        }),
+        save: vi.fn(
+          async (
+            payment: { version: number; status: string },
+            expected: { version: number; status: string },
+          ) => {
+            saved.push({
+              version: payment.version,
+              status: payment.status,
+              expected,
+            });
+            return true;
+          },
+        ),
+      };
+      const context: PaymentCreationTransactionContext = {
+        transaction: { tx: true },
+        payments,
+      };
+      return work(context);
+    }),
+  };
+
+  const outcomes = {
+    applyBillerOutcome: vi.fn().mockResolvedValue({
+      paymentId: 'payment-1',
+      reference: 'PAY-1',
+      outcomeStatus: 'COMPLETED',
+      disposition: 'APPLIED',
+      reason: 'COMPLETED',
+      currentStatus: 'COMPLETED',
+      version: 3,
+    }),
+  };
+
+  const idempotencyCalls: RunIdempotentInput[] = [];
+  const idempotency = {
+    run: vi.fn(async (input: RunIdempotentInput) => {
+      idempotencyCalls.push(input);
+      return input.handler();
+    }),
+  } as unknown as IdempotencyService;
+
+  const service = new CreatePaymentService(
+    catalog,
+    adapters as never,
+    fees,
+    wallets,
+    holds,
+    transaction,
+    outcomes,
+    idempotency,
+    clock,
+  );
+
+  return {
+    service,
+    adapter,
+    adapters,
+    fees,
+    wallets,
+    holds,
+    transaction,
+    outcomes,
+    idempotency,
+    idempotencyCalls,
+    holdInputs,
+    saved,
+    getCreatedPayment: () =>
+      createdPayment as
+        | {
+            id: string;
+            reference: string;
+            status: string;
+            version: number;
+            amount: Money;
+            fee: Money;
+            commission: Money;
+            total: Money;
+            billAccountRef?: string;
+          }
+        | undefined,
+  };
+}
+
+const input = {
+  billerCode: 'ELECTROCO',
+  serviceCode: 'postpaid',
+  customerInputs: { meterNumber: '10000001' },
+  inquiryId: '11111111-1111-4111-8111-111111111111',
+};
+
+describe('CreatePaymentService', () => {
+  it('completes a PAID result with zero commission and a safe response', async () => {
+    const harness = createHarness();
+
+    const result = await harness.service.createPayment(
+      'customer-1',
+      input,
+      'idem-1',
+    );
+
+    expect(result).toEqual({
+      id: expect.any(String),
+      reference: expect.any(String),
+      billerCode: 'ELECTROCO',
+      serviceCode: 'postpaid',
+      amount: '350.00',
+      fee: '2.50',
+      total: '352.50',
+      currency: 'EGP',
+      status: 'COMPLETED',
+      billerReference: 'ELC-BILL-1',
+    });
+    expect(harness.getCreatedPayment()).toMatchObject({
+      status: 'SENT_TO_BILLER',
+      version: 2,
+      fee: new Money('2.50', 'EGP'),
+      commission: new Money('0.00', 'EGP'),
+      total: new Money('352.50', 'EGP'),
+    });
+    expect(harness.getCreatedPayment()?.billAccountRef).toBeUndefined();
+    expect(harness.saved).toEqual([
+      {
+        version: 1,
+        status: 'FUNDS_HELD',
+        expected: { version: 0, status: 'INITIATED' },
+      },
+      {
+        version: 2,
+        status: 'SENT_TO_BILLER',
+        expected: { version: 1, status: 'FUNDS_HELD' },
+      },
+    ]);
+    expect(harness.holdInputs).toEqual([
+      {
+        paymentId: expect.any(String),
+        walletId: 'wallet-1',
+        amount: '352.50',
+        actorId: 'customer-1',
+        actorType: 'USER',
+        correlationId: expect.any(String),
+      },
+    ]);
+    expect(harness.adapter.pay).toHaveBeenCalledWith({
+      reference: expect.any(String),
+      inputs: { meterNumber: '10000001' },
+      amount: new Money('350.00', 'EGP'),
+      billRef: 'BILL-REF-1',
+    });
+    expect(harness.outcomes.applyBillerOutcome).toHaveBeenCalledWith({
+      paymentId: expect.any(String),
+      reference: expect.any(String),
+      status: 'COMPLETED',
+      source: 'SYNC',
+      metadata: { billerReference: 'ELC-BILL-1' },
+    });
+  });
+
+  it('hashes only semantic payment fields and ignores inquiryId', async () => {
+    const harness = createHarness();
+
+    await harness.service.createPayment(
+      'customer-1',
+      input,
+      'same-key',
+    );
+    await harness.service.createPayment(
+      'customer-1',
+      {
+        ...input,
+        inquiryId: '22222222-2222-4222-8222-222222222222',
+      },
+      'same-key',
+    );
+
+    expect(harness.idempotencyCalls).toHaveLength(2);
+    expect(harness.idempotencyCalls[0]!.requestHash).toBe(
+      harness.idempotencyCalls[1]!.requestHash,
+    );
+    expect(harness.idempotencyCalls[0]!.key).toBe('same-key');
+
+    await harness.service.createPayment(
+      'customer-1',
+      { ...input, serviceCode: 'other' },
+      'same-key',
+    );
+    expect(harness.idempotencyCalls[2]!.requestHash).not.toBe(
+      harness.idempotencyCalls[0]!.requestHash,
+    );
+  });
+
+  it.each<BillerPaymentResult>([
+    {
+      status: 'REFUSED',
+      reasonCode: 'REJECTED_BY_BILLER',
+      message: 'Rejected',
+    },
+    { status: 'TIMEOUT' },
+    { status: 'ACCEPTED_PENDING', billerReference: 'ELC-PENDING' },
+  ])(
+    'does not complete or capture when the biller returns $status',
+    async (payResult) => {
+      const harness = createHarness(payResult);
+
+      const caught = await harness.service
+        .createPayment('customer-1', input, 'idem-non-paid')
+        .catch((error: unknown) => error);
+
+      expect(caught).toBeInstanceOf(ExternalGatewayError);
+      expect(caught).toMatchObject({
+        code: 'PAYMENT_RESULT_UNSUPPORTED',
+        kind: 'BAD_GATEWAY',
+      });
+
+      // Creation + hold already committed before the external call, but the
+      // non-PAID outcome never reaches the completion/capture path.
+      expect(harness.transaction.run).toHaveBeenCalledTimes(1);
+      expect(harness.saved).toEqual([
+        {
+          version: 1,
+          status: 'FUNDS_HELD',
+          expected: { version: 0, status: 'INITIATED' },
+        },
+        {
+          version: 2,
+          status: 'SENT_TO_BILLER',
+          expected: { version: 1, status: 'FUNDS_HELD' },
+        },
+      ]);
+      expect(harness.outcomes.applyBillerOutcome).not.toHaveBeenCalled();
+      expect(harness.adapter.pay).toHaveBeenCalledTimes(1);
+      expect(harness.getCreatedPayment()?.status).toBe('SENT_TO_BILLER');
+      expect(harness.getCreatedPayment()?.version).toBe(2);
+    },
+  );
+});
