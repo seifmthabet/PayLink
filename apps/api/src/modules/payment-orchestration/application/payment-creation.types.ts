@@ -15,6 +15,10 @@ export interface CreatePaymentInput {
   readonly inquiryId?: string;
 }
 
+export interface CreateAgentPaymentInput extends CreatePaymentInput {
+  readonly customerId: string;
+}
+
 export interface PaymentCreationResult {
   readonly id: string;
   readonly reference: string;
@@ -28,9 +32,26 @@ export interface PaymentCreationResult {
   readonly billerReference: string | null;
 }
 
+export interface AgentPaymentCreationResult extends PaymentCreationResult {
+  readonly commission: string;
+}
+
 export interface PaymentCreationHttpResponse {
   readonly status: 200 | 202;
   readonly body: PaymentCreationResult;
+}
+
+export interface AgentPaymentErrorBody {
+  readonly statusCode: 422;
+  readonly code: string;
+  readonly message: string;
+  readonly timestamp: string;
+  readonly path: string;
+}
+
+export interface AgentPaymentCreationHttpResponse {
+  readonly status: 200 | 202 | 422;
+  readonly body: AgentPaymentCreationResult | AgentPaymentErrorBody;
 }
 
 export interface PaymentOutcomeApplier {

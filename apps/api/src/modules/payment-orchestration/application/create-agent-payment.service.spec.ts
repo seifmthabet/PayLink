@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   ConflictDomainError,
-  DomainValidationError,
   EntityNotFoundError,
   ForbiddenDomainError,
 } from '../../../common/errors/domain.error.js';

@@ -577,4 +577,86 @@ describe('Agent payment on behalf of customer (e2e)', () => {
     expect(res.status).toBe(422);
     expect(res.body.code).toBe('AGENT_WALLET_REQUIRED');
   });
+
+  it('releases hold and paying-account limit reservation with zero commission when ElectroCo refuses', async () => {
+    const thirdAgentId = randomUUID();
+    await testDb.pool.query(
+      `INSERT INTO accounts.account (id, role, name, email, status, verification_level)
+       VALUES ($1, 'agent', 'Refusal Agent', $2, 'active', 'verified')`,
+      [thirdAgentId, `${thirdAgentId}@example.test`],
+    );
+    await testDb.pool.query(
+      `INSERT INTO accounts.agent_customer_associations (agent_id, customer_id, status)
+       VALUES ($1, $2, 'active')`,
+      [thirdAgentId, customerId],
+    );
+    const w3 = await walletLedger.createWalletForAccount(thirdAgentId);
+    await testDb.pool.query(
+      `UPDATE wallet.wallets SET wallet_type = 'AGENT' WHERE id = $1`,
+      [w3.id],
+    );
+    await walletLedger.topUpWithCard({
+      accountId: thirdAgentId,
+      amount: '1500.00',
+      actorId: thirdAgentId,
+      idempotencyKey: `seed-${thirdAgentId}`,
+    });
+    const token3 = (
+      await tokenService.issue(thirdAgentId, { claims: { role: Role.Agent } })
+    ).accessToken;
+
+    mock.db
+      .prepare(
+        `INSERT OR REPLACE INTO bills (biller, account_ref, customer_name, amount_due_piasters, status)
+         VALUES ('ELECTROCO', '10000096', 'Refused Customer', 20000, 'OPEN')`,
+      )
+      .run();
+    await fetch(controlUrl('/__control/behaviors'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        biller: 'ELECTROCO',
+        operation: 'pay',
+        account_ref: '10000096',
+        fail_with: 'ACCOUNT_SUSPENDED',
+        remaining: 1,
+      }),
+    });
+
+    const key = `agent-refused-${randomUUID()}`;
+    const body = {
+      customerId,
+      billerCode: 'ELECTROCO',
+      serviceCode: 'postpaid',
+      customerInputs: { meterNumber: '10000096' },
+    };
+
+    const res = await postAgentPayment(body, key, token3);
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe('PAYMENT_BILLER_REFUSED');
+
+    const [payment] = await rows<{ id: string; status: string }>(
+      observer,
+      `SELECT id, status FROM payments.payment WHERE paying_account_id = $1`,
+      [thirdAgentId],
+    );
+    expect(payment?.status).toBe('REFUNDED');
+
+    const [reservation] = await rows<{ status: string }>(
+      observer,
+      `SELECT status FROM fraud.account_limit_reservations WHERE payment_id = $1`,
+      [payment!.id],
+    );
+    expect(reservation?.status).toBe('RELEASED');
+
+    await expect(walletBalances(observer, w3.id)).resolves.toEqual({
+      available: '1500.00',
+      held: '0.00',
+      total: '1500.00',
+    });
+
+    const replay = await postAgentPayment(body, key, token3);
+    expect(replay.status).toBe(422);
+    expect(replay.body.code).toBe('PAYMENT_BILLER_REFUSED');
+  });
 });
