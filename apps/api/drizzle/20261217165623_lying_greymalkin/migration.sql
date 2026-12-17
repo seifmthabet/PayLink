@@ -1,0 +1,1 @@
+DROP TABLE "fraud"."account_limit_reservations";

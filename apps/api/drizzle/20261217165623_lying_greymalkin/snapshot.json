@@ -1,0 +1,107 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "6b65b21e-f112-4122-8652-7e8015b24aff",
+  "prevIds": [
+    "4cba874b-0ef8-4e99-b7ff-4a83eff167dd"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "fraud",
+        "account_limit_reservations"
+      ],
+      "writes": [
+        "s|tbl|fraud.account_limit_reservations",
+        "n|tbl|fraud.account_limit_reservations",
+        "e|tbl|fraud.account_limit_reservations",
+        "n|rel|fraud.account_limit_reservations",
+        "n|type|fraud.account_limit_reservations"
+      ],
+      "reads": [
+        "n|sch|fraud"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"fraud\",\"account_limit_reservations\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"fraud\",\"account_limit_reservations\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"fraud\",\"account_limit_reservations\",\"account_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"fraud\",\"account_limit_reservations\",\"payment_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"fraud\",\"account_limit_reservations\",\"amount\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"fraud\",\"account_limit_reservations\",\"account_type\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"fraud\",\"account_limit_reservations\",\"status\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"fraud\",\"account_limit_reservations\",\"period_start\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"fraud\",\"account_limit_reservations\",\"period_end\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"fraud\",\"account_limit_reservations\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"fraud\",\"account_limit_reservations\",\"updated_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"fraud\",\"account_limit_reservations\",\"finalized_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"fraud\",\"account_limit_reservations\",\"released_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"fraud\",\"fraud_account_limit_payment_uq\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"fraud\",\"fraud_account_limit_account_status_period_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"fraud\",\"account_limit_reservations\",\"account_limit_reservations_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"fraud\",\"account_limit_reservations\",\"fraud_account_limit_account_type_check\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"fraud\",\"account_limit_reservations\",\"fraud_account_limit_status_check\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"fraud\",\"account_limit_reservations\",\"fraud_account_limit_amount_positive_ck\"]"
+    }
+  ]
+}

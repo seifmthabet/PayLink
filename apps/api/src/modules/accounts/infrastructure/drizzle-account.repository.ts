@@ -145,4 +145,20 @@ export class DrizzleAccountRepository implements AccountRepositoryPort {
 
     return toDomain(row);
   }
+
+  async updateStatus(
+    id: string,
+    status: AccountStatus,
+  ): Promise<Account> {
+    const [row] = await this.db
+      .update(accounts)
+      .set({ status, updatedAt: new Date() })
+      .where(eq(accounts.id, id))
+      .returning();
+
+    if (!row) {
+      throw new Error(`Account ${id} disappeared during status update.`);
+    }
+    return toDomain(row);
+  }
 }

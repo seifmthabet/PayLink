@@ -1,0 +1,71 @@
+import {
+  Body,
+  Controller,
+  HttpCode,
+  Param,
+  Post,
+  StandardSchemaValidationPipe,
+  UsePipes,
+} from '@nestjs/common';
+import { CurrentUser } from '@nestjs/authentication';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+
+import type { AuthenticatedUser } from '../../../common/auth/authenticated-user.js';
+import { Roles } from '../../../common/auth/roles.decorator.js';
+import { Role } from '../../../common/auth/roles.enum.js';
+import type { AccountView } from '../application/account.view.js';
+import { UpdateAccountStatusService } from '../application/update-account-status.service.js';
+import { accountIdSchema } from './account.schemas.js';
+import {
+  blockAccountSchema,
+  unblockAccountSchema,
+  type BlockAccountBody,
+  type UnblockAccountBody,
+} from './account-status.schemas.js';
+
+@ApiTags('Support')
+@ApiBearerAuth()
+@Roles(Role.Support)
+@Controller('v1/support/accounts')
+@UsePipes(new StandardSchemaValidationPipe())
+export class SupportAccountStatusController {
+  constructor(private readonly statuses: UpdateAccountStatusService) {}
+
+  @ApiOperation({
+    operationId: 'blockAccount',
+    summary: 'Block an account',
+  })
+  @Post(':id/block')
+  @HttpCode(200)
+  block(
+    @Param('id', { schema: accountIdSchema }) id: string,
+    @Body({ schema: blockAccountSchema }) body: BlockAccountBody,
+    @CurrentUser() support: AuthenticatedUser,
+  ): Promise<AccountView> {
+    return this.statuses.update({
+      accountId: id,
+      status: 'blocked',
+      actorId: support.id,
+      reason: body.reason,
+    });
+  }
+
+  @ApiOperation({
+    operationId: 'unblockAccount',
+    summary: 'Unblock an account',
+  })
+  @Post(':id/unblock')
+  @HttpCode(200)
+  unblock(
+    @Param('id', { schema: accountIdSchema }) id: string,
+    @Body({ schema: unblockAccountSchema }) body: UnblockAccountBody,
+    @CurrentUser() support: AuthenticatedUser,
+  ): Promise<AccountView> {
+    return this.statuses.update({
+      accountId: id,
+      status: 'active',
+      actorId: support.id,
+      ...(body.reason === undefined ? {} : { reason: body.reason }),
+    });
+  }
+}

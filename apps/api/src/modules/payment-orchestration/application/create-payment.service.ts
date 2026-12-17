@@ -14,6 +14,10 @@ import type {
 import type { BillerAdapterFactory } from '../../biller-integration/index.js';
 import type { BillerAdapter } from '../../biller-integration/index.js';
 import type { FeeCalculationService } from '../../fees/index.js';
+import type {
+  FraudAccountLimitPort,
+  FraudPaymentEligibilityPort,
+} from '../../fraud/index.js';
 import {
   Payment,
   PaymentTrigger,
@@ -53,6 +57,8 @@ export class CreatePaymentService {
     private readonly outcomes: PaymentOutcomeApplier,
     private readonly requery: PaymentRequeryScheduler,
     private readonly idempotency: IdempotencyService,
+    private readonly fraudEligibility: FraudPaymentEligibilityPort,
+    private readonly fraudLimits: FraudAccountLimitPort,
     private readonly clock: Clock,
   ) {}
 
@@ -87,6 +93,11 @@ export class CreatePaymentService {
     idempotencyKey: string,
     requestHash: string,
   ): Promise<StoredResponse> {
+    await this.fraudEligibility.evaluatePaymentAttempt(
+      actorId,
+      idempotencyKey,
+    );
+
     const service = await this.catalog.validateInputsByCode(
       input.billerCode,
       input.serviceCode,
@@ -124,6 +135,13 @@ export class CreatePaymentService {
 
     await this.creationTransactions.run(async (tx) => {
       await tx.payments.create(payment);
+
+      await this.fraudLimits.reserve({
+        accountId: actorId,
+        paymentId: payment.id,
+        amount: payment.total.toFixed(2),
+        transaction: tx.transaction,
+      });
 
       await this.holds.holdFunds(
         {

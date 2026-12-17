@@ -9,6 +9,7 @@ import { WALLET_PROVISIONING_PORT } from './application/wallet-provisioning.port
 import { DrizzleWalletLedgerRepository } from './infrastructure/drizzle-wallet-ledger.repository.js';
 import { WalletHoldService } from './application/wallet-hold.service.js';
 import { WALLET_HOLD_PORT, type WalletHoldPort } from './application/wallet-hold.port.js';
+import { WALLET_LIMIT_USAGE_PORT } from './application/wallet-limit-usage.port.js';
 import { AuditModule } from '../../audit/index.js';
 import { WalletController } from '../api/wallet.controller.js';
 
@@ -26,6 +27,10 @@ import { WalletController } from '../api/wallet.controller.js';
       useExisting: DrizzleWalletLedgerRepository,
     },
     { provide: WALLET_HOLD_PORT, useExisting: DrizzleWalletLedgerRepository },
+    {
+      provide: WALLET_LIMIT_USAGE_PORT,
+      useExisting: DrizzleWalletLedgerRepository,
+    },
     {
       provide: PAYMENT_LEDGER_READ_PORT,
       useExisting: DrizzleWalletLedgerRepository,
@@ -46,6 +51,7 @@ import { WalletController } from '../api/wallet.controller.js';
     WalletHoldService,
     WALLET_PROVISIONING_PORT,
     WALLET_HOLD_PORT,
+    WALLET_LIMIT_USAGE_PORT,
     PAYMENT_LEDGER_READ_PORT,
   ],
 })

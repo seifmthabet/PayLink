@@ -19,8 +19,6 @@ export {
   FRAUD_ACCOUNT_LIMIT_PORT,
   type FraudAccountLimitPort,
   type ReserveAccountLimitInput,
-  type FinalizeAccountLimitInput,
-  type ReleaseAccountLimitInput,
 } from './application/account-limit.port.js';
 export {
   ReserveAccountLimitUseCase,

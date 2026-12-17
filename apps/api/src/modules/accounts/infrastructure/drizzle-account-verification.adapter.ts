@@ -4,9 +4,11 @@ import { eq } from 'drizzle-orm';
 import {
   DATABASE_CONNECTION,
   type Database,
+  type DatabaseExecutor,
 } from '../../../database/index.js';
 import type {
   AccountVerificationPort,
+  AccountVerificationTransaction,
   AccountVerificationView,
 } from '../application/account-verification.port.js';
 import type { VerificationLevel } from '../domain/verification-level.js';
@@ -22,17 +24,25 @@ export class DrizzleAccountVerificationAdapter
 
   async getVerificationLevel(
     accountId: string,
+    transaction?: AccountVerificationTransaction,
   ): Promise<AccountVerificationView | null> {
-    const [row] = await this.db
-      .select({ verificationLevel: accounts.verificationLevel })
+    const db: DatabaseExecutor =
+      (transaction?.transaction as DatabaseExecutor | undefined) ?? this.db;
+    const query = db
+      .select({
+        verificationLevel: accounts.verificationLevel,
+        status: accounts.status,
+      })
       .from(accounts)
       .where(eq(accounts.id, accountId))
       .limit(1);
+    const [row] = transaction ? await query.for('update') : await query;
 
     return row
       ? {
           accountId,
           verificationLevel: row.verificationLevel as VerificationLevel,
+          status: row.status as AccountVerificationView['status'],
         }
       : null;
   }
