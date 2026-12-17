@@ -10,3 +10,8 @@ export {
   type AccountVerificationPort,
   type AccountVerificationView,
 } from './application/account-verification.port.js';
+export {
+  AGENT_CUSTOMER_AUTHORIZATION_PORT,
+  type AgentCustomerAuthorizationPort,
+  type AuthorizedAgentPaymentParties,
+} from './application/agent-customer-authorization.port.js';

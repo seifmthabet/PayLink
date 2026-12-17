@@ -1,0 +1,350 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "08b074a3-bd14-4a27-818d-a24d76b4a6e9",
+  "prevIds": [
+    "8269ba23-24a2-4a80-863d-2b084113c13c"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "accounts",
+        "agent_customer_associations"
+      ],
+      "writes": [
+        "s|tbl|accounts.agent_customer_associations",
+        "n|tbl|accounts.agent_customer_associations",
+        "e|tbl|accounts.agent_customer_associations",
+        "n|rel|accounts.agent_customer_associations",
+        "n|type|accounts.agent_customer_associations",
+        "n|rel|accounts.agent_customer_associations_pkey"
+      ],
+      "reads": [
+        "n|sch|accounts"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "accounts",
+        "agent_customer_associations",
+        "accounts_agent_customer_uq"
+      ],
+      "writes": [
+        "s|idx|accounts.accounts_agent_customer_uq",
+        "n|idx|accounts.accounts_agent_customer_uq",
+        "e|idx|accounts.accounts_agent_customer_uq",
+        "n|rel|accounts.accounts_agent_customer_uq"
+      ],
+      "reads": [
+        "n|tbl|accounts.agent_customer_associations",
+        "n|sch|accounts",
+        "n|col|accounts.agent_customer_associations.agent_id",
+        "n|col|accounts.agent_customer_associations.customer_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "accounts",
+        "agent_customer_associations",
+        "accounts_agent_customer_customer_idx"
+      ],
+      "writes": [
+        "s|idx|accounts.accounts_agent_customer_customer_idx",
+        "n|idx|accounts.accounts_agent_customer_customer_idx",
+        "e|idx|accounts.accounts_agent_customer_customer_idx",
+        "n|rel|accounts.accounts_agent_customer_customer_idx"
+      ],
+      "reads": [
+        "n|tbl|accounts.agent_customer_associations",
+        "n|sch|accounts",
+        "n|col|accounts.agent_customer_associations.customer_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "accounts",
+        "agent_customer_associations"
+      ],
+      "writes": [
+        "s|fk|accounts.agent_customer_associations.agent_customer_associations_agent_id_account_id_fkey",
+        "n|fk|accounts.agent_customer_associations.agent_customer_associations_agent_id_account_id_fkey",
+        "e|fk|accounts.agent_customer_associations.agent_customer_associations_agent_id_account_id_fkey",
+        "n|con|accounts.agent_customer_associations.agent_customer_associations_agent_id_account_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|accounts.agent_customer_associations",
+        "n|sch|accounts",
+        "n|tbl|accounts.account",
+        "n|sch|accounts",
+        "n|col|accounts.agent_customer_associations.agent_id",
+        "n|col|accounts.account.id",
+        "e|uniqueness|accounts.account.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "accounts",
+        "agent_customer_associations"
+      ],
+      "writes": [
+        "s|fk|accounts.agent_customer_associations.agent_customer_associations_customer_id_account_id_fkey",
+        "n|fk|accounts.agent_customer_associations.agent_customer_associations_customer_id_account_id_fkey",
+        "e|fk|accounts.agent_customer_associations.agent_customer_associations_customer_id_account_id_fkey",
+        "n|con|accounts.agent_customer_associations.agent_customer_associations_customer_id_account_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|accounts.agent_customer_associations",
+        "n|sch|accounts",
+        "n|tbl|accounts.account",
+        "n|sch|accounts",
+        "n|col|accounts.agent_customer_associations.customer_id",
+        "n|col|accounts.account.id",
+        "e|uniqueness|accounts.account.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "accounts",
+        "name": "agent_customer_associations",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "accounts",
+        "table": "agent_customer_associations",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "accounts",
+        "table": "agent_customer_associations",
+        "name": "agent_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "accounts",
+        "table": "agent_customer_associations",
+        "name": "customer_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "accounts",
+        "table": "agent_customer_associations",
+        "name": "status",
+        "type": "varchar(16)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'active'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "accounts",
+        "table": "agent_customer_associations",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "accounts",
+        "table": "agent_customer_associations",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "accounts",
+        "table": "agent_customer_associations",
+        "name": "accounts_agent_customer_uq",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "agent_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "customer_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "accounts",
+        "table": "agent_customer_associations",
+        "name": "accounts_agent_customer_customer_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "customer_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "accounts",
+        "table": "agent_customer_associations",
+        "name": "agent_customer_associations_agent_id_account_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "agent_id"
+        ],
+        "schemaTo": "accounts",
+        "tableTo": "account",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "accounts",
+        "table": "agent_customer_associations",
+        "name": "agent_customer_associations_customer_id_account_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "customer_id"
+        ],
+        "schemaTo": "accounts",
+        "tableTo": "account",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "accounts",
+        "table": "agent_customer_associations",
+        "name": "agent_customer_associations_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "accounts",
+        "table": "agent_customer_associations",
+        "name": "accounts_agent_customer_distinct_ck",
+        "value": "\"agent_id\" <> \"customer_id\"",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "accounts",
+        "table": "agent_customer_associations",
+        "name": "accounts_agent_customer_status_check",
+        "value": "\"status\" IN ('active', 'revoked')",
+        "entityType": "checks"
+      }
+    }
+  ]
+}
