@@ -72,6 +72,37 @@ describe('Payment creation', () => {
     expect(withService.serviceId).toBe('service-1');
     expect(withService.toSnapshot().serviceId).toBe('service-1');
   });
+
+  it('defaults payingAccountId to customerId and preserves explicit payingAccountId and payingWalletId', () => {
+    const customerPayment = Payment.create(props, new FixedClock(FIXED_NOW));
+    expect(customerPayment.payingAccountId).toBe('customer-1');
+    expect(customerPayment.payingWalletId).toBeUndefined();
+    expect(customerPayment.toSnapshot().payingAccountId).toBe('customer-1');
+    expect(customerPayment.toSnapshot()).not.toHaveProperty('payingWalletId');
+
+    const agentPayment = Payment.create(
+      {
+        ...props,
+        payingAccountId: '  agent-1  ',
+        payingWalletId: '  wallet-agent-1  ',
+        agentId: 'agent-1',
+        agentWalletId: 'wallet-agent-1',
+      },
+      new FixedClock(FIXED_NOW),
+    );
+    expect(agentPayment.customerId).toBe('customer-1');
+    expect(agentPayment.payingAccountId).toBe('agent-1');
+    expect(agentPayment.payingWalletId).toBe('wallet-agent-1');
+    expect(agentPayment.agentId).toBe('agent-1');
+    expect(agentPayment.agentWalletId).toBe('wallet-agent-1');
+
+    const rehydrated = Payment.rehydrate(
+      agentPayment.toSnapshot(),
+      new FixedClock(FIXED_NOW),
+    );
+    expect(rehydrated.payingAccountId).toBe('agent-1');
+    expect(rehydrated.payingWalletId).toBe('wallet-agent-1');
+  });
 });
 
 describe('Payment lifecycle', () => {

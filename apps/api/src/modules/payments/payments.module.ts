@@ -124,9 +124,10 @@ const CLOCK = Symbol('CLOCK');
       useFactory: (
         db: Database,
         clock: Clock,
+        auditFactory: AuditTransactionFactory,
       ): PaymentCreationTransactionPort =>
-        new DrizzlePaymentCreationTransaction(db, clock),
-      inject: [DATABASE_CONNECTION, CLOCK],
+        new DrizzlePaymentCreationTransaction(db, clock, auditFactory),
+      inject: [DATABASE_CONNECTION, CLOCK, AUDIT_TRANSACTION_FACTORY],
     },
     {
       provide: PAYMENT_OUTCOME_TRANSACTION_PORT,

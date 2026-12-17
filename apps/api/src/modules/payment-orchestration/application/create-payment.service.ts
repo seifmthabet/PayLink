@@ -110,6 +110,8 @@ export class CreatePaymentService {
         id: randomUUID(),
         reference: generatePaymentReference(),
         customerId: actorId,
+        payingAccountId: actorId,
+        payingWalletId: wallet.id,
         billerId: service.billerId,
         serviceId: service.serviceId,
         amount: billAmount,

@@ -1,0 +1,140 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "40379efc-626a-417b-8508-372652fe7e70",
+  "prevIds": [
+    "08b074a3-bd14-4a27-818d-a24d76b4a6e9"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "payments",
+        "payment",
+        "paying_account_id"
+      ],
+      "writes": [
+        "s|col|payments.payment.paying_account_id",
+        "n|col|payments.payment.paying_account_id",
+        "e|col|payments.payment.paying_account_id"
+      ],
+      "reads": [
+        "n|tbl|payments.payment",
+        "n|sch|payments"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "payments",
+        "payment",
+        "paying_wallet_id"
+      ],
+      "writes": [
+        "s|col|payments.payment.paying_wallet_id",
+        "n|col|payments.payment.paying_wallet_id",
+        "e|col|payments.payment.paying_wallet_id"
+      ],
+      "reads": [
+        "n|tbl|payments.payment",
+        "n|sch|payments"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "payments",
+        "payment",
+        "payments_paying_account_status_updated_idx"
+      ],
+      "writes": [
+        "s|idx|payments.payments_paying_account_status_updated_idx",
+        "n|idx|payments.payments_paying_account_status_updated_idx",
+        "e|idx|payments.payments_paying_account_status_updated_idx",
+        "n|rel|payments.payments_paying_account_status_updated_idx"
+      ],
+      "reads": [
+        "n|tbl|payments.payment",
+        "n|sch|payments",
+        "n|col|payments.payment.paying_account_id",
+        "n|col|payments.payment.status",
+        "n|col|payments.payment.updated_at"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "paying_account_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "paying_wallet_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "payments_paying_account_status_updated_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "paying_account_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "updated_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

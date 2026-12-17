@@ -27,6 +27,19 @@ export const payments = paymentsSchema.table(
     id: uuid('id').primaryKey(),
     reference: varchar('reference', { length: 100 }).notNull(),
     customerId: text('customer_id').notNull(),
+    /**
+     * Account funding the payment and owning applicable payment limits.
+     * Backfilled from `customer_id` for historical rows; equals `agent_id` for
+     * agent-funded payments (#58). Cross-schema FK to `accounts.account(id)`
+     * lives in the reviewed migration SQL.
+     */
+    payingAccountId: text('paying_account_id').notNull(),
+    /**
+     * Wallet debited by the hold/capture flow. Nullable for historical rows;
+     * new payments always set it. Cross-schema FK to `wallet.wallets(id)` lives
+     * in the reviewed migration SQL.
+     */
+    payingWalletId: uuid('paying_wallet_id'),
     billerId: text('biller_id').notNull(),
     /**
      * Chosen biller service. Nullable for historical rows created before the
@@ -58,6 +71,11 @@ export const payments = paymentsSchema.table(
   (table) => [
     uniqueIndex('payments_reference_uq').on(table.reference),
     index('payments_customer_id_idx').on(table.customerId),
+    index('payments_paying_account_status_updated_idx').on(
+      table.payingAccountId,
+      table.status,
+      table.updatedAt,
+    ),
     index('payments_status_idx').on(table.status),
     check(
       'payments_status_check',

@@ -10,6 +10,8 @@ export interface PaymentProps {
   readonly id: string;
   readonly reference: string;
   readonly customerId: string;
+  readonly payingAccountId?: string;
+  readonly payingWalletId?: string;
   readonly billerId: string;
   readonly serviceId?: string;
   readonly amount: Money;
@@ -75,6 +77,8 @@ export class Payment {
   readonly id: string;
   readonly reference: string;
   readonly customerId: string;
+  readonly payingAccountId: string;
+  readonly payingWalletId: string | undefined;
   readonly billerId: string;
   readonly serviceId: string | undefined;
   readonly amount: Money;
@@ -100,6 +104,14 @@ export class Payment {
     this.id = props.id;
     this.reference = props.reference;
     this.customerId = props.customerId;
+    this.payingAccountId =
+      props.payingAccountId === undefined
+        ? props.customerId
+        : (normalizeOptionalText(props.payingAccountId) ?? props.customerId);
+    this.payingWalletId =
+      props.payingWalletId === undefined
+        ? undefined
+        : normalizeOptionalText(props.payingWalletId);
     this.billerId = props.billerId;
     this.serviceId =
       props.serviceId === undefined
@@ -174,6 +186,10 @@ export class Payment {
       id: this.id,
       reference: this.reference,
       customerId: this.customerId,
+      payingAccountId: this.payingAccountId,
+      ...(this.payingWalletId === undefined
+        ? {}
+        : { payingWalletId: this.payingWalletId }),
       billerId: this.billerId,
       ...(this.serviceId === undefined ? {} : { serviceId: this.serviceId }),
       amount: this.amount,
