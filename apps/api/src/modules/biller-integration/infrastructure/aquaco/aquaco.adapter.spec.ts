@@ -44,6 +44,7 @@ describe('AquaCoAdapter', () => {
   let stub: AquaCoStub;
   let adapter: AquaCoAdapter;
   let counter = 0;
+  let referenceCounter = 0;
 
   const payRequest = (
     overrides: Partial<BillerPaymentRequest> = {},
@@ -113,10 +114,16 @@ describe('AquaCoAdapter', () => {
     ['AQ-101', 'INVALID_ACCOUNT'],
     ['AQ-102', 'AMOUNT_NOT_ACCEPTED'],
     ['AQ-103', 'BILL_ALREADY_PAID'],
+    ['AQ-106', 'ACCOUNT_SUSPENDED'],
   ] as const)(
-    'maps AquaCo payment code %s to %s',
+    'maps AquaCo payment code %s to %s and keeps the validated raw code',
     async (resultCode, reasonCode) => {
-      const accountNumber = resultCode === 'AQ-101' ? 'WA-000000' : 'WA-100245';
+      const accountNumber =
+        resultCode === 'AQ-101'
+          ? 'WA-000000'
+          : resultCode === 'AQ-106'
+            ? 'WA-100250'
+            : 'WA-100245';
       const amount = resultCode === 'AQ-102' ? '120.51' : '100.00';
       const result = await adapter.pay(
         payRequest({
@@ -128,9 +135,45 @@ describe('AquaCoAdapter', () => {
           amount: new Money(amount, 'EGP'),
         }),
       );
-      expect(result).toMatchObject({ status: 'REFUSED', reasonCode });
+      expect(result).toMatchObject({
+        status: 'REFUSED',
+        reasonCode,
+        billerReasonCode: resultCode,
+      });
     },
   );
+
+  it('preserves known raw refusal codes when they map to a safe fallback', async () => {
+    const reference = `PL-${referenceCounter++}`;
+    const first = await adapter.pay(
+      payRequest({
+        reference,
+        inputs: { accountNumber: 'WA-100245' },
+        amount: new Money('100.00', 'EGP'),
+      }),
+    );
+    expect(first.status).toBe('PAID');
+    const conflicted = await adapter.pay(
+      payRequest({
+        reference,
+        inputs: { accountNumber: 'WA-100245' },
+        amount: new Money('50.00', 'EGP'),
+      }),
+    );
+    expect(conflicted).toMatchObject({
+      status: 'REFUSED',
+      reasonCode: 'REJECTED_BY_BILLER',
+      billerReasonCode: 'AQ-104',
+    });
+
+    stub.mode = 'REFUSE';
+    const second = await adapter.pay(payRequest());
+    expect(second).toMatchObject({
+      status: 'REFUSED',
+      reasonCode: 'REJECTED_BY_BILLER',
+      billerReasonCode: 'AQ-199',
+    });
+  });
 
   it('returns PAID and finds that outcome through the status operation', async () => {
     const request = payRequest();
