@@ -31,6 +31,13 @@ export interface RabbitMqConsumerDefaults {
   readonly maxRetryDelayMs: number;
 }
 
+const INITIAL_RECONNECT_DELAY_MS = 500;
+const MAX_RECONNECT_DELAY_MS = 30_000;
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 /**
  * Manages the AMQP connection, publisher confirm channel, isolated consumer
  * channels, topology setup, and health probing when `RABBITMQ_URL` is configured.
@@ -46,6 +53,10 @@ export class RabbitMqClient
   private readonly assertedRetryDelayQueues = new Set<string>();
   private connection: ChannelModel | undefined;
   private channel: ConfirmChannel | undefined;
+  private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+  private reconnectAttempt = 0;
+  private connecting: Promise<void> | undefined;
+  private stopped = false;
 
   constructor(private readonly configService: ConfigService) {
     const rmqConfig = this.configService.get<RabbitMqConfig>('rabbitmq');
@@ -77,32 +88,148 @@ export class RabbitMqClient
       return;
     }
 
-    const connection = await connect(this.url);
-    connection.on('error', (error: Error) => {
-      this.logger.error('Unexpected RabbitMQ connection error', error.stack);
-    });
-    connection.on('close', () => {
-      this.connection = undefined;
-      this.channel = undefined;
-      this.assertedDelayQueues.clear();
-      this.assertedRetryDelayQueues.clear();
-    });
+    this.stopped = false;
+
+    try {
+      await this.connect();
+    } catch (error) {
+      // A broker outage must not prevent the API from starting: the outbox
+      // keeps events pending and we reconnect in the background.
+      this.logger.warn(
+        `Initial RabbitMQ connection failed: ${errorMessage(error)}; retrying in background`,
+      );
+      this.scheduleReconnect();
+    }
+  }
+
+  private async connect(): Promise<void> {
+    if (this.connecting) {
+      return this.connecting;
+    }
+
+    const task = this.establishConnection();
+    this.connecting = task;
+    try {
+      await task;
+    } finally {
+      if (this.connecting === task) {
+        this.connecting = undefined;
+      }
+    }
+  }
+
+  private async establishConnection(): Promise<void> {
+    if (!this.url) {
+      return;
+    }
+
+    let connection = this.connection;
+    if (!connection) {
+      connection = await connect(this.url);
+      const activeConnection = connection;
+      activeConnection.on('error', (error: Error) => {
+        this.logger.error('Unexpected RabbitMQ connection error', error.stack);
+      });
+      activeConnection.on('close', () => {
+        this.handleConnectionClose(activeConnection);
+      });
+      this.connection = activeConnection;
+    }
+
+    if (this.channel) {
+      return;
+    }
 
     const channel = await connection.createConfirmChannel();
     channel.on('error', (error: Error) => {
       this.logger.error('Unexpected RabbitMQ channel error', error.stack);
     });
     channel.on('close', () => {
-      this.channel = undefined;
-      this.assertedDelayQueues.clear();
-      this.assertedRetryDelayQueues.clear();
+      this.handleChannelClose(channel);
     });
 
     await setupRabbitMqTopology(channel);
 
-    this.connection = connection;
+    if (this.stopped || this.connection !== connection) {
+      try {
+        await channel.close();
+      } catch {
+        // The connection already went away; nothing else to clean up.
+      }
+      return;
+    }
+
     this.channel = channel;
+    this.reconnectAttempt = 0;
     this.logger.log('Connected to RabbitMQ and verified messaging topology');
+  }
+
+  private handleConnectionClose(connection: ChannelModel): void {
+    if (this.connection !== connection) {
+      return;
+    }
+
+    this.connection = undefined;
+    this.channel = undefined;
+    this.clearAssertedTopology();
+
+    if (!this.stopped) {
+      this.logger.warn('RabbitMQ connection closed; scheduling reconnect');
+      this.scheduleReconnect();
+    }
+  }
+
+  private handleChannelClose(channel: ConfirmChannel): void {
+    if (this.channel !== channel) {
+      return;
+    }
+
+    this.channel = undefined;
+    this.clearAssertedTopology();
+
+    if (!this.stopped) {
+      this.logger.warn(
+        'RabbitMQ publisher channel closed; scheduling reconnect',
+      );
+      this.scheduleReconnect();
+    }
+  }
+
+  private clearAssertedTopology(): void {
+    this.assertedDelayQueues.clear();
+    this.assertedRetryDelayQueues.clear();
+  }
+
+  private scheduleReconnect(): void {
+    if (this.stopped || !this.url || this.reconnectTimer) {
+      return;
+    }
+
+    const exponent = Math.min(Math.max(this.reconnectAttempt, 0), 10);
+    const delayMs = Math.min(
+      INITIAL_RECONNECT_DELAY_MS * 2 ** exponent,
+      MAX_RECONNECT_DELAY_MS,
+    );
+    this.reconnectAttempt += 1;
+
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = undefined;
+      void this.reconnect();
+    }, delayMs);
+    this.reconnectTimer.unref?.();
+  }
+
+  private async reconnect(): Promise<void> {
+    if (this.stopped) {
+      return;
+    }
+
+    try {
+      await this.connect();
+    } catch (error) {
+      this.logger.warn(`RabbitMQ reconnect failed: ${errorMessage(error)}`);
+      this.scheduleReconnect();
+    }
   }
 
   /**
@@ -211,6 +338,13 @@ export class RabbitMqClient
   }
 
   async onApplicationShutdown(signal?: string): Promise<void> {
+    this.stopped = true;
+
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = undefined;
+    }
+
     if (!this.channel && !this.connection) {
       return;
     }
@@ -223,8 +357,7 @@ export class RabbitMqClient
     const connection = this.connection;
     this.channel = undefined;
     this.connection = undefined;
-    this.assertedDelayQueues.clear();
-    this.assertedRetryDelayQueues.clear();
+    this.clearAssertedTopology();
 
     try {
       await channel?.close();

@@ -10,6 +10,7 @@ import {
 } from '@repo/contracts';
 import { connect, type Channel, type ChannelModel } from 'amqplib';
 import { eq, inArray, sql } from 'drizzle-orm';
+import { Money, SystemClock } from '@repo/shared-kernel';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { DATABASE_CONNECTION, type Database } from '../src/database/index.js';
@@ -25,6 +26,16 @@ import {
 import { DrizzleOutboxStore } from '../src/modules/outbox/infrastructure/drizzle-outbox.store.js';
 import { OutboxRelay } from '../src/modules/outbox/infrastructure/outbox-relay.worker.js';
 import { outboxMessages } from '../src/modules/outbox/infrastructure/outbox.schema.js';
+import {
+  BillerOutcomeHandler,
+  Payment,
+  PaymentTrigger,
+} from '../src/modules/payments/index.js';
+import { DrizzlePaymentRepository } from '../src/modules/payments/infrastructure/drizzle-payment.repository.js';
+import {
+  WalletHoldService,
+  WalletLedgerService,
+} from '../src/modules/wallets/index.js';
 import {
   startPostgresTestDatabase,
   type StartedPostgresTestDatabase,
@@ -105,6 +116,22 @@ async function consumeMessages(
         rejectPromise(error);
       });
   });
+}
+
+async function waitFor<T>(
+  probe: () => Promise<T | undefined>,
+  description: string,
+  timeoutMs = 10_000,
+): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const result = await probe();
+    if (result !== undefined) {
+      return result;
+    }
+    await new Promise((resolveWait) => setTimeout(resolveWait, 50));
+  }
+  throw new Error(`Timed out waiting for ${description}`);
 }
 
 describe('Transactional Outbox (e2e)', () => {
@@ -432,6 +459,181 @@ describe('Transactional Outbox (e2e)', () => {
       }
       if (previousPoll !== undefined) {
         process.env.MESSAGING_OUTBOX_POLL_MS = previousPoll;
+      }
+    }
+  });
+
+  it('keeps a completed payment event pending while RabbitMQ is stopped and delivers it after restart', async () => {
+    await expect(messagingHealth.checkHealth()).resolves.toBe('up');
+
+    // Close the verifier before stopping the broker so it cannot emit an
+    // unhandled connection error; it is reopened after the restart.
+    await verifierChannel?.close();
+    verifierChannel = undefined;
+    await verifierConnection?.close();
+    verifierConnection = undefined;
+
+    const ledger = app!.get(WalletLedgerService);
+    const holds = app!.get(WalletHoldService);
+    const outcomeHandler = app!.get(BillerOutcomeHandler);
+    const clock = new SystemClock();
+    const paymentsRepository = new DrizzlePaymentRepository(db, clock);
+
+    const waitForHealth = (expected: 'up' | 'down', timeoutMs = 20_000) =>
+      waitFor(
+        async () => {
+          const status = await messagingHealth.checkHealth();
+          return status === expected ? true : undefined;
+        },
+        `RabbitMQ health ${expected}`,
+        timeoutMs,
+      );
+
+    const waitForOutboxRow = (
+      messageId: string,
+      predicate: (row: typeof outboxMessages.$inferSelect) => boolean,
+      timeoutMs = 10_000,
+    ) =>
+      waitFor(
+        async () => {
+          const [row] = await db
+            .select()
+            .from(outboxMessages)
+            .where(eq(outboxMessages.messageId, messageId));
+          return row && predicate(row) ? row : undefined;
+        },
+        `outbox row ${messageId}`,
+        timeoutMs,
+      );
+
+    const createAccount = async (): Promise<string> => {
+      const accountId = randomUUID();
+      await testDb!.pool.query(
+        `INSERT INTO accounts.account (id, role, name, email)
+         VALUES ($1, 'customer', 'Outage Customer', $2)`,
+        [accountId, `${accountId}@example.test`],
+      );
+      return accountId;
+    };
+
+    let brokerStopped = false;
+    let relay: OutboxRelay | undefined;
+    try {
+      await testBroker!.container.exec(['rabbitmqctl', 'stop_app']);
+      brokerStopped = true;
+      await waitForHealth('down');
+
+      const customerId = await createAccount();
+      const fundingAccountId = await createAccount();
+      const customerWallet = await ledger.createWalletForAccount(customerId);
+      const fundingWallet =
+        await ledger.createWalletForAccount(fundingAccountId);
+      await ledger.createLedgerTransaction({
+        reference: randomUUID(),
+        entries: [
+          { walletId: customerWallet.id, amount: '100.00' },
+          { walletId: fundingWallet.id, amount: '-100.00' },
+        ],
+      });
+
+      const payment = Payment.create(
+        {
+          id: randomUUID(),
+          reference: `PAY-${randomUUID()}`,
+          customerId,
+          billerId: 'biller-outage-e2e',
+          amount: new Money('90.00', 'EGP'),
+          fee: new Money('10.00', 'EGP'),
+          commission: new Money('0.00', 'EGP'),
+          total: new Money('100.00', 'EGP'),
+        },
+        clock,
+      );
+      payment.apply(PaymentTrigger.FRAUD_CHECKS_PASSED_AND_FUNDS_AVAILABLE);
+      payment.apply(PaymentTrigger.REQUEST_SENT_TO_BILLER);
+      await paymentsRepository.create(payment);
+      await holds.holdFunds({
+        paymentId: payment.id,
+        walletId: customerWallet.id,
+        amount: '100.00',
+        actorId: customerId,
+      });
+
+      // Complete the payment while RabbitMQ is unavailable. The payment row
+      // and its outbox event must commit together.
+      const outcome = await outcomeHandler.applyBillerOutcome({
+        paymentId: payment.id,
+        reference: payment.reference,
+        status: 'COMPLETED',
+        actorId: customerId,
+        metadata: { billerReference: 'outage-biller-ref' },
+      });
+      expect(outcome.disposition).toBe('APPLIED');
+
+      const messageId = `payment-completed:${payment.id}`;
+      const pending = await waitForOutboxRow(messageId, () => true);
+      expect(pending.publishedAt).toBeNull();
+
+      // Run a real relay while the broker is stopped: it must record the
+      // failure and keep the event pending rather than dropping it.
+      relay = new OutboxRelay(
+        new DrizzleOutboxStore(db),
+        eventPublisher,
+        messagingHealth,
+        {
+          batchSize: 10,
+          pollIntervalMs: 50,
+          leaseMs: 30_000,
+          baseRetryDelayMs: 100,
+          maxRetryDelayMs: 400,
+        },
+      );
+      relay.onApplicationBootstrap();
+
+      const failedAttempt = await waitForOutboxRow(
+        messageId,
+        (row) => row.attempts >= 1 && row.lastError !== null,
+      );
+      expect(failedAttempt.publishedAt).toBeNull();
+
+      await testBroker!.container.exec(['rabbitmqctl', 'start_app']);
+      brokerStopped = false;
+      await waitForHealth('up');
+
+      verifierConnection = await connect(testBroker!.amqpUrl);
+      verifierChannel = await verifierConnection.createChannel();
+
+      const delivered = await consumeMessages(
+        verifierChannel,
+        QUEUES.notification,
+        1,
+        20_000,
+      );
+      expect(delivered).toHaveLength(1);
+      expect(delivered[0]).toMatchObject({
+        messageId,
+        type: 'payment.completed',
+        payload: {
+          paymentId: payment.id,
+          reference: payment.reference,
+          customerId,
+          total: '100.00',
+        },
+      });
+
+      const published = await waitForOutboxRow(
+        messageId,
+        (row) => row.publishedAt !== null,
+      );
+      expect(published.publishedAt).toBeInstanceOf(Date);
+    } finally {
+      await relay?.onApplicationShutdown();
+      if (brokerStopped) {
+        try {
+          await testBroker!.container.exec(['rabbitmqctl', 'start_app']);
+        } catch {
+          // The broker is already running or the container is gone.
+        }
       }
     }
   });
