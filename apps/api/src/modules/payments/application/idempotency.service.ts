@@ -103,6 +103,10 @@ export class IdempotencyService {
         return this.requireStoredResponse(record);
       }
 
+      if (record.response !== null) {
+        return record.response;
+      }
+
       if (
         this.isLeaseExpired(record, this.clock.now()) &&
         (await this.reclaim(input))

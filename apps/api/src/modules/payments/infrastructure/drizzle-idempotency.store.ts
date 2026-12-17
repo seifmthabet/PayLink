@@ -119,6 +119,8 @@ export class DrizzleIdempotencyStore implements IdempotencyStore {
           eq(idempotencyKeys.key, input.key),
           eq(idempotencyKeys.requestHash, input.requestHash),
           eq(idempotencyKeys.state, 'IN_PROGRESS'),
+          isNull(idempotencyKeys.responseStatus),
+          isNull(idempotencyKeys.responseBody),
           or(
             isNull(idempotencyKeys.lockedUntil),
             lte(idempotencyKeys.lockedUntil, input.now),
