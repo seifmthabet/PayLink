@@ -131,73 +131,95 @@ export class CreatePaymentService {
       this.clock,
     );
 
-    await this.creationTransactions.run(async (tx) => {
-      await tx.payments.create(payment);
+    try {
+      await this.creationTransactions.run(async (tx) => {
+        await tx.payments.create(payment);
 
-      await this.fraudLimits.reserve({
-        accountId: actorId,
-        paymentId: payment.id,
-        amount: payment.total.toFixed(2),
-        transaction: tx.transaction,
-      });
-
-      await this.holds.holdFunds(
-        {
+        await this.fraudLimits.reserve({
+          accountId: actorId,
           paymentId: payment.id,
-          walletId: wallet.id,
           amount: payment.total.toFixed(2),
-          actorId,
-          actorType: 'USER',
-          correlationId: payment.id,
-        },
-        { transaction: tx.transaction },
+          transaction: tx.transaction,
+        });
+
+        await this.holds.holdFunds(
+          {
+            paymentId: payment.id,
+            walletId: wallet.id,
+            amount: payment.total.toFixed(2),
+            actorId,
+            actorType: 'USER',
+            correlationId: payment.id,
+          },
+          { transaction: tx.transaction },
+        );
+
+        const held = payment.apply(
+          PaymentTrigger.FRAUD_CHECKS_PASSED_AND_FUNDS_AVAILABLE,
+        );
+        if (!held.applied) {
+          throw new Error(
+            `Payment "${payment.id}" could not move from INITIATED to FUNDS_HELD.`,
+          );
+        }
+        const savedHeld = await tx.payments.save(payment, {
+          version: 0,
+          status: 'INITIATED',
+        });
+        if (!savedHeld) {
+          throw new Error(
+            `Payment "${payment.id}" could not be saved as FUNDS_HELD.`,
+          );
+        }
+
+        const sent = payment.apply(PaymentTrigger.REQUEST_SENT_TO_BILLER);
+        if (!sent.applied) {
+          throw new Error(
+            `Payment "${payment.id}" could not move from FUNDS_HELD to SENT_TO_BILLER.`,
+          );
+        }
+        const savedSent = await tx.payments.save(payment, {
+          version: 1,
+          status: 'FUNDS_HELD',
+        });
+        if (!savedSent) {
+          throw new Error(
+            `Payment "${payment.id}" could not be saved as SENT_TO_BILLER.`,
+          );
+        }
+
+        await tx.idempotency.savePendingResponse({
+          userId: actorId,
+          key: idempotencyKey,
+          requestHash,
+          response: {
+            status: 202,
+            body: this.pendingResponse(payment, service),
+          },
+          now: this.clock.now(),
+        });
+      });
+    } catch (error) {
+      if (
+        !(error instanceof DomainValidationError) ||
+        error.code !== 'INSUFFICIENT_FUNDS'
+      ) {
+        throw error;
+      }
+
+      const rejected = payment.apply(
+        PaymentTrigger.FRAUD_CHECK_FAILED_OR_FUNDS_INSUFFICIENT,
+        { failureReason: error.code },
       );
-
-      const held = payment.apply(
-        PaymentTrigger.FRAUD_CHECKS_PASSED_AND_FUNDS_AVAILABLE,
-      );
-      if (!held.applied) {
-        throw new Error(
-          `Payment "${payment.id}" could not move from INITIATED to FUNDS_HELD.`,
-        );
-      }
-      const savedHeld = await tx.payments.save(payment, {
-        version: 0,
-        status: 'INITIATED',
-      });
-      if (!savedHeld) {
-        throw new Error(
-          `Payment "${payment.id}" could not be saved as FUNDS_HELD.`,
-        );
+      if (!rejected.applied) {
+        throw error;
       }
 
-      const sent = payment.apply(PaymentTrigger.REQUEST_SENT_TO_BILLER);
-      if (!sent.applied) {
-        throw new Error(
-          `Payment "${payment.id}" could not move from FUNDS_HELD to SENT_TO_BILLER.`,
-        );
-      }
-      const savedSent = await tx.payments.save(payment, {
-        version: 1,
-        status: 'FUNDS_HELD',
+      await this.creationTransactions.run(async (tx) => {
+        await tx.payments.create(payment);
       });
-      if (!savedSent) {
-        throw new Error(
-          `Payment "${payment.id}" could not be saved as SENT_TO_BILLER.`,
-        );
-      }
-
-      await tx.idempotency.savePendingResponse({
-        userId: actorId,
-        key: idempotencyKey,
-        requestHash,
-        response: {
-          status: 202,
-          body: this.pendingResponse(payment, service),
-        },
-        now: this.clock.now(),
-      });
-    });
+      throw error;
+    }
 
     const billRef = bill.billRef?.trim();
     const result = await adapter.pay({
