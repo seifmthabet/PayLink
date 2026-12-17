@@ -267,6 +267,86 @@ describe('payment creation transaction (PostgreSQL)', () => {
     expect(await walletEntriesCount()).toBe(before);
   });
 
+
+  it('binds a provisional idempotency response atomically and rolls it back on failure', async () => {
+    const seedKey = async (key: string): Promise<void> => {
+      await testDb.pool.query(
+        `INSERT INTO idempotency_keys
+           (id, user_id, key, request_hash, state, locked_until, expires_at, created_at, updated_at)
+         VALUES ($1, $2, $3, 'hash-1', 'IN_PROGRESS', $4, $5, $4, $4)`,
+        [
+          randomUUID(),
+          accountId,
+          key,
+          new Date(NOW.getTime() + 60_000),
+          new Date(NOW.getTime() + 86_400_000),
+        ],
+      );
+    };
+
+    const committedKey = `pending-${randomUUID()}`;
+    await seedKey(committedKey);
+    const committed = newPayment();
+    await transactions.run(async (tx) => {
+      await tx.payments.create(committed);
+      await tx.idempotency.savePendingResponse({
+        userId: accountId,
+        key: committedKey,
+        requestHash: 'hash-1',
+        response: { status: 202, body: { status: 'UNKNOWN' } },
+        now: NOW,
+      });
+    });
+
+    const committedRow = await testDb.pool.query<{
+      state: string;
+      response_status: number;
+      response_body: { status: string };
+    }>(
+      `SELECT state, response_status, response_body
+       FROM idempotency_keys WHERE user_id = $1 AND key = $2`,
+      [accountId, committedKey],
+    );
+    expect(committedRow.rows).toEqual([
+      {
+        state: 'IN_PROGRESS',
+        response_status: 202,
+        response_body: { status: 'UNKNOWN' },
+      },
+    ]);
+
+    const rolledBackKey = `pending-${randomUUID()}`;
+    await seedKey(rolledBackKey);
+    const rolledBack = newPayment();
+    await expect(
+      transactions.run(async (tx) => {
+        await tx.payments.create(rolledBack);
+        await tx.idempotency.savePendingResponse({
+          userId: accountId,
+          key: rolledBackKey,
+          requestHash: 'hash-1',
+          response: { status: 202, body: { status: 'UNKNOWN' } },
+          now: NOW,
+        });
+        throw new Error('rollback provisional');
+      }),
+    ).rejects.toThrow('rollback provisional');
+
+    const rolledBackRow = await testDb.pool.query<{
+      response_status: number | null;
+    }>(
+      `SELECT response_status FROM idempotency_keys
+       WHERE user_id = $1 AND key = $2`,
+      [accountId, rolledBackKey],
+    );
+    expect(rolledBackRow.rows).toEqual([{ response_status: null }]);
+    const rolledBackPayment = await testDb.pool.query(
+      `SELECT id FROM payments.payment WHERE id = $1`,
+      [rolledBack.id],
+    );
+    expect(rolledBackPayment.rows).toHaveLength(0);
+  });
+
   async function walletEntriesCount(): Promise<number> {
     const result = await testDb.pool.query<{ count: string }>(
       `SELECT count(*)::text AS count

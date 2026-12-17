@@ -1,6 +1,7 @@
 import type { PaymentStatus } from '@repo/contracts';
 
 import type { Payment } from '../domain/payment.js';
+import type { StoredResponse } from './idempotency-store.port.js';
 
 export const PAYMENT_CREATION_TRANSACTION_PORT = Symbol(
   'PAYMENT_CREATION_TRANSACTION_PORT',
@@ -18,6 +19,23 @@ export interface PaymentCreationRepository {
   ): Promise<boolean>;
 }
 
+export interface PendingIdempotencyResponseInput {
+  readonly userId: string;
+  readonly key: string;
+  readonly requestHash: string;
+  readonly response: StoredResponse;
+  readonly now: Date;
+}
+
+/**
+ * Binds a provisional processing response to the idempotency key in the same
+ * transaction that creates the payment. A duplicate can then never create a
+ * second payment while the external outcome is still uncertain.
+ */
+export interface PaymentCreationIdempotencyRepository {
+  savePendingResponse(input: PendingIdempotencyResponseInput): Promise<void>;
+}
+
 /**
  * Context handed to the creation unit of work. `transaction` stays opaque so
  * the application layer never imports Drizzle; pass it to
@@ -26,6 +44,7 @@ export interface PaymentCreationRepository {
 export interface PaymentCreationTransactionContext {
   readonly transaction: unknown;
   readonly payments: PaymentCreationRepository;
+  readonly idempotency: PaymentCreationIdempotencyRepository;
 }
 
 export interface PaymentCreationTransactionPort {

@@ -65,7 +65,9 @@ export interface ReclaimInput {
  * Persistence port for idempotency keys.
  *
  * `claim` must be atomic: two concurrent callers for the same
- * `(userId, key)` may never both receive `acquired: true`.
+ * `(userId, key)` may never both receive `acquired: true`. `reclaim` must
+ * refuse records that already carry a response, because a provisional
+ * response commits with a payment and must never be rerun.
  */
 export interface IdempotencyStore {
   claim(input: ClaimInput): Promise<ClaimResult>;

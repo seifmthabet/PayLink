@@ -41,7 +41,8 @@ sequenceDiagram
             W->>W: INSERT wallet.hold.succeeded audit
             TxA->>TxA: apply INITIATED -> FUNDS_HELD, save v1 + history 1
             TxA->>TxA: apply FUNDS_HELD -> SENT_TO_BILLER, save v2 + history 2
-            TxA->>TxA: COMMIT (payment, history, hold, ledger, audit)
+            TxA->>TxA: bind provisional { 202, UNKNOWN } to IN_PROGRESS idempotency key
+            TxA->>TxA: COMMIT (payment, history, hold, ledger, audit, provisional idempotency result)
         end
 
         Note over S,Ad: Outside any DB transaction and with no row locks held
@@ -65,7 +66,18 @@ sequenceDiagram
             S-->>I: { status: 200, body without commission }
             I->>I: store completed response for key
             S-->>C: 200 COMPLETED with billerReference
-        else REFUSED / TIMEOUT / ACCEPTED_PENDING
+        else TIMEOUT
+            S->>Out: recordTimeout(paymentId, reference)
+            rect rgb(255, 245, 230)
+            Note over Out,TxB: Transaction B - no wallet settlement and no outbox event
+                Out->>TxB: lock payment SENT_TO_BILLER v2
+                TxB->>TxB: apply BILLER_TIMEOUT, save UNKNOWN v3 + history 3 + audit
+                TxB->>TxB: COMMIT
+            end
+            S-->>I: { status: 202, body UNKNOWN, billerReference: null }
+            I->>I: store completed 202 response for key
+            S-->>C: 202 UNKNOWN; hold remains ACTIVE
+        else REFUSED / ACCEPTED_PENDING
             S-->>C: 502 PAYMENT_RESULT_UNSUPPORTED (no capture/completion; out of scope)
             Note over TxA: SENT_TO_BILLER payment + ACTIVE hold remain committed
         end

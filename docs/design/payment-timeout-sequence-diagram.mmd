@@ -1,0 +1,52 @@
+sequenceDiagram
+    autonumber
+    participant C as Customer
+    participant H as PaymentCreationController
+    participant S as CreatePaymentService
+    participant I as IdempotencyService
+    participant TxA as PaymentCreationTransaction (PostgreSQL)
+    participant Ad as ElectroCoV1Adapter
+    participant M as ElectroCo Mock
+    participant Out as BillerOutcomeHandler
+    participant TxB as PaymentOutcomeTransaction (PostgreSQL)
+
+    C->>H: POST /v1/payments + Idempotency-Key
+    H->>S: createPayment(actorId, input, key)
+    S->>I: run(userId, key, requestHash, handler)
+
+    rect rgb(235, 245, 255)
+        Note over S,TxA: Transaction A - commit payment, hold and provisional 202 before biller call
+        S->>TxA: create INITIATED, hold funds, save FUNDS_HELD v1
+        TxA->>TxA: apply REQUEST_SENT_TO_BILLER, save SENT_TO_BILLER v2
+        TxA->>TxA: bind IN_PROGRESS idempotency key to provisional { 202, UNKNOWN, billerReference: null }
+        TxA->>TxA: COMMIT
+    end
+
+    Note over S,TxB: No DB transaction or row lock held during the external wait
+    S->>Ad: pay(reference, inputs, amount)
+    Ad->>M: POST /v1/payments
+    Note over M: Inserts accepted payment, then delays 12 s (after mode)
+    Ad->>Ad: AbortSignal.timeout(10 000 ms)
+    Ad-->>S: { status: TIMEOUT }
+    Note over M: Client is gone at 12 s; no response or callback is applied
+
+    alt Timeout recorded
+        S->>Out: recordTimeout(paymentId, reference)
+        rect rgb(255, 245, 230)
+            Note over Out,TxB: Transaction B - no wallet settlement and no outbox event
+            Out->>TxB: run(work)
+            TxB->>TxB: lock payment SENT_TO_BILLER v2
+            TxB->>TxB: apply BILLER_TIMEOUT, save UNKNOWN v3 + history 3
+            TxB->>TxB: insert payment.outcome.applied audit (source SYNC)
+            TxB->>TxB: COMMIT
+        end
+        S-->>I: { status: 202, body UNKNOWN, billerReference: null }
+        I->>I: complete idempotency key with 202 response
+        S-->>H: 202 UNKNOWN
+        H-->>C: 202 Processing; available reduced, held unchanged
+        Note over C,TxB: Same-key replay returns stored 202 with no new money or biller call
+    else Timeout persistence fails after provisional binding
+        S-->>I: handler throws
+        I->>I: retain provisional 202 response; do not release key
+        Note over I: Retry returns processing and never creates a second payment
+    end

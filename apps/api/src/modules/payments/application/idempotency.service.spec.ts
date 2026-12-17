@@ -69,9 +69,7 @@ class InMemoryIdempotencyStore implements IdempotencyStore {
   }
 
   async find(userId: string, key: string): Promise<IdempotencyRecord | null> {
-    const record = this.rows.get(
-      InMemoryIdempotencyStore.mapKey(userId, key),
-    );
+    const record = this.rows.get(InMemoryIdempotencyStore.mapKey(userId, key));
     return record ? cloneRecord(record) : null;
   }
 
@@ -123,7 +121,8 @@ class InMemoryIdempotencyStore implements IdempotencyStore {
     if (
       !record ||
       record.state !== 'IN_PROGRESS' ||
-      record.requestHash !== input.requestHash
+      record.requestHash !== input.requestHash ||
+      record.response !== null
     ) {
       return false;
     }
@@ -168,12 +167,31 @@ class InMemoryIdempotencyStore implements IdempotencyStore {
 const NOW = new Date('2026-01-01T00:00:00.000Z');
 
 function createService(store: IdempotencyStore): IdempotencyService {
-  return new IdempotencyService(store, new SystemClock(), new TimeoutSleeper(), {
-    leaseMs: 30_000,
-    waitMs: 5_000,
-    pollMs: 50,
-    ttlMs: 86_400_000,
-  });
+  return new IdempotencyService(
+    store,
+    new SystemClock(),
+    new TimeoutSleeper(),
+    {
+      leaseMs: 30_000,
+      waitMs: 5_000,
+      pollMs: 50,
+      ttlMs: 86_400_000,
+    },
+  );
+}
+
+function provisionalRecord(response: StoredResponse): IdempotencyRecord {
+  return {
+    userId: 'user-1',
+    key: 'key-1',
+    requestHash: 'hash-1',
+    state: 'IN_PROGRESS',
+    response,
+    lockedUntil: new Date(NOW.getTime() + 30_000),
+    expiresAt: new Date(NOW.getTime() + 86_400_000),
+    createdAt: NOW,
+    updatedAt: NOW,
+  };
 }
 
 describe('IdempotencyService', () => {
@@ -473,5 +491,158 @@ describe('IdempotencyService', () => {
         handler,
       }),
     ).rejects.toBeInstanceOf(ConflictDomainError);
+  });
+
+  it('replays a provisional response while the payment is still being resolved', async () => {
+    const store = new InMemoryIdempotencyStore();
+    const service = createService(store);
+    const provisional = {
+      status: 202,
+      body: {
+        id: 'payment-1',
+        reference: 'PAY-1',
+        status: 'UNKNOWN',
+        billerReference: null,
+      },
+    };
+    store.seed({
+      userId: 'user-1',
+      key: 'key-1',
+      requestHash: 'hash-1',
+      state: 'IN_PROGRESS',
+      response: provisional,
+      lockedUntil: new Date(NOW.getTime() + 60_000),
+      expiresAt: new Date(NOW.getTime() + 86_400_000),
+      createdAt: NOW,
+      updatedAt: NOW,
+    });
+    const handler = vi.fn(async () => ({
+      status: 200,
+      body: { status: 'COMPLETED' },
+    }));
+
+    const result = await service.run({
+      userId: 'user-1',
+      key: 'key-1',
+      requestHash: 'hash-1',
+      handler,
+    });
+
+    expect(result).toEqual(provisional);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('never reclaims a provisional payment response even after the lease expires', async () => {
+    const store = new InMemoryIdempotencyStore();
+    const service = createService(store);
+    const provisional = { status: 202, body: { status: 'UNKNOWN' } };
+    store.seed({
+      userId: 'user-1',
+      key: 'key-1',
+      requestHash: 'hash-1',
+      state: 'IN_PROGRESS',
+      response: provisional,
+      lockedUntil: new Date(NOW.getTime() - 1_000),
+      expiresAt: new Date(NOW.getTime() + 86_400_000),
+      createdAt: NOW,
+      updatedAt: NOW,
+    });
+    const handler = vi.fn(async () => ({ status: 200, body: {} }));
+
+    const result = await service.run({
+      userId: 'user-1',
+      key: 'key-1',
+      requestHash: 'hash-1',
+      handler,
+    });
+
+    expect(result).toEqual(provisional);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('keeps a provisional response when the handler fails after payment creation', async () => {
+    const store = new InMemoryIdempotencyStore();
+    const service = createService(store);
+    const pending = { status: 202, body: { status: 'UNKNOWN' } };
+    let calls = 0;
+    const handler = vi.fn(async () => {
+      calls += 1;
+      if (calls === 1) {
+        store.seed({
+          userId: 'user-1',
+          key: 'key-1',
+          requestHash: 'hash-1',
+          state: 'IN_PROGRESS',
+          response: pending,
+          lockedUntil: new Date(NOW.getTime() + 60_000),
+          expiresAt: new Date(NOW.getTime() + 86_400_000),
+          createdAt: NOW,
+          updatedAt: NOW,
+        });
+        throw new Error('timeout persistence failed');
+      }
+      return { status: 200, body: {} };
+    });
+
+    await expect(
+      service.run({
+        userId: 'user-1',
+        key: 'key-1',
+        requestHash: 'hash-1',
+        handler,
+      }),
+    ).rejects.toThrow('timeout persistence failed');
+
+    const replay = await service.run({
+      userId: 'user-1',
+      key: 'key-1',
+      requestHash: 'hash-1',
+      handler,
+    });
+
+    expect(replay).toEqual(pending);
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(store.count()).toBe(1);
+  });
+
+  it('returns a provisional response that appears while a duplicate is waiting', async () => {
+    const store = new InMemoryIdempotencyStore();
+    const service = createService(store);
+    const provisional = { status: 202, body: { status: 'UNKNOWN' } };
+    const emptyRecord: IdempotencyRecord = {
+      userId: 'user-1',
+      key: 'key-1',
+      requestHash: 'hash-1',
+      state: 'IN_PROGRESS',
+      response: null,
+      lockedUntil: new Date(NOW.getTime() + 30_000),
+      expiresAt: new Date(NOW.getTime() + 86_400_000),
+      createdAt: NOW,
+      updatedAt: NOW,
+    };
+    store.seed(emptyRecord);
+    const handler = vi.fn(async () => ({ status: 200, body: {} }));
+
+    const duplicate = service.run({
+      userId: 'user-1',
+      key: 'key-1',
+      requestHash: 'hash-1',
+      handler,
+    });
+    const resolvesToProvisional =
+      expect(duplicate).resolves.toEqual(provisional);
+
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(50);
+    // The creation transaction commits the provisional response after the
+    // duplicate started waiting, even if the original lease has expired.
+    store.seed({
+      ...provisionalRecord(provisional),
+      lockedUntil: new Date(NOW.getTime() - 1_000),
+    });
+    await vi.advanceTimersByTimeAsync(50);
+
+    await resolvesToProvisional;
+    expect(handler).not.toHaveBeenCalled();
   });
 });

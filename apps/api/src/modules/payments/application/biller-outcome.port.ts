@@ -88,3 +88,31 @@ export interface BillerOutcomeLogger {
 export type ApplyBillerOutcome = (
   outcome: PaymentOutcome,
 ) => Promise<PaymentOutcomeResult>;
+
+export interface PaymentTimeoutInput {
+  readonly paymentId: string;
+  readonly reference: string;
+}
+
+/**
+ * Result of recording an uncertain biller outcome. Unlike
+ * `PaymentOutcomeResult`, a timeout has no settlement reason or wallet effect.
+ */
+export interface PaymentTimeoutResult {
+  readonly paymentId: string;
+  readonly reference: string;
+  readonly disposition: 'APPLIED' | 'IGNORED' | 'REJECTED';
+  readonly reason:
+    | 'UNKNOWN'
+    | 'ALREADY_UNKNOWN'
+    | 'NOT_FOUND'
+    | 'ILLEGAL_TRANSITION'
+    | 'VERSION_CONFLICT';
+  readonly previousStatus?: PaymentStatus;
+  readonly currentStatus?: PaymentStatus;
+  readonly version?: number;
+}
+
+export interface BillerTimeoutRecorder {
+  recordTimeout(input: PaymentTimeoutInput): Promise<PaymentTimeoutResult>;
+}

@@ -1118,7 +1118,7 @@
     },
     "/v1/payments": {
       "post": {
-        "description": "Revalidates the selected biller/service inputs, obtains a fresh biller quote, calculates the active fee, commits a wallet hold and dispatch intent before calling the biller, then captures the hold and returns the completed payment. Only a confirmed PAID biller result completes the payment in this slice.",
+        "description": "Revalidates the selected biller/service inputs, obtains a fresh biller quote, calculates the active fee, commits a wallet hold and dispatch intent before calling the biller, then captures the hold and returns the completed payment. A biller timeout returns 202 with status UNKNOWN and keeps the hold intact; the result is resolved later through the outcome flow.",
         "operationId": "createPayment",
         "parameters": [
           {
@@ -1231,6 +1231,69 @@
               }
             }
           },
+          "202": {
+            "description": "Payment processing because the biller outcome is not known yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "reference",
+                    "billerCode",
+                    "serviceCode",
+                    "amount",
+                    "fee",
+                    "total",
+                    "currency",
+                    "status",
+                    "billerReference"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "reference": {
+                      "type": "string"
+                    },
+                    "billerCode": {
+                      "type": "string"
+                    },
+                    "serviceCode": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "string",
+                      "example": "350.00"
+                    },
+                    "fee": {
+                      "type": "string",
+                      "example": "2.50"
+                    },
+                    "total": {
+                      "type": "string",
+                      "example": "352.50"
+                    },
+                    "currency": {
+                      "type": "string",
+                      "example": "EGP"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "UNKNOWN"
+                      ]
+                    },
+                    "billerReference": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
           "400": {
             "description": "Malformed payment request body"
           },
@@ -1255,7 +1318,7 @@
             "bearer": []
           }
         ],
-        "summary": "Create and complete a customer payment",
+        "summary": "Create a customer payment",
         "tags": [
           "Payments"
         ]
