@@ -79,12 +79,13 @@ export class PaymentCreationController {
         total: { type: 'string', example: '352.50' },
         currency: { type: 'string', example: 'EGP' },
         status: { type: 'string', enum: ['COMPLETED'] },
-        billerReference: { type: 'string', nullable: true },
+        billerReference: { type: 'string' },
       },
     },
   })
   @ApiAcceptedResponse({
-    description: 'Payment processing because the biller outcome is not known yet',
+    description:
+      'Payment processing because the biller outcome is not known yet',
     schema: {
       type: 'object',
       required: [
@@ -129,7 +130,8 @@ export class PaymentCreationController {
       'Unknown/unavailable service or the biller has no bill for the supplied details',
   })
   @ApiConflictResponse({
-    description: 'Idempotency key reused with a different request or in progress',
+    description:
+      'Idempotency key reused with a different request or in progress',
   })
   @ApiUnprocessableEntityResponse({
     description:
