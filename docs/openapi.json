@@ -902,6 +902,230 @@
         ]
       }
     },
+    "/v1/agent/payments": {
+      "post": {
+        "description": "Authorizes an active agent against an active pre-associated customer, validates the agent owns an AGENT wallet, enforces singlePaymentLimit and dailyLimit on the paying agent account, holds funds from the agent wallet, calls the biller after commit, and credits agent commission only when the payment completes.",
+        "operationId": "createAgentPayment",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Unique key scoped to the authenticated agent. Replaying the same semantic request returns the stored response without a second charge or commission.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "customerId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "billerCode": {
+                    "type": "string",
+                    "pattern": "^[A-Z][A-Z0-9_]{1,49}$"
+                  },
+                  "serviceCode": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{1,49}$"
+                  },
+                  "customerInputs": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "inquiryId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "customerId",
+                  "billerCode",
+                  "serviceCode",
+                  "customerInputs"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Payment completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "reference",
+                    "billerCode",
+                    "serviceCode",
+                    "amount",
+                    "fee",
+                    "commission",
+                    "total",
+                    "currency",
+                    "status",
+                    "billerReference"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "reference": {
+                      "type": "string"
+                    },
+                    "billerCode": {
+                      "type": "string"
+                    },
+                    "serviceCode": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "string",
+                      "example": "350.00"
+                    },
+                    "fee": {
+                      "type": "string",
+                      "example": "2.50"
+                    },
+                    "commission": {
+                      "type": "string",
+                      "example": "1.00"
+                    },
+                    "total": {
+                      "type": "string",
+                      "example": "352.50"
+                    },
+                    "currency": {
+                      "type": "string",
+                      "example": "EGP"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "COMPLETED"
+                      ]
+                    },
+                    "billerReference": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Payment processing because the biller outcome is not known yet (no commission posted)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "reference",
+                    "billerCode",
+                    "serviceCode",
+                    "amount",
+                    "fee",
+                    "commission",
+                    "total",
+                    "currency",
+                    "status",
+                    "billerReference"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "reference": {
+                      "type": "string"
+                    },
+                    "billerCode": {
+                      "type": "string"
+                    },
+                    "serviceCode": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "string",
+                      "example": "350.00"
+                    },
+                    "fee": {
+                      "type": "string",
+                      "example": "2.50"
+                    },
+                    "commission": {
+                      "type": "string",
+                      "example": "0.00"
+                    },
+                    "total": {
+                      "type": "string",
+                      "example": "352.50"
+                    },
+                    "currency": {
+                      "type": "string",
+                      "example": "EGP"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "UNKNOWN"
+                      ]
+                    },
+                    "billerReference": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed agent payment request body"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Caller role cannot create agent payments or account is blocked"
+          },
+          "404": {
+            "description": "Customer not found or not associated, missing agent wallet, unknown/unavailable service, or bill not found"
+          },
+          "409": {
+            "description": "Inactive customer, idempotency conflict, or paying-account daily limit exceeded"
+          },
+          "422": {
+            "description": "Non-AGENT wallet, single-payment limit exceeded, invalid inputs, amount outside catalog limits, insufficient funds, or biller refusal"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Pay a bill on behalf of a pre-associated customer",
+        "tags": [
+          "Payments"
+        ]
+      }
+    },
     "/v1/auth/login": {
       "post": {
         "operationId": "login",

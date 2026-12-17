@@ -35,7 +35,7 @@ export class DrizzlePaymentLimitUsageAdapter
       .from(payments)
       .where(
         and(
-          eq(payments.customerId, accountId),
+          eq(payments.payingAccountId, accountId),
           eq(payments.status, 'COMPLETED'),
           gte(payments.updatedAt, periodStart),
           lt(payments.updatedAt, periodEnd),

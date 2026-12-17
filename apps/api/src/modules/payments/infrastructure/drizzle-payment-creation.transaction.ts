@@ -1,6 +1,7 @@
 import type { Clock } from '@repo/shared-kernel';
 import { and, eq } from 'drizzle-orm';
 
+import type { AuditTransactionFactory } from '../../audit/index.js';
 import type {
   Database,
   DatabaseExecutor,
@@ -24,6 +25,7 @@ export class DrizzlePaymentCreationTransaction
   constructor(
     private readonly db: Database,
     private readonly clock: Clock,
+    private readonly auditFactory?: AuditTransactionFactory,
   ) {}
 
   run<T>(
@@ -37,6 +39,9 @@ export class DrizzlePaymentCreationTransaction
           savePendingResponse: (input: PendingIdempotencyResponseInput) =>
             this.savePendingResponse(tx, input),
         },
+        ...(this.auditFactory
+          ? { audit: this.auditFactory.forTransaction(tx) }
+          : {}),
       }),
     );
   }

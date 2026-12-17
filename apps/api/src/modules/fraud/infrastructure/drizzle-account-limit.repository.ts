@@ -16,9 +16,7 @@ import type {
   AccountLimitType,
 } from '../domain/account-limit.js';
 import { evaluateAccountLimit } from '../domain/account-limit.js';
-import type {
-  AccountLimitRepositoryPort,
-} from '../application/reserve-account-limit.use-case.js';
+import type { AccountLimitRepositoryPort } from '../application/reserve-account-limit.use-case.js';
 import { accountLimitAccounts } from './fraud.schema.js';
 import {
   PAYMENT_LIMIT_USAGE_PORT,
@@ -32,9 +30,7 @@ import {
 } from '../../wallets/index.js';
 
 @Injectable()
-export class DrizzleAccountLimitRepository
-  implements AccountLimitRepositoryPort
-{
+export class DrizzleAccountLimitRepository implements AccountLimitRepositoryPort {
   constructor(
     @Inject(DATABASE_CONNECTION) private readonly db: Database,
     @Inject(AUDIT_TRANSACTION_FACTORY)
@@ -54,7 +50,9 @@ export class DrizzleAccountLimitRepository
     readonly now: Date;
     readonly transaction?: unknown;
   }): Promise<AccountLimitDecision> {
-    const work = async (tx: DatabaseExecutor): Promise<AccountLimitDecision> => {
+    const work = async (
+      tx: DatabaseExecutor,
+    ): Promise<AccountLimitDecision> => {
       await tx
         .insert(accountLimitAccounts)
         .values({ accountId: input.accountId, updatedAt: input.now })
@@ -68,10 +66,12 @@ export class DrizzleAccountLimitRepository
         .for('update');
 
       const period = utcDay(input.now);
-      const paymentTransaction =
-        { transaction: tx } as PaymentLimitUsageTransaction;
-      const walletTransaction =
-        { transaction: tx } as WalletLimitUsageTransaction;
+      const paymentTransaction = {
+        transaction: tx,
+      } as PaymentLimitUsageTransaction;
+      const walletTransaction = {
+        transaction: tx,
+      } as WalletLimitUsageTransaction;
       const completed = new Money(
         await this.completedUsage.getCompletedUsage(
           input.accountId,

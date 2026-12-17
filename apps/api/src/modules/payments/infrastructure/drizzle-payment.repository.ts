@@ -125,6 +125,8 @@ function toPaymentRow(payment: Payment): PaymentRow {
     id: payment.id,
     reference: payment.reference,
     customerId: payment.customerId,
+    payingAccountId: payment.payingAccountId,
+    payingWalletId: payment.payingWalletId ?? null,
     billerId: payment.billerId,
     serviceId: payment.serviceId ?? null,
     agentId: payment.agentId ?? null,
@@ -151,6 +153,10 @@ function toSnapshot(
     id: row.id,
     reference: row.reference,
     customerId: row.customerId,
+    payingAccountId: row.payingAccountId,
+    ...(row.payingWalletId === null
+      ? {}
+      : { payingWalletId: row.payingWalletId }),
     billerId: row.billerId,
     ...(row.serviceId === null ? {} : { serviceId: row.serviceId }),
     amount: new Money(row.amount, 'EGP'),

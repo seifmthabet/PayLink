@@ -63,7 +63,9 @@ export class BillerOutcomeHandler
    * an event. The holder keeps the reservation until a later confirmed or
    * refused outcome resolves the payment through `applyBillerOutcome`.
    */
-  async recordTimeout(input: PaymentTimeoutInput): Promise<PaymentTimeoutResult> {
+  async recordTimeout(
+    input: PaymentTimeoutInput,
+  ): Promise<PaymentTimeoutResult> {
     const result = await this.transactions.run(async (tx) => {
       const payment = await tx.payments.findByIdForUpdate(input.paymentId);
 
@@ -313,14 +315,11 @@ export class BillerOutcomeHandler
     let appliedTransitions = 1;
 
     if (outcome.status === 'FAILED') {
-      const released = payment.apply(
-        PaymentTrigger.HOLD_RELEASED,
-        {
-          ...(outcome.reason === undefined ? {} : { note: outcome.reason }),
-          actorId: actorIdOf(outcome),
-          metadata: transitionMetadata(outcome),
-        },
-      );
+      const released = payment.apply(PaymentTrigger.HOLD_RELEASED, {
+        ...(outcome.reason === undefined ? {} : { note: outcome.reason }),
+        actorId: actorIdOf(outcome),
+        metadata: transitionMetadata(outcome),
+      });
 
       if (!released.applied) {
         throw new Error(
@@ -395,8 +394,7 @@ export class BillerOutcomeHandler
 
   private captureInput(payment: Payment, outcome: PaymentOutcome) {
     const metadata = outcome.metadata;
-    const agentWalletId =
-      metadata?.agentWalletId ?? payment.agentWalletId;
+    const agentWalletId = metadata?.agentWalletId ?? payment.agentWalletId;
 
     return {
       paymentId: payment.id,

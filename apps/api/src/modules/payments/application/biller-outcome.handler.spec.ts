@@ -1,8 +1,4 @@
-import type {
-  Envelope,
-  PaymentOutcome,
-  PaymentStatus,
-} from '@repo/contracts';
+import type { Envelope, PaymentOutcome, PaymentStatus } from '@repo/contracts';
 import { Money, type Clock } from '@repo/shared-kernel';
 import { describe, expect, it } from 'vitest';
 
@@ -13,7 +9,11 @@ import type {
   ReleaseHoldInput,
   WalletHoldTransaction,
 } from '../../wallets/index.js';
-import { Payment, type PaymentProps, type PaymentSnapshot } from '../domain/payment.js';
+import {
+  Payment,
+  type PaymentProps,
+  type PaymentSnapshot,
+} from '../domain/payment.js';
 import { PaymentTrigger } from '../domain/payment-trigger.js';
 import { BillerOutcomeHandler } from './biller-outcome.handler.js';
 import type {
@@ -39,11 +39,13 @@ const props: PaymentProps = {
   id: 'payment-1',
   reference: 'PAY-1',
   customerId: 'customer-1',
+  payingAccountId: 'agent-1',
   billerId: 'biller-1',
   amount: new Money('90.00', 'EGP'),
   fee: new Money('10.00', 'EGP'),
   commission: new Money('4.00', 'EGP'),
   total: new Money('100.00', 'EGP'),
+  agentId: 'agent-1',
   agentWalletId: 'wallet-agent-1',
   billerReference: 'biller-ref-1',
 };
@@ -243,7 +245,12 @@ function setup(status: PaymentStatus | null) {
     transactions.repository.seed(makePayment(status));
   }
 
-  return { transactions, settlement, logger, handler };
+  return {
+    transactions,
+    settlement,
+    logger,
+    handler,
+  };
 }
 
 function outcome(
@@ -668,5 +675,4 @@ describe('BillerOutcomeHandler', () => {
     });
     expect(transactions.auditEvents).toHaveLength(0);
   });
-
 });

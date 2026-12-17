@@ -26,7 +26,14 @@ import { ScryptPasswordHasherAdapter } from './infrastructure/scrypt-password-ha
 import {
   ACCOUNT_VERIFICATION_PORT,
 } from './application/account-verification.port.js';
+import {
+  AGENT_CUSTOMER_AUTHORIZATION_PORT,
+  AGENT_CUSTOMER_AUTHORIZATION_REPOSITORY_PORT,
+  type AgentCustomerAuthorizationRepositoryPort,
+} from './application/agent-customer-authorization.port.js';
+import { AgentCustomerAuthorizationService } from './application/agent-customer-authorization.service.js';
 import { DrizzleAccountVerificationAdapter } from './infrastructure/drizzle-account-verification.adapter.js';
+import { DrizzleAgentCustomerAuthorizationRepository } from './infrastructure/drizzle-agent-customer-authorization.repository.js';
 
 /**
  * Accounts module: `accounts.account`, registration, login, the current
@@ -55,6 +62,23 @@ import { DrizzleAccountVerificationAdapter } from './infrastructure/drizzle-acco
     {
       provide: ACCOUNT_VERIFICATION_PORT,
       useExisting: DrizzleAccountVerificationAdapter,
+    },
+    DrizzleAgentCustomerAuthorizationRepository,
+    {
+      provide: AGENT_CUSTOMER_AUTHORIZATION_REPOSITORY_PORT,
+      useExisting: DrizzleAgentCustomerAuthorizationRepository,
+    },
+    {
+      provide: AgentCustomerAuthorizationService,
+      useFactory: (
+        repository: AgentCustomerAuthorizationRepositoryPort,
+        audit: ConstructorParameters<typeof AgentCustomerAuthorizationService>[1],
+      ) => new AgentCustomerAuthorizationService(repository, audit),
+      inject: [AGENT_CUSTOMER_AUTHORIZATION_REPOSITORY_PORT, AUDIT_PORT],
+    },
+    {
+      provide: AGENT_CUSTOMER_AUTHORIZATION_PORT,
+      useExisting: AgentCustomerAuthorizationService,
     },
     { provide: PASSWORD_HASHER_PORT, useExisting: ScryptPasswordHasherAdapter },
     JwtTokenIssuerAdapter,
@@ -121,6 +145,7 @@ import { DrizzleAccountVerificationAdapter } from './infrastructure/drizzle-acco
     GetCurrentAccountService,
     LoginService,
     ACCOUNT_VERIFICATION_PORT,
+    AGENT_CUSTOMER_AUTHORIZATION_PORT,
   ],
 })
 export class AccountsModule {}

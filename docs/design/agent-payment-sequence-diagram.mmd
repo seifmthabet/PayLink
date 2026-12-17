@@ -1,0 +1,77 @@
+sequenceDiagram
+    autonumber
+    participant A as Authenticated Agent
+    participant C as AgentPaymentCreationController
+    participant S as CreateAgentPaymentService
+    participant I as IdempotencyService
+    participant Auth as AgentCustomerAuthorizationPort
+    participant W as WalletLedger & HoldPort
+    participant Cat as CatalogInputValidator
+    participant Ad as BillerAdapter (ElectroCo)
+    participant Fee as FeeCalculationService
+    participant Fr as FraudAccountLimitPort
+    participant TxA as PaymentCreationTransaction (PostgreSQL)
+    participant Out as BillerOutcomeHandler
+    participant TxB as PaymentOutcomeTransaction (PostgreSQL)
+    participant MQ as Transactional Outbox
+
+    A->>C: POST /v1/agent/payments + Idempotency-Key (customerId, billerCode, serviceCode, customerInputs, inquiryId?)
+    C->>C: strict body + required key validation (rejects agentId/walletId/amounts)
+    C->>S: createPayment(agentId, input, key)
+    S->>I: run(agentId, key, hash(customerId, billerCode, serviceCode, canonicalInputs))
+    alt Completed duplicate with same hash
+        I-->>S: stored response
+        S-->>A: replay stored response (no new payment or commission)
+    else First request
+        S->>Auth: authorizeAgentPayment(agentId, customerId)
+        Auth-->>S: active agent + active pre-associated customer (or 403/404/409 + audit)
+        S->>W: getWallet(agentId)
+        W-->>S: AGENT wallet (or 404 AGENT_WALLET_NOT_FOUND / 422 AGENT_WALLET_REQUIRED)
+        S->>Cat: validateInputsByCode(billerCode, serviceCode, customerInputs)
+        Cat-->>S: PayableServiceView
+        S->>Ad: inquire({ inputs })
+        Ad-->>S: FOUND(amountDue, billRef?)
+        S->>S: enforce catalog min/max with Money
+        S->>Fee: calculate({ billerId, category, amountDue })
+        Fee-->>S: FeeQuote (effectiveFee, commission = 40% of effectiveFee)
+
+        rect rgb(235, 245, 255)
+        Note over S,TxA: Transaction A - reserve paying-account limits, create payment, hold agent wallet
+            S->>TxA: run(work)
+            TxA->>Fr: reserve(agentId, paymentId, billAmount, { transaction })
+            Fr-->>TxA: singlePaymentLimit + dailyLimit OK (or 422 / 409 rollback)
+            TxA->>TxA: INSERT payment (customerId, agentId, payingAccountId=agentId, payingWalletId, agentWalletId, commission)
+            TxA->>W: holdFunds(paymentId, agentWalletId, total, { transaction })
+            W-->>TxA: ACTIVE hold + zero-sum hold ledger pair + wallet.hold.succeeded audit
+            TxA->>TxA: INITIATED -> FUNDS_HELD -> SENT_TO_BILLER + payment.agent_initiated audit
+            TxA->>TxA: bind provisional { 202, UNKNOWN, commission: "0.00" } to idempotency key
+            TxA->>TxA: COMMIT
+        end
+
+        Note over S,Ad: Outside any DB transaction and with no row locks held
+        S->>Ad: pay({ reference, inputs, amount: billAmount, billRef? })
+        Ad-->>S: PAID(billerReference) | TIMEOUT | REFUSED
+
+        alt PAID
+            S->>Out: applyBillerOutcome(COMPLETED, source SYNC, billerReference)
+            rect rgb(235, 255, 240)
+            Note over Out,TxB: Transaction B - capture hold, credit agent commission, finalize paying-account limit
+                Out->>TxB: lock payment SENT_TO_BILLER v2, save COMPLETED v3
+                TxB->>W: captureHold(paymentId, agentWalletId, commission, { transaction })
+                W-->>TxB: charge HELD total; credit biller clearing, platform:fee, and agent AGENT wallet (COMMISSION)
+                TxB->>Fr: finalize(agentId, paymentId, billAmount, { transaction })
+                TxB->>TxB: INSERT payment.outcome.applied audit
+                TxB->>MQ: enqueue payment.completed
+                TxB->>TxB: COMMIT
+            end
+            S-->>A: 200 COMPLETED (safe projection with commission, no customer PII)
+        else TIMEOUT
+            S->>Out: recordTimeout(paymentId, reference)
+            Out->>TxB: save UNKNOWN v3 + history + audit (hold & limit reservation stay ACTIVE)
+            S-->>A: 202 UNKNOWN (commission: "0.00", billerReference: null)
+        else REFUSED
+            S->>Out: applyBillerOutcome(FAILED, source SYNC, reason)
+            Out->>TxB: save FAILED -> REFUNDED, releaseHold, release limit reservation, enqueue payment.failed
+            S-->>A: 422 PAYMENT_BILLER_REFUSED (no commission)
+        end
+    end

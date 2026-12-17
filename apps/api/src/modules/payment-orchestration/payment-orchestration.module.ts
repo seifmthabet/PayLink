@@ -3,10 +3,19 @@ import type { JobScheduler } from '@repo/contracts';
 import { SystemClock, type Clock } from '@repo/shared-kernel';
 
 import {
+  AGENT_CUSTOMER_AUTHORIZATION_PORT,
+  AccountsModule,
+  type AgentCustomerAuthorizationPort,
+} from '../accounts/index.js';
+import {
   paymentRequeryConfig,
   type PaymentRequeryConfig,
 } from '../../config/index.js';
-import { JOB_SCHEDULER, MESSAGE_CONSUMER, type MessageConsumer } from '../../messaging/index.js';
+import {
+  JOB_SCHEDULER,
+  MESSAGE_CONSUMER,
+  type MessageConsumer,
+} from '../../messaging/index.js';
 import {
   BillerCatalogModule,
   CATALOG_INPUT_VALIDATION_PORT,
@@ -21,6 +30,13 @@ import {
 } from '../biller-integration/index.js';
 import { FeeCalculationService, FeesModule } from '../fees/index.js';
 import {
+  FRAUD_ACCOUNT_LIMIT_PORT,
+  FRAUD_PAYMENT_ELIGIBILITY_PORT,
+  FraudModule,
+  type FraudAccountLimitPort,
+  type FraudPaymentEligibilityPort,
+} from '../fraud/index.js';
+import {
   BILLER_OUTCOME_LOGGER,
   IdempotencyService,
   PAYMENT_CREATION_TRANSACTION_PORT,
@@ -32,19 +48,14 @@ import {
   type PaymentQueryPort,
 } from '../payments/index.js';
 import {
-  FraudModule,
-  FRAUD_ACCOUNT_LIMIT_PORT,
-  FRAUD_PAYMENT_ELIGIBILITY_PORT,
-  type FraudAccountLimitPort,
-  type FraudPaymentEligibilityPort,
-} from '../fraud/index.js';
-import {
   WALLET_HOLD_PORT,
   WalletLedgerService,
   WalletsModule,
   type WalletHoldPort,
 } from '../wallets/index.js';
+import { AgentPaymentCreationController } from './api/agent-payment-creation.controller.js';
 import { PaymentCreationController } from './api/payment-creation.controller.js';
+import { CreateAgentPaymentService } from './application/create-agent-payment.service.js';
 import { CreatePaymentService } from './application/create-payment.service.js';
 import type { PaymentOutcomeApplier } from './application/payment-creation.types.js';
 import { PaymentRequeryScheduler } from './application/payment-requery.scheduler.js';
@@ -55,14 +66,15 @@ const PAYMENT_ORCHESTRATION_CLOCK = Symbol('PAYMENT_ORCHESTRATION_CLOCK');
 
 @Module({
   imports: [
+    AccountsModule,
+    FraudModule,
     PaymentsModule,
     WalletsModule,
     BillerCatalogModule,
     FeesModule,
     BillerIntegrationModule,
-    FraudModule,
   ],
-  controllers: [PaymentCreationController],
+  controllers: [PaymentCreationController, AgentPaymentCreationController],
   providers: [
     {
       provide: PAYMENT_ORCHESTRATION_CLOCK,
@@ -76,12 +88,7 @@ const PAYMENT_ORCHESTRATION_CLOCK = Symbol('PAYMENT_ORCHESTRATION_CLOCK');
         config: PaymentRequeryConfig,
         logger: BillerOutcomeLogger,
       ): PaymentRequeryScheduler =>
-        new PaymentRequeryScheduler(
-          scheduler,
-          clock,
-          config.delaysMs,
-          logger,
-        ),
+        new PaymentRequeryScheduler(scheduler, clock, config.delaysMs, logger),
       inject: [
         JOB_SCHEDULER,
         PAYMENT_ORCHESTRATION_CLOCK,
@@ -164,6 +171,51 @@ const PAYMENT_ORCHESTRATION_CLOCK = Symbol('PAYMENT_ORCHESTRATION_CLOCK');
         IdempotencyService,
         FRAUD_PAYMENT_ELIGIBILITY_PORT,
         FRAUD_ACCOUNT_LIMIT_PORT,
+        PAYMENT_ORCHESTRATION_CLOCK,
+      ],
+    },
+    {
+      provide: CreateAgentPaymentService,
+      useFactory: (
+        authorization: AgentCustomerAuthorizationPort,
+        catalog: CatalogInputValidationPort,
+        adapters: BillerAdapterFactory,
+        fees: FeeCalculationService,
+        wallets: WalletLedgerService,
+        accountLimits: FraudAccountLimitPort,
+        holds: WalletHoldPort,
+        creationTransactions: PaymentCreationTransactionPort,
+        outcomes: PaymentOutcomeApplier,
+        requery: PaymentRequeryScheduler,
+        idempotency: IdempotencyService,
+        clock: Clock,
+      ): CreateAgentPaymentService =>
+        new CreateAgentPaymentService(
+          authorization,
+          catalog,
+          adapters,
+          fees,
+          wallets,
+          accountLimits,
+          holds,
+          creationTransactions,
+          outcomes,
+          requery,
+          idempotency,
+          clock,
+        ),
+      inject: [
+        AGENT_CUSTOMER_AUTHORIZATION_PORT,
+        CATALOG_INPUT_VALIDATION_PORT,
+        BILLER_ADAPTER_FACTORY,
+        FeeCalculationService,
+        WalletLedgerService,
+        FRAUD_ACCOUNT_LIMIT_PORT,
+        WALLET_HOLD_PORT,
+        PAYMENT_CREATION_TRANSACTION_PORT,
+        PAYMENT_OUTCOME_HANDLER,
+        PaymentRequeryScheduler,
+        IdempotencyService,
         PAYMENT_ORCHESTRATION_CLOCK,
       ],
     },

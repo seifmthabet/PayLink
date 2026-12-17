@@ -9,9 +9,11 @@ import {
 import type { AccountVerificationPort } from '../../accounts/index.js';
 import type {
   FraudSettingsProvider,
+  LimitsProvider,
 } from '../../settings/index.js';
 import type { Clock } from '@repo/shared-kernel';
 import {
+  evaluateSinglePaymentLimit,
   parsePositiveLimit,
   type AccountLimitDecision,
   type AccountLimitType,
@@ -33,12 +35,11 @@ export interface AccountLimitRepositoryPort {
   }): Promise<AccountLimitDecision>;
 }
 
-export class ReserveAccountLimitUseCase
-  implements FraudAccountLimitPort
-{
+export class ReserveAccountLimitUseCase implements FraudAccountLimitPort {
   constructor(
     private readonly accounts: AccountVerificationPort,
     private readonly settings: FraudSettingsProvider,
+    private readonly limits: LimitsProvider,
     private readonly repository: AccountLimitRepositoryPort,
     private readonly clock: Clock,
   ) {}
@@ -48,16 +49,12 @@ export class ReserveAccountLimitUseCase
   ): Promise<AccountLimitDecision> {
     const account = await this.accounts.getVerificationLevel(
       input.accountId,
-      input.transaction
-        ? { transaction: input.transaction }
-        : undefined,
+      input.transaction ? { transaction: input.transaction } : undefined,
     );
     if (!account) {
-      throw new EntityNotFoundError(
-        'Account not found.',
-        'ACCOUNT_NOT_FOUND',
-        { accountId: input.accountId },
-      );
+      throw new EntityNotFoundError('Account not found.', 'ACCOUNT_NOT_FOUND', {
+        accountId: input.accountId,
+      });
     }
 
     if (account.status === 'blocked') {
@@ -68,6 +65,11 @@ export class ReserveAccountLimitUseCase
     }
 
     const configured = await this.settings.getFraudSettings();
+    const accountLimits = this.limits.getLimits(account.verificationLevel);
+    const singlePaymentLimit = parsePositiveLimit(
+      accountLimits.singlePaymentLimit,
+      'EGP',
+    );
     const minimumAmount = parsePositiveLimit(
       configured.minimumPaymentAmount,
       'EGP',
@@ -76,12 +78,21 @@ export class ReserveAccountLimitUseCase
       configured.maximumPaymentAmount,
       'EGP',
     );
-    const maximumDailyAmount = parsePositiveLimit(
+    const configuredDailyLimit = parsePositiveLimit(
       account.verificationLevel === 'basic'
         ? configured.basicDailyLimit
         : configured.verifiedDailyLimit,
       'EGP',
     );
+    const accountDailyLimit = parsePositiveLimit(
+      accountLimits.dailyLimit,
+      'EGP',
+    );
+    const maximumDailyAmount = accountDailyLimit.isLessThan(
+      configuredDailyLimit,
+    )
+      ? accountDailyLimit
+      : configuredDailyLimit;
 
     let requestedAmount: Money;
     try {
@@ -96,6 +107,22 @@ export class ReserveAccountLimitUseCase
       throw new DomainValidationError(
         'The requested payment amount must be positive.',
         'ACCOUNT_LIMIT_REQUEST_INVALID',
+      );
+    }
+    const singleDecision = evaluateSinglePaymentLimit({
+      requestedAmount,
+      singlePaymentLimit,
+    });
+    if (!singleDecision.allowed) {
+      throw new DomainValidationError(
+        'The requested payment amount exceeds the account single-payment limit.',
+        'SINGLE_PAYMENT_LIMIT_EXCEEDED',
+        {
+          accountType: account.verificationLevel,
+          singlePaymentLimit: singlePaymentLimit.toFixed(2),
+          requestedAmount: requestedAmount.toFixed(2),
+          currency: 'EGP',
+        },
       );
     }
     if (requestedAmount.isLessThan(minimumAmount)) {

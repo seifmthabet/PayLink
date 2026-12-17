@@ -18,6 +18,45 @@ export interface AccountLimitDecision {
   readonly reason?: string;
 }
 
+export interface SinglePaymentLimitDecision {
+  readonly allowed: boolean;
+  readonly requestedAmount: Money;
+  readonly maximumAmount: Money;
+  readonly reason?: 'SINGLE_PAYMENT_LIMIT_EXCEEDED';
+}
+
+export function evaluateSinglePaymentLimit(input: {
+  readonly requestedAmount: Money;
+  readonly singlePaymentLimit: Money;
+}): SinglePaymentLimitDecision {
+  if (
+    input.requestedAmount.isNegative() ||
+    input.requestedAmount.isZero()
+  ) {
+    throw new DomainValidationError(
+      'The requested payment amount must be positive.',
+      'ACCOUNT_LIMIT_REQUEST_INVALID',
+    );
+  }
+
+  if (input.requestedAmount.currency !== input.singlePaymentLimit.currency) {
+    throw new DomainValidationError(
+      'The account limit and payment currency must match.',
+      'ACCOUNT_LIMIT_CURRENCY_MISMATCH',
+    );
+  }
+
+  const allowed =
+    input.requestedAmount.compare(input.singlePaymentLimit) <= 0;
+
+  return {
+    allowed,
+    requestedAmount: input.requestedAmount,
+    maximumAmount: input.singlePaymentLimit,
+    ...(allowed ? {} : { reason: 'SINGLE_PAYMENT_LIMIT_EXCEEDED' }),
+  };
+}
+
 export function parsePositiveLimit(
   value: string,
   currency: 'EGP' = 'EGP',

@@ -151,7 +151,7 @@ paths:
   /v1/agent/payments:
     post:
       tags: [Payments]
-      summary: Pay on behalf of a customer
+      summary: Pay on behalf of a pre-associated customer
       operationId: createAgentPayment
       x-required-roles: [agent]
       parameters:
@@ -168,22 +168,41 @@ paths:
                   properties:
                     customerId:
                       type: string
-                      format: uuid
+                      minLength: 1
+                      maxLength: 200
       responses:
         '200':
           description: Payment completed
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Payment'
+                allOf:
+                  - $ref: '#/components/schemas/Payment'
+                  - type: object
+                    required: [commission]
+                    properties:
+                      commission:
+                        $ref: '#/components/schemas/Money'
         '202':
-          description: Payment processing
+          description: Payment processing (UNKNOWN; no commission posted)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Payment'
+                allOf:
+                  - $ref: '#/components/schemas/Payment'
+                  - type: object
+                    required: [commission]
+                    properties:
+                      commission:
+                        $ref: '#/components/schemas/Money'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationError'
 

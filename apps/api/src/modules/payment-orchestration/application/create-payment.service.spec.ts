@@ -21,7 +21,10 @@ import type {
   PaymentCreationTransactionPort,
   RunIdempotentInput,
 } from '../../payments/index.js';
-import type { WalletHoldPort, WalletLedgerService } from '../../wallets/index.js';
+import type {
+  WalletHoldPort,
+  WalletLedgerService,
+} from '../../wallets/index.js';
 import { CreatePaymentService } from './create-payment.service.js';
 import type { PaymentRequeryScheduler } from './payment-requery.scheduler.js';
 
@@ -109,7 +112,9 @@ function createHarness(payResult: BillerPaymentResult = PAID) {
     expected: { version: number; status: string };
   }> = [];
   let createdPayment: unknown;
-  const pendingResponses: Array<{ response: { status: number; body: unknown } }> = [];
+  const pendingResponses: Array<{
+    response: { status: number; body: unknown };
+  }> = [];
   const transaction: PaymentCreationTransactionPort = {
     run: vi.fn(async (work) => {
       const payments = {
@@ -316,16 +321,21 @@ describe('CreatePaymentService', () => {
       source: 'SYNC',
       metadata: { billerReference: 'ELC-BILL-1' },
     });
+    expect(
+      harness.fraudEligibility.evaluatePaymentAttempt,
+    ).toHaveBeenCalledWith('customer-1', 'idem-1');
+    expect(harness.fraudLimits.reserve).toHaveBeenCalledWith({
+      accountId: 'customer-1',
+      paymentId: expect.any(String),
+      amount: '352.50',
+      transaction: { tx: true },
+    });
   });
 
   it('hashes only semantic payment fields and ignores inquiryId', async () => {
     const harness = createHarness();
 
-    await harness.service.createPayment(
-      'customer-1',
-      input,
-      'same-key',
-    );
+    await harness.service.createPayment('customer-1', input, 'same-key');
     await harness.service.createPayment(
       'customer-1',
       {

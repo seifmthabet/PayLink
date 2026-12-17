@@ -63,9 +63,7 @@ import { DrizzlePaymentOutcomeTransaction } from './infrastructure/drizzle-payme
 import { DrizzlePaymentQueryAdapter } from './infrastructure/drizzle-payment-query.adapter.js';
 import { DrizzleReconciliationPaymentAdapter } from './infrastructure/drizzle-reconciliation-payment.adapter.js';
 import { NestBillerOutcomeLogger } from './infrastructure/nest-biller-outcome.logger.js';
-import {
-  PAYMENT_LIMIT_USAGE_PORT,
-} from './application/payment-limit-usage.port.js';
+import { PAYMENT_LIMIT_USAGE_PORT } from './application/payment-limit-usage.port.js';
 import { DrizzlePaymentLimitUsageAdapter } from './infrastructure/drizzle-payment-limit-usage.adapter.js';
 
 const CLOCK = Symbol('CLOCK');
@@ -122,8 +120,7 @@ const CLOCK = Symbol('CLOCK');
         store: IdempotencyStore,
         clock: Clock,
         sleeper: Sleeper,
-      ): IdempotencyService =>
-        new IdempotencyService(store, clock, sleeper),
+      ): IdempotencyService => new IdempotencyService(store, clock, sleeper),
       inject: [IDEMPOTENCY_STORE, CLOCK, SLEEPER],
     },
     {
@@ -131,9 +128,10 @@ const CLOCK = Symbol('CLOCK');
       useFactory: (
         db: Database,
         clock: Clock,
+        auditFactory: AuditTransactionFactory,
       ): PaymentCreationTransactionPort =>
-        new DrizzlePaymentCreationTransaction(db, clock),
-      inject: [DATABASE_CONNECTION, CLOCK],
+        new DrizzlePaymentCreationTransaction(db, clock, auditFactory),
+      inject: [DATABASE_CONNECTION, CLOCK, AUDIT_TRANSACTION_FACTORY],
     },
     {
       provide: PAYMENT_OUTCOME_TRANSACTION_PORT,
@@ -143,13 +141,13 @@ const CLOCK = Symbol('CLOCK');
         outbox: OutboxWriter,
         clock: Clock,
       ): PaymentOutcomeTransactionPort =>
-        new DrizzlePaymentOutcomeTransaction(
-          db,
-          auditFactory,
-          outbox,
-          clock,
-        ),
-      inject: [DATABASE_CONNECTION, AUDIT_TRANSACTION_FACTORY, OUTBOX_WRITER, CLOCK],
+        new DrizzlePaymentOutcomeTransaction(db, auditFactory, outbox, clock),
+      inject: [
+        DATABASE_CONNECTION,
+        AUDIT_TRANSACTION_FACTORY,
+        OUTBOX_WRITER,
+        CLOCK,
+      ],
     },
     {
       provide: BILLER_OUTCOME_LOGGER,
@@ -163,12 +161,7 @@ const CLOCK = Symbol('CLOCK');
         logger: BillerOutcomeLogger,
         clock: Clock,
       ): BillerOutcomeHandler =>
-        new BillerOutcomeHandler(
-          transactions,
-          settlement,
-          logger,
-          clock,
-        ),
+        new BillerOutcomeHandler(transactions, settlement, logger, clock),
       inject: [
         PAYMENT_OUTCOME_TRANSACTION_PORT,
         WALLET_HOLD_PORT,

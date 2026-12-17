@@ -22,6 +22,14 @@ erDiagram
         uuid blocked_by FK
         timestamp unblocked_at
     }
+    agent_customer_associations {
+        uuid id PK
+        text agent_id FK
+        text customer_id FK
+        varchar status "active, revoked"
+        timestamp created_at
+        timestamp updated_at
+    }
     wallet {
         uuid id PK
         uuid owner_account_id FK
@@ -98,6 +106,8 @@ erDiagram
         uuid id PK
         varchar reference UK
         text customer_id FK "logical"
+        text paying_account_id FK "logical to accounts.account"
+        uuid paying_wallet_id FK "logical to wallet.wallets, nullable for history"
         text biller_id FK "logical"
         uuid service_id FK "logical to catalog.biller_services, nullable for history"
         text agent_id FK "logical, optional"
@@ -235,6 +245,18 @@ erDiagram
         uuid payment_id FK "logical"
         timestamp attempted_at
     }
+    account_limit_reservations {
+        uuid id PK
+        text account_id FK "logical paying account"
+        uuid payment_id UK "logical"
+        decimal_19_2 amount
+        varchar account_type "basic, verified"
+        varchar status "ACTIVE, FINALIZED, RELEASED"
+        timestamp period_start
+        timestamp period_end
+        timestamp finalized_at
+        timestamp released_at
+    }
 
     %% ================= schema: reconciliation =================
     settlement_file {
@@ -311,6 +333,8 @@ erDiagram
 
     %% ---------- accounts ----------
     account ||--o{ account_block : "has"
+    account ||--o{ agent_customer_associations : "agent associates"
+    account ||--o{ agent_customer_associations : "customer associated"
     account ||--o{ wallet : "owns"
     wallet ||--o{ ledger_entry : "records"
     wallet ||--o{ hold : "reserves"
@@ -354,6 +378,8 @@ erDiagram
     account ||--o{ daily_spend : "spends"
     account ||--o{ payment_attempt : "attempts"
     payment ||--o{ payment_attempt : "counted as"
+    account ||--o{ account_limit_reservations : "reserves limit for"
+    payment ||--o| account_limit_reservations : "limited by"
 
     %% ---------- reconciliation ----------
     biller ||--o{ settlement_file : "sends"

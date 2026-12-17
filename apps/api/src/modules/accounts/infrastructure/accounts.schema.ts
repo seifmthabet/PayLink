@@ -6,6 +6,7 @@ import {
   text,
   timestamp,
   uniqueIndex,
+  uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
 
@@ -60,6 +61,47 @@ export const accounts = accountsSchema.table(
     check(
       'accounts_verification_level_check',
       sql`${table.verificationLevel} IN ('basic', 'verified')`,
+    ),
+  ],
+);
+
+/**
+ * Explicit pre-association between an agent account and a customer account.
+ * Agents may initiate payments only on behalf of customers with an active
+ * association row (#58).
+ */
+export const agentCustomerAssociations = accountsSchema.table(
+  'agent_customer_associations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    agentId: text('agent_id')
+      .notNull()
+      .references(() => accounts.id),
+    customerId: text('customer_id')
+      .notNull()
+      .references(() => accounts.id),
+    status: varchar('status', { length: 16 }).notNull().default('active'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    uniqueIndex('accounts_agent_customer_uq').on(
+      table.agentId,
+      table.customerId,
+    ),
+    index('accounts_agent_customer_customer_idx').on(table.customerId),
+    check(
+      'accounts_agent_customer_distinct_ck',
+      sql`${table.agentId} <> ${table.customerId}`,
+    ),
+    check(
+      'accounts_agent_customer_status_check',
+      sql`${table.status} IN ('active', 'revoked')`,
     ),
   ],
 );

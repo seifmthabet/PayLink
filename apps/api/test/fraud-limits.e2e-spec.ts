@@ -52,9 +52,16 @@ describe('fraud daily limits (PostgreSQL)', () => {
         maximumPaymentAmount: '10000.00',
       }),
     };
+    const limits = {
+      getLimits: vi.fn().mockReturnValue({
+        singlePaymentLimit: '100000.00',
+        dailyLimit: '3000.00',
+      }),
+    };
     useCase = new ReserveAccountLimitUseCase(
       accounts,
       settings,
+      limits,
       accountLimitRepository,
       clock,
     );
@@ -92,9 +99,9 @@ describe('fraud daily limits (PostgreSQL)', () => {
   ): Promise<void> {
     await testDb.pool.query(
       `INSERT INTO payments.payment
-         (id, reference, customer_id, biller_id, amount, fee, commission,
+         (id, reference, customer_id, biller_id, paying_account_id, amount, fee, commission,
           total, status, created_at, updated_at)
-       VALUES ($1, $2, $3, 'biller-e2e', $4, 0, 0, $4, 'COMPLETED', $5, $5)`,
+       VALUES ($1, $2, $3, 'biller-e2e', $3, $4, 0, 0, $4, 'COMPLETED', $5, $5)`,
       [paymentId, `PAY-${paymentId}`, accountId, total, NOW],
     );
   }
@@ -117,10 +124,10 @@ describe('fraud daily limits (PostgreSQL)', () => {
       }),
     ]);
 
-    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
-    const rejected = results.find(
-      (result) => result.status === 'rejected',
-    );
+    expect(
+      results.filter((result) => result.status === 'fulfilled'),
+    ).toHaveLength(1);
+    const rejected = results.find((result) => result.status === 'rejected');
     expect(rejected).toMatchObject({
       reason: { code: 'ACCOUNT_LIMIT_EXCEEDED' },
     });

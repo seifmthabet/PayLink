@@ -1,5 +1,6 @@
 import type { PaymentStatus } from '@repo/contracts';
 
+import type { AuditPort } from '../../audit/index.js';
 import type { Payment } from '../domain/payment.js';
 import type { StoredResponse } from './idempotency-store.port.js';
 
@@ -45,6 +46,7 @@ export interface PaymentCreationTransactionContext {
   readonly transaction: unknown;
   readonly payments: PaymentCreationRepository;
   readonly idempotency: PaymentCreationIdempotencyRepository;
+  readonly audit?: AuditPort;
 }
 
 export interface PaymentCreationTransactionPort {

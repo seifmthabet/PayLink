@@ -7,15 +7,9 @@ import {
   type AuditTransactionFactory,
 } from '../audit/index.js';
 import { DATABASE_CONNECTION, type Database } from '../../database/index.js';
-import {
-  CheckAccountPaymentBlockUseCase,
-} from './application/check-account-payment-block.use-case.js';
-import {
-  CreateAccountPaymentBlockUseCase,
-} from './application/create-account-payment-block.use-case.js';
-import {
-  EvaluatePaymentVelocityUseCase,
-} from './application/evaluate-payment-velocity.use-case.js';
+import { CheckAccountPaymentBlockUseCase } from './application/check-account-payment-block.use-case.js';
+import { CreateAccountPaymentBlockUseCase } from './application/create-account-payment-block.use-case.js';
+import { EvaluatePaymentVelocityUseCase } from './application/evaluate-payment-velocity.use-case.js';
 import {
   FRAUD_PAYMENT_ELIGIBILITY_PORT,
   FRAUD_REPOSITORY,
@@ -33,7 +27,9 @@ import {
 import {
   SettingsModule,
   FRAUD_SETTINGS_PORT,
+  LIMITS_PORT,
   type FraudSettingsProvider,
+  type LimitsProvider,
 } from '../settings/index.js';
 import { PaymentsModule } from '../payments/index.js';
 import { WalletsModule } from '../wallets/index.js';
@@ -55,8 +51,7 @@ const FRAUD_CLOCK = Symbol('FRAUD_CLOCK');
       useFactory: (
         db: Database,
         auditFactory: AuditTransactionFactory,
-      ): DrizzleFraudRepository =>
-        new DrizzleFraudRepository(db, auditFactory),
+      ): DrizzleFraudRepository => new DrizzleFraudRepository(db, auditFactory),
       inject: [DATABASE_CONNECTION, AUDIT_TRANSACTION_FACTORY],
     },
     {
@@ -100,13 +95,21 @@ const FRAUD_CLOCK = Symbol('FRAUD_CLOCK');
       useFactory: (
         accounts: AccountVerificationPort,
         settings: FraudSettingsProvider,
+        limits: LimitsProvider,
         repository: DrizzleAccountLimitRepository,
         clock: Clock,
       ): ReserveAccountLimitUseCase =>
-        new ReserveAccountLimitUseCase(accounts, settings, repository, clock),
+        new ReserveAccountLimitUseCase(
+          accounts,
+          settings,
+          limits,
+          repository,
+          clock,
+        ),
       inject: [
         ACCOUNT_VERIFICATION_PORT,
         FRAUD_SETTINGS_PORT,
+        LIMITS_PORT,
         DrizzleAccountLimitRepository,
         FRAUD_CLOCK,
       ],

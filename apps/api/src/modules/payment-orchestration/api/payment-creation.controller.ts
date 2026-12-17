@@ -28,9 +28,9 @@ import {
 import type { AuthenticatedUser } from '../../../common/auth/authenticated-user.js';
 import { Roles } from '../../../common/auth/roles.decorator.js';
 import { Role } from '../../../common/auth/roles.enum.js';
-import { DomainValidationError } from '../../../common/errors/domain.error.js';
 import { CreatePaymentService } from '../application/create-payment.service.js';
 import type { PaymentCreationResult } from '../application/payment-creation.types.js';
+import { requireIdempotencyKeyHeader } from './idempotency-header.js';
 import {
   createPaymentSchema,
   type CreatePaymentBody,
@@ -145,19 +145,7 @@ export class PaymentCreationController {
     @Body({ schema: createPaymentSchema }) body: CreatePaymentBody,
     @Res({ passthrough: true }) response: Response,
   ): Promise<PaymentCreationResult> {
-    const key = idempotencyKey?.trim();
-    if (!key) {
-      throw new DomainValidationError(
-        'An Idempotency-Key header is required.',
-        'PAYMENT_IDEMPOTENCY_KEY_REQUIRED',
-      );
-    }
-    if (key.length > 200) {
-      throw new DomainValidationError(
-        'The Idempotency-Key cannot exceed 200 characters.',
-        'PAYMENT_IDEMPOTENCY_KEY_TOO_LONG',
-      );
-    }
+    const key = requireIdempotencyKeyHeader(idempotencyKey);
 
     const result = await this.payments.createPayment(
       user.id,
