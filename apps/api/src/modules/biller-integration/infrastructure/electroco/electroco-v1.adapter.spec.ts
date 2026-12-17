@@ -1,6 +1,9 @@
 import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import { DATABASE_CONNECTION, DATABASE_POOL } from '../../../../database/index.js';
+import {
+  DATABASE_CONNECTION,
+  DATABASE_POOL,
+} from '../../../../database/index.js';
 import { Money } from '@repo/shared-kernel';
 import { describeBillerAdapterContract } from '../../../../../test/contracts/biller-adapter.contract.js';
 import {
@@ -41,6 +44,7 @@ describeBillerAdapterContract(
       },
     });
   },
+  { liveInquiry: true, asyncPayments: false },
 );
 
 describe('ElectroCoV1Adapter', () => {
@@ -126,7 +130,9 @@ describe('ElectroCoV1Adapter', () => {
     });
 
     it('encodes the meter number in the path', async () => {
-      const result = await adapter.inquire({ inputs: { meterNumber: 'a/b c' } });
+      const result = await adapter.inquire({
+        inputs: { meterNumber: 'a/b c' },
+      });
 
       expect(stub.requests[0]?.path).toBe('/v1/bills?meter=a%2Fb%20c');
       expect(result).toEqual({ status: 'NOT_FOUND' });
@@ -244,7 +250,12 @@ describe('ElectroCoV1Adapter', () => {
   });
 
   describe('an answer that cannot be trusted means the outcome is unknown', () => {
-    it.each(['SERVER_ERROR', 'GARBAGE_BODY', 'DROP_CONNECTION', 'REDIRECT'] as const)(
+    it.each([
+      'SERVER_ERROR',
+      'GARBAGE_BODY',
+      'DROP_CONNECTION',
+      'REDIRECT',
+    ] as const)(
       '%s: pay and queryStatus answer TIMEOUT, inquire answers UNAVAILABLE',
       async (mode) => {
         stub.mode = mode;
@@ -340,7 +351,9 @@ describe('ElectroCoV1Adapter', () => {
         .useValue({})
         .compile();
 
-      const factory = moduleRef.get<BillerAdapterFactory>(BILLER_ADAPTER_FACTORY);
+      const factory = moduleRef.get<BillerAdapterFactory>(
+        BILLER_ADAPTER_FACTORY,
+      );
 
       expect(factory.forCode('ELECTROCO')).toBeInstanceOf(ElectroCoV1Adapter);
       await moduleRef.close();

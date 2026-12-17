@@ -23,6 +23,7 @@ import type {
 } from '../../payments/index.js';
 import type { WalletHoldPort, WalletLedgerService } from '../../wallets/index.js';
 import { CreatePaymentService } from './create-payment.service.js';
+import type { PaymentRequeryScheduler } from './payment-requery.scheduler.js';
 
 const NOW = new Date('2026-12-17T10:00:00.000Z');
 
@@ -187,6 +188,9 @@ function createHarness(payResult: BillerPaymentResult = PAID) {
       },
     }),
   } as unknown as FraudAccountLimitPort;
+  const requery = {
+    schedule: vi.fn().mockResolvedValue(undefined),
+  } as unknown as PaymentRequeryScheduler;
 
   const service = new CreatePaymentService(
     catalog,
@@ -196,6 +200,7 @@ function createHarness(payResult: BillerPaymentResult = PAID) {
     holds,
     transaction,
     outcomes,
+    requery,
     idempotency,
     fraudEligibility,
     fraudLimits,
@@ -211,6 +216,7 @@ function createHarness(payResult: BillerPaymentResult = PAID) {
     holds,
     transaction,
     outcomes,
+    requery,
     pendingResponses,
     idempotency,
     idempotencyCalls,
@@ -420,6 +426,11 @@ describe('CreatePaymentService', () => {
     expect(harness.outcomes.applyBillerOutcome).not.toHaveBeenCalled();
     expect(harness.holds.captureHold).not.toHaveBeenCalled();
     expect(harness.holds.releaseHold).not.toHaveBeenCalled();
+    expect(harness.requery.schedule).toHaveBeenCalledTimes(1);
+    expect(harness.requery.schedule).toHaveBeenCalledWith({
+      id: expect.any(String),
+      reference: expect.any(String),
+    });
     expect(harness.idempotencyCalls).toHaveLength(1);
     expect(harness.pendingResponses).toEqual([
       expect.objectContaining({
@@ -431,4 +442,23 @@ describe('CreatePaymentService', () => {
     ]);
   });
 
+  it('does not schedule another re-query when the timeout was already recorded', async () => {
+    const harness = createHarness({ status: 'TIMEOUT' });
+    vi.mocked(harness.outcomes.recordTimeout).mockResolvedValueOnce({
+      paymentId: 'payment-1',
+      reference: 'PAY-1',
+      disposition: 'IGNORED',
+      reason: 'ALREADY_UNKNOWN',
+      currentStatus: 'UNKNOWN',
+    });
+
+    const result = await harness.service.createPayment(
+      'customer-1',
+      input,
+      'idem-timeout-already-unknown',
+    );
+
+    expect(result.status).toBe(202);
+    expect(harness.requery.schedule).not.toHaveBeenCalled();
+  });
 });
