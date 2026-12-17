@@ -173,6 +173,8 @@ class Payment {
   +Money total
   +PaymentStatus status
   +String failureReason
+  +PaymentFailureCode failureCode
+  +String billerFailureCode
   +long version
   +Instant createdAt
   +Instant updatedAt
@@ -189,6 +191,18 @@ class PaymentStatus {
   FAILED
   UNKNOWN
   REFUNDED
+}
+class PaymentFailureCode {
+  <<enumeration>>
+  BILLER_REFUSED
+  BILLER_ACCOUNT_NOT_FOUND
+  BILLER_AMOUNT_REJECTED
+  BILLER_ACCOUNT_SUSPENDED
+  NOT_FOUND_AT_BILLER
+}
+class PaymentFailureReason {
+  <<domain mapping>>
+  +mapRefusalToFailure(RefusalReason?) { failureCode, customerMessage }
 }
 class PaymentHistoryEntry {
   +PaymentStatus fromStatus
@@ -245,6 +259,8 @@ class PaymentOutcome {
   +String reference
   +PaymentOutcomeStatus status
   +String reason
+  +PaymentFailureCode failureCode
+  +String billerReasonCode
   +PaymentOutcomeSource source
   +String actorId
   +PaymentOutcomeMetadata metadata
@@ -442,6 +458,9 @@ Payment "1" --> "0..1" Commission
 Payment "1" --> "0..*" Refund
 Payment ..> FeeQuote : priced by
 Payment --> PaymentStatus
+Payment --> PaymentFailureCode
+BillerOutcomeHandler ..> PaymentFailureReason : uses safe mapping
+ExecutePaymentWorkflow ..> PaymentFailureReason : maps refusal reason
 Payment ..> Money
 CreatePaymentService ..> ExecutePaymentWorkflow : delegates to
 CreateAgentPaymentService ..> ExecutePaymentWorkflow : delegates to

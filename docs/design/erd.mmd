@@ -119,7 +119,9 @@ erDiagram
         decimal_18_2 commission
         decimal_18_2 total
         varchar status "INITIATED ... REFUNDED"
-        text failure_reason
+        text failure_reason "safe customer-facing reason"
+        varchar failure_code "safe OpenAPI PaymentFailureCode"
+        varchar biller_failure_code "validated raw biller reason code, internal"
         bigint version "optimistic lock"
         timestamp created_at
         timestamp updated_at

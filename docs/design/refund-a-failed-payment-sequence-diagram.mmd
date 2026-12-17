@@ -1,69 +1,51 @@
 sequenceDiagram
     autonumber
-    actor C as Customer
-    participant API as PaymentController
-    participant PP as PaymentProcessor
+    actor C as Customer / Agent client
+    participant API as PaymentCreationController<br/>(CreatePaymentService / CreateAgentPaymentService)
+    participant WF as ExecutePaymentWorkflow
+    participant AQ as AquaCoAdapter / AquaCo mock
+    participant MAP as payment-failure-reason<br/>(safe mapping)
+    participant OUT as BillerOutcomeHandler
     participant PAY as Payment aggregate
-    participant BG as BillerGatewayPort
-    participant AQ as AquaCo mock biller
-    participant W as WalletPort
-    participant L as Ledger
-    participant BUS as Event Bus
-    participant N as Notifications
-    participant SMS as SMS provider
+    participant W as WalletHoldService / Ledger
+    participant DB as PostgreSQL<br/>(payments, holds, ledger, audit, outbox)
 
-    Note over C,SMS: Precondition: Payment P-1001 is SENT_TO_BILLER. Hold H-1 of 202.50 EGP exists (200.00 bill plus 2.50 fee).
+    Note over C,DB: Precondition: payment is SENT_TO_BILLER (v2) and hold H-1 of total (bill + fee) is ACTIVE.
+    C->>API: POST /v1/payments (or /v1/agent/payments) + Idempotency-Key
+    API->>WF: execute(...)
+    WF->>AQ: pay(reference, account, amount)
+    AQ-->>WF: BillerPaymentResult(REFUSED, reasonCode, billerReasonCode)
 
-    alt Trigger A - biller refuses during the live call
-        PP->>BG: pay(reference P-1001, 200.00 EGP)
-        BG->>AQ: send payment request (XML)
-        AQ-->>BG: refusal with error code
-        BG-->>PP: BillerPaymentResult(REFUSED, mapped reason)
-        PP->>PAY: apply(BILLER_REFUSED)
-    else Trigger B - payment was UNKNOWN and is later confirmed as failed
-        Note over PP,AQ: Re-query command runs after 1, 5 and 15 minutes. A callback or a settlement file can also resolve it.
-        PP->>BG: queryStatus(reference P-1001)
-        BG->>AQ: status query
-        AQ-->>BG: payment refused or not found
-        BG-->>PP: BillerPaymentResult(REFUSED)
-        PP->>PAY: apply(LATE_REFUSED)
-    end
-
-    PAY-->>PP: state is now FAILED, history entry added
-    Note over PAY: Unknown is never refunded automatically. Only a confirmed failure reaches this point.
+    WF->>MAP: mapRefusalToFailure(reasonCode)
+    MAP-->>WF: failureCode + fixed customer message
 
     rect rgb(235, 245, 255)
-        Note over PP,L: One database transaction: payment state and ledger change together
-        PP->>W: release(hold H-1, reason BILLER_REFUSED)
-        W->>L: append HOLD_RELEASE entries (held -202.50, available +202.50)
-        L-->>W: entries saved
-        W-->>PP: hold H-1 is RELEASED
-        PP->>PAY: apply(HOLD_RELEASED)
-        PAY-->>PP: state is now REFUNDED, history entry added
-        PP->>PP: save payment and history, commit
+        Note over WF,DB: One database transaction inside BillerOutcomeHandler
+        WF->>OUT: applyBillerOutcome(FAILED, SYNC, failureCode, billerReasonCode, safe reason)
+        OUT->>DB: lock payment FOR UPDATE
+        OUT->>PAY: apply(BILLER_REFUSED) -> FAILED (v3, history note = safe reason)
+        OUT->>W: releaseHold(paymentId, safe reason)
+        W->>DB: lock wallet + hold, append one release:<paymentId> transaction
+        Note over W,DB: HOLD_RELEASE pair: HELD -total, AVAILABLE +total. No CHARGE, FEE_INCOME or COMMISSION.
+        W->>DB: hold ACTIVE -> RELEASED (released_at set) + wallet.hold.released audit
+        OUT->>PAY: apply(HOLD_RELEASED) -> REFUNDED (v4, history note = safe reason)
+        OUT->>DB: guarded save + payment.outcome.applied audit + payment.failed outbox row
+        Note over OUT,DB: failure_code and validated biller_failure_code persisted; raw biller message is never stored.
     end
 
-    Note over W,L: No CHARGE, FEE_INCOME or COMMISSION entries exist, so the customer gets the full 202.50 EGP back and no agent commission is paid.
+    OUT-->>WF: disposition APPLIED, currentStatus REFUNDED
+    WF-->>API: 422 with OpenAPI PaymentError shape
+    API->>DB: store response in idempotency record
+    API-->>C: 422 { code, message, timestamp, payment.status REFUNDED, payment.failureCode, payment.failureReason }
 
-    PP->>BUS: publish PaymentFailed and PaymentRefunded (async, after commit)
-
-    opt Trigger A only - the customer is still waiting for the HTTP response
-        PP-->>API: PaymentResult(REFUNDED, clear reason)
-        API-->>C: response with status and reason
+    opt Duplicate / concurrent / already-final refusal
+        OUT->>DB: version/status guard finds final payment
+        OUT-->>WF: IGNORED / DUPLICATE
+        Note over OUT,DB: No second release, ledger entry, history row, audit row or outbox row.
     end
 
-    BUS->>N: PaymentFailed and PaymentRefunded (async)
-    N->>N: render message template with reason and amount
-
-    loop up to 3 attempts while sending fails
-        N->>SMS: send SMS
-        alt provider accepts
-            SMS-->>N: accepted
-            N->>N: mark notification SENT
-        else provider is down
-            SMS-->>N: error
-            N->>N: mark RETRYING, schedule ResendNotificationCommand
-        end
+    opt Customer later checks the payment
+        C->>API: GET /v1/payments/{reference}
+        API->>DB: read payment + history
+        API-->>C: status REFUNDED, failureCode, failureReason, history FAILED -> REFUNDED
     end
-    Note over N: After 3 failed attempts the notification is marked UNDELIVERED. The payment stays REFUNDED.
-    N->>C: push notification with the same reason

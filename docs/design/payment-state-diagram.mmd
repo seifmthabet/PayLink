@@ -18,7 +18,13 @@ stateDiagram-v2
         Hold stays ACTIVE; no capture, release, refund or outbox event.
     end note
 
-    Failed --> Refunded : hold released to wallet
+    note right of Refunded
+        Confirmed biller refusal: history records FAILED then REFUNDED,
+        but REFUNDED commits atomically with the hold release.
+        Customer sees a fixed safe message and failureCode.
+    end note
+
+    Failed --> Refunded : hold released atomically (safe failureCode + reason stored)
 
     Completed --> [*]
     Rejected --> [*]
