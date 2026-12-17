@@ -76,19 +76,24 @@ paths:
       tags: [Payments]
       summary: Pay a bill
       description: |
-        Creates a payment using the result of a previous inquiry.
-        Funds are held before contacting the biller. When the biller confirms
-        the payment, the hold is captured and allocated to the bill amount,
-        platform fee, and agent commission. When the biller rejects or the
-        payment fails, the hold is released back to the wallet's available
-        balance. If the biller's result is unknown, the hold remains in place
-        until the payment outcome is resolved.
+        Creates and completes a customer-initiated payment using a fresh quote.
+        The request supplies the active biller and service codes plus customer
+        inputs; PayLink revalidates the catalog inputs, re-inquires the biller,
+        recalculates the service fee, enforces the catalog minimum and maximum,
+        and never trusts client-provided amounts. The optional inquiryId is a
+        correlation id only.
 
-        Duplicate requests with the same Idempotency-Key return
-        the original payment result without creating another payment.
-        Payments may remain Unknown while biller confirmation is pending.
+        PayLink commits the payment, history, wallet hold and dispatch intent
+        before calling the biller. Only a confirmed PAID biller result captures
+        the hold and completes the payment in this slice. Customer payments
+        have zero commission, and the response omits commission.
+
+        Duplicate requests with the same Idempotency-Key and semantic body
+        return the original completed response without another payment, hold,
+        ledger write, audit row, outbox row or biller call. The inquiryId does
+        not change the idempotency hash.
       operationId: createPayment
-      x-required-roles: [customer, agent]
+      x-required-roles: [customer]
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -104,22 +109,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Payment'
-        '202':
-          description: Payment is still processing
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Payment'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
-          description: Payment rejected
+          description: Payment rejected or invalid payment inputs
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PaymentError'
+        '502':
+          $ref: '#/components/responses/BillerError'
 
     get:
       tags: [Payments]
@@ -1043,15 +1048,40 @@ components:
 
     PaymentRequest:
       type: object
-      required: [inquiryId]
+      additionalProperties: false
+      required: [billerCode, serviceCode, customerInputs]
       properties:
+        billerCode:
+          type: string
+          pattern: '^[A-Z][A-Z0-9_]{1,49}$'
+          example: ELECTROCO
+        serviceCode:
+          type: string
+          pattern: '^[a-z][a-z0-9_]{1,49}$'
+          example: postpaid
+        customerInputs:
+          type: object
+          additionalProperties:
+            type: string
+          description: Customer-supplied biller input fields validated against the catalog service
         inquiryId:
           type: string
           format: uuid
-          description: Reference to a successful bill inquiry
+          description: Optional correlation id from a prior inquiry; never changes the payment intent or idempotency hash
 
     Payment:
       type: object
+      required:
+        - id
+        - reference
+        - billerCode
+        - serviceCode
+        - amount
+        - fee
+        - total
+        - currency
+        - status
+        - billerReference
       properties:
         id:
           type: string
@@ -1073,8 +1103,6 @@ components:
           $ref: '#/components/schemas/Money'
         fee:
           $ref: '#/components/schemas/Money'
-        commission:
-          $ref: '#/components/schemas/Money'
         total:
           $ref: '#/components/schemas/Money'
         currency:
@@ -1082,6 +1110,8 @@ components:
           example: EGP
         status:
           $ref: '#/components/schemas/PaymentStatus'
+        billerReference:
+          type: string
         failureReason:
           type: string
         createdAt:

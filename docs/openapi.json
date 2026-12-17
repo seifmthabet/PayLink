@@ -1116,6 +1116,151 @@
         ]
       }
     },
+    "/v1/payments": {
+      "post": {
+        "description": "Revalidates the selected biller/service inputs, obtains a fresh biller quote, calculates the active fee, commits a wallet hold and dispatch intent before calling the biller, then captures the hold and returns the completed payment. Only a confirmed PAID biller result completes the payment in this slice.",
+        "operationId": "createPayment",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Unique key scoped to the authenticated customer. Replaying the same semantic request returns the stored response without a second charge.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "billerCode": {
+                    "type": "string",
+                    "pattern": "^[A-Z][A-Z0-9_]{1,49}$"
+                  },
+                  "serviceCode": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{1,49}$"
+                  },
+                  "customerInputs": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "inquiryId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "billerCode",
+                  "serviceCode",
+                  "customerInputs"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Payment completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "reference",
+                    "billerCode",
+                    "serviceCode",
+                    "amount",
+                    "fee",
+                    "total",
+                    "currency",
+                    "status",
+                    "billerReference"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "reference": {
+                      "type": "string"
+                    },
+                    "billerCode": {
+                      "type": "string"
+                    },
+                    "serviceCode": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "string",
+                      "example": "350.00"
+                    },
+                    "fee": {
+                      "type": "string",
+                      "example": "2.50"
+                    },
+                    "total": {
+                      "type": "string",
+                      "example": "352.50"
+                    },
+                    "currency": {
+                      "type": "string",
+                      "example": "EGP"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "COMPLETED"
+                      ]
+                    },
+                    "billerReference": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed payment request body"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Caller role cannot create customer payments"
+          },
+          "404": {
+            "description": "Unknown/unavailable service or the biller has no bill for the supplied details"
+          },
+          "409": {
+            "description": "Idempotency key reused with a different request or in progress"
+          },
+          "422": {
+            "description": "Invalid customer input fields, amount outside catalog limits, or unsupported biller capability"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create and complete a customer payment",
+        "tags": [
+          "Payments"
+        ]
+      }
+    },
     "/v1/payments/{reference}": {
       "get": {
         "operationId": "getPaymentByReference",

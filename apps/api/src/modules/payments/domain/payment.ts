@@ -11,6 +11,7 @@ export interface PaymentProps {
   readonly reference: string;
   readonly customerId: string;
   readonly billerId: string;
+  readonly serviceId?: string;
   readonly amount: Money;
   readonly fee: Money;
   readonly commission: Money;
@@ -75,6 +76,7 @@ export class Payment {
   readonly reference: string;
   readonly customerId: string;
   readonly billerId: string;
+  readonly serviceId: string | undefined;
   readonly amount: Money;
   readonly fee: Money;
   readonly commission: Money;
@@ -99,6 +101,10 @@ export class Payment {
     this.reference = props.reference;
     this.customerId = props.customerId;
     this.billerId = props.billerId;
+    this.serviceId =
+      props.serviceId === undefined
+        ? undefined
+        : normalizeOptionalText(props.serviceId);
     this.amount = props.amount;
     this.fee = props.fee;
     this.commission = props.commission;
@@ -169,6 +175,7 @@ export class Payment {
       reference: this.reference,
       customerId: this.customerId,
       billerId: this.billerId,
+      ...(this.serviceId === undefined ? {} : { serviceId: this.serviceId }),
       amount: this.amount,
       fee: this.fee,
       commission: this.commission,

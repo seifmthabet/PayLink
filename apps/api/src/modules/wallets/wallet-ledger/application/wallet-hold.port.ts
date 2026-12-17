@@ -25,7 +25,10 @@ export interface WalletHoldTransaction {
 }
 
 export interface WalletHoldPort {
-  holdFunds(input: HoldFundsInput): Promise<HoldView>;
+  holdFunds(
+    input: HoldFundsInput,
+    options?: WalletHoldTransaction,
+  ): Promise<HoldView>;
   captureHold(
     input: CaptureHoldInput,
     options?: WalletHoldTransaction,
