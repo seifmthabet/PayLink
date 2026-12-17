@@ -159,6 +159,8 @@ class Payment {
   +UUID id
   +String reference
   +String customerId
+  +String payingAccountId
+  +UUID payingWalletId
   +String billerId
   +String serviceId
   +String agentId
@@ -216,7 +218,19 @@ class PaymentQueryPort {
 }
 class CreatePaymentService {
   <<ApplicationService>>
-  +createPayment(String actorId, CreatePaymentInput input, String idempotencyKey) PaymentCreationResult
+  +createPayment(String actorId, CreatePaymentInput input, String idempotencyKey) PaymentCreationHttpResponse
+}
+class CreateAgentPaymentService {
+  <<ApplicationService>>
+  +createPayment(String actorId, CreateAgentPaymentInput input, String idempotencyKey) AgentPaymentCreationHttpResponse
+}
+class ExecutePaymentWorkflow {
+  <<ApplicationService>>
+  +execute(CreatePaymentInput input, String idempotencyKey, String requestHash, PaymentWorkflowStrategy strategy) StoredResponse
+}
+class AgentCustomerAuthorizationPort {
+  <<interface>>
+  +authorizeAgentPayment(String agentId, String customerId) AuthorizedAgentPaymentParties
 }
 class PaymentCreationTransactionPort {
   <<interface>>
@@ -429,9 +443,12 @@ Payment "1" --> "0..*" Refund
 Payment ..> FeeQuote : priced by
 Payment --> PaymentStatus
 Payment ..> Money
-CreatePaymentService ..> PaymentCreationTransactionPort : creates and holds atomically
-CreatePaymentService ..> Payment : creates and advances to SENT_TO_BILLER
-CreatePaymentService ..> BillerOutcomeHandler : completes PAID outcomes
+CreatePaymentService ..> ExecutePaymentWorkflow : delegates to
+CreateAgentPaymentService ..> ExecutePaymentWorkflow : delegates to
+CreateAgentPaymentService ..> AgentCustomerAuthorizationPort : authorizes agent-customer
+ExecutePaymentWorkflow ..> PaymentCreationTransactionPort : creates and holds atomically
+ExecutePaymentWorkflow ..> Payment : creates and advances to SENT_TO_BILLER
+ExecutePaymentWorkflow ..> BillerOutcomeHandler : converges outcomes and commission
 BillerOutcomeHandler ..> Payment : locks and applies
 BillerOutcomeHandler ..> PaymentOutcome : converges
 BillerOutcomeHandler ..> PaymentOutcomeResult : returns

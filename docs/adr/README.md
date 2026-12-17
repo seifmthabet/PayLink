@@ -22,4 +22,5 @@
 | [0018](./0018-bill-inquiry.md) | Stateless bill inquiry with fee quoting and guarded provider calls | Accepted |
 | [0019](./0019-payment-creation-happy-path.md) | Fresh-quote customer payment creation and the happy path | Accepted |
 | [0020](./0020-payment-timeout-unknown-and-provisional-idempotency.md) | Payment timeout as UNKNOWN with held funds and provisional idempotency | Accepted |
+| [0021](./0021-agent-payment-on-behalf-of-customer.md) | Agent pays on behalf of a customer | Accepted |
 
