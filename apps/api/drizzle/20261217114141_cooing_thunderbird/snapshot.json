@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "8269ba23-24a2-4a80-863d-2b084113c13c",
+  "prevIds": [
+    "bd10fed5-6d94-4e7f-a230-25f9d756324c"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "payments",
+        "payment",
+        "service_id"
+      ],
+      "writes": [
+        "s|col|payments.payment.service_id",
+        "n|col|payments.payment.service_id",
+        "e|col|payments.payment.service_id"
+      ],
+      "reads": [
+        "n|tbl|payments.payment",
+        "n|sch|payments"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "service_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

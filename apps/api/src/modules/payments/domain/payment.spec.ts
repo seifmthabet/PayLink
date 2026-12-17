@@ -59,6 +59,19 @@ describe('Payment creation', () => {
     expect(payment.createdAt.toISOString()).toBe(FIXED_NOW.toISOString());
     expect(payment.updatedAt.toISOString()).toBe(FIXED_NOW.toISOString());
   });
+
+  it('keeps serviceId optional for historical rows and preserves it in snapshots', () => {
+    const legacy = Payment.create(props, new FixedClock(FIXED_NOW));
+    expect(legacy.serviceId).toBeUndefined();
+    expect(legacy.toSnapshot()).not.toHaveProperty('serviceId');
+
+    const withService = Payment.create(
+      { ...props, serviceId: '  service-1  ' },
+      new FixedClock(FIXED_NOW),
+    );
+    expect(withService.serviceId).toBe('service-1');
+    expect(withService.toSnapshot().serviceId).toBe('service-1');
+  });
 });
 
 describe('Payment lifecycle', () => {

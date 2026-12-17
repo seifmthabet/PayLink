@@ -28,6 +28,13 @@ export const payments = paymentsSchema.table(
     reference: varchar('reference', { length: 100 }).notNull(),
     customerId: text('customer_id').notNull(),
     billerId: text('biller_id').notNull(),
+    /**
+     * Chosen biller service. Nullable for historical rows created before the
+     * column existed; new payments always set it. The cross-schema foreign key
+     * to `catalog.biller_services(id)` lives in the reviewed migration SQL so
+     * payments never imports another module's Drizzle schema.
+     */
+    serviceId: uuid('service_id'),
     agentId: text('agent_id'),
     agentWalletId: uuid('agent_wallet_id'),
     billAccountRef: varchar('bill_account_ref', { length: 200 }),

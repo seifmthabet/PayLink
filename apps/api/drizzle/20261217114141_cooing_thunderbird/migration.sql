@@ -1,0 +1,2 @@
+ALTER TABLE "payments"."payment" ADD COLUMN "service_id" uuid;--> statement-breakpoint
+ALTER TABLE "payments"."payment" ADD CONSTRAINT "payments_service_id_biller_services_id_fkey" FOREIGN KEY ("service_id") REFERENCES "catalog"."biller_services"("id");
