@@ -123,7 +123,7 @@ export class PaymentCreationController {
       );
     }
 
-    return this.payments.createPayment(
+    const result = await this.payments.createPayment(
       user.id,
       {
         billerCode: body.billerCode,
@@ -133,5 +133,6 @@ export class PaymentCreationController {
       },
       key,
     );
+    return result.body;
   }
 }
