@@ -35,6 +35,10 @@ import {
   type BillerOutcomeSettlement,
   type PaymentOutcomeTransactionPort,
 } from './application/biller-outcome.port.js';
+import {
+  PAYMENT_CREATION_TRANSACTION_PORT,
+  type PaymentCreationTransactionPort,
+} from './application/payment-creation.port.js';
 import { IdempotencyService } from './application/idempotency.service.js';
 import {
   IDEMPOTENCY_STORE,
@@ -53,6 +57,7 @@ import {
 import { PaymentQueryController } from './api/payment-query.controller.js';
 import { SupportPaymentQueryController } from './api/support-payment-query.controller.js';
 import { DrizzleIdempotencyStore } from './infrastructure/drizzle-idempotency.store.js';
+import { DrizzlePaymentCreationTransaction } from './infrastructure/drizzle-payment-creation.transaction.js';
 import { DrizzlePaymentOutcomeTransaction } from './infrastructure/drizzle-payment-outcome.transaction.js';
 import { DrizzlePaymentQueryAdapter } from './infrastructure/drizzle-payment-query.adapter.js';
 import { NestBillerOutcomeLogger } from './infrastructure/nest-biller-outcome.logger.js';
@@ -115,6 +120,15 @@ const CLOCK = Symbol('CLOCK');
       inject: [IDEMPOTENCY_STORE, CLOCK, SLEEPER],
     },
     {
+      provide: PAYMENT_CREATION_TRANSACTION_PORT,
+      useFactory: (
+        db: Database,
+        clock: Clock,
+      ): PaymentCreationTransactionPort =>
+        new DrizzlePaymentCreationTransaction(db, clock),
+      inject: [DATABASE_CONNECTION, CLOCK],
+    },
+    {
       provide: PAYMENT_OUTCOME_TRANSACTION_PORT,
       useFactory: (
         db: Database,
@@ -164,6 +178,7 @@ const CLOCK = Symbol('CLOCK');
     IdempotencyService,
     ApplyBillerCallbackService,
     BillerOutcomeHandler,
+    PAYMENT_CREATION_TRANSACTION_PORT,
     PAYMENT_OUTCOME_HANDLER,
     PAYMENT_QUERY_PORT,
     PAYMENT_LIMIT_USAGE_PORT,

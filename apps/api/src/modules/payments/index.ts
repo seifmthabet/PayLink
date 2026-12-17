@@ -22,6 +22,12 @@ export {
   type BillerCallbackInput,
 } from './application/apply-biller-callback.service.js';
 export {
+  PAYMENT_CREATION_TRANSACTION_PORT,
+  type PaymentCreationRepository,
+  type PaymentCreationTransactionContext,
+  type PaymentCreationTransactionPort,
+} from './application/payment-creation.port.js';
+export {
   PAYMENT_QUERY_PORT,
   type PaymentCoreView,
   type PaymentQueryPort,
