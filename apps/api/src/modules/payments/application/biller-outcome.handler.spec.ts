@@ -366,6 +366,7 @@ describe('BillerOutcomeHandler', () => {
         reason: 'That account is suspended at the biller.',
         failureCode: 'BILLER_ACCOUNT_SUSPENDED',
         billerReasonCode: 'AQ-106',
+        source: 'SYNC',
       }),
     );
 

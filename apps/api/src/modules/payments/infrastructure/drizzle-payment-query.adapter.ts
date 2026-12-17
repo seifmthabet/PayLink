@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { PaymentStatus } from '@repo/contracts';
+import type { PaymentFailureCode, PaymentStatus } from '@repo/contracts';
 import { and, asc, eq } from 'drizzle-orm';
 
 import { DATABASE_CONNECTION, type Database } from '../../../database/index.js';
@@ -79,6 +79,7 @@ function toPaymentCoreView(
     total: row.total,
     status: row.status as PaymentStatus,
     failureReason: row.failureReason,
+    failureCode: row.failureCode as PaymentFailureCode | null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     history: [

@@ -149,6 +149,7 @@ function core(overrides: Partial<PaymentCoreView> = {}): PaymentCoreView {
     total: '102.50',
     status: 'COMPLETED',
     failureReason: null,
+    failureCode: null,
     createdAt: NOW,
     updatedAt: NOW,
     history: [],

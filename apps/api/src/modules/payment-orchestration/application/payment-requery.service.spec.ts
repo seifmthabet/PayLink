@@ -39,6 +39,7 @@ function paymentView(
     total: '352.50',
     status: 'UNKNOWN',
     failureReason: null,
+    failureCode: null,
     createdAt: new Date('2026-12-17T09:00:00.000Z'),
     updatedAt: new Date('2026-12-17T09:00:00.000Z'),
     history: [],

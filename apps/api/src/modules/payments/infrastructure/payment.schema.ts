@@ -58,6 +58,8 @@ export const payments = paymentsSchema.table(
     total: numeric('total', { precision: 19, scale: 2 }).notNull(),
     status: varchar('status', { length: 24 }).notNull(),
     failureReason: text('failure_reason'),
+    failureCode: varchar('failure_code', { length: 64 }),
+    billerFailureCode: varchar('biller_failure_code', { length: 32 }),
     version: bigint('version', { mode: 'number' }).notNull().default(0),
     createdAt: timestamp('created_at', {
       withTimezone: true,
