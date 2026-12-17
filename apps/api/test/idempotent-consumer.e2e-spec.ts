@@ -276,8 +276,9 @@ describe('Idempotent RabbitMQ Consumers (e2e)', () => {
   });
 
   it('rolls back processed_messages when the transaction fails so redelivery/retry can succeed', async () => {
-    await verifierChannel!.purgeQueue(QUEUES.requery);
-    await verifierChannel!.purgeQueue(DEAD_LETTER_QUEUES.requery);
+    const testQueue = `payment.requery.test.${randomUUID().slice(0, 8)}`;
+    await verifierChannel!.assertQueue(testQueue, { durable: true });
+    await verifierChannel!.bindQueue(testQueue, EXCHANGES.jobs, testQueue);
 
     const envelope = createPaymentEnvelope(`evt-rollback-${randomUUID()}`);
     const consumerName = `e2e-retry-consumer-${randomUUID().slice(0, 8)}`;
@@ -285,7 +286,7 @@ describe('Idempotent RabbitMQ Consumers (e2e)', () => {
 
     const subscription = await consumer.consume<PaymentCompleted>(
       {
-        queue: QUEUES.requery,
+        queue: testQueue,
         consumerName,
         deduplicationStore: processedStore,
         maxRetries: 2,
@@ -310,7 +311,7 @@ describe('Idempotent RabbitMQ Consumers (e2e)', () => {
     try {
       verifierChannel!.publish(
         EXCHANGES.jobs,
-        QUEUES.requery,
+        testQueue,
         Buffer.from(JSON.stringify(envelope), 'utf8'),
         { persistent: true, contentType: 'application/json' },
       );

@@ -178,6 +178,7 @@ const CLOCK = Symbol('CLOCK');
     IdempotencyService,
     ApplyBillerCallbackService,
     BillerOutcomeHandler,
+    BILLER_OUTCOME_LOGGER,
     PAYMENT_CREATION_TRANSACTION_PORT,
     PAYMENT_OUTCOME_HANDLER,
     PAYMENT_QUERY_PORT,
