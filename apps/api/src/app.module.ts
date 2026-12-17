@@ -25,6 +25,7 @@ import { AccountsModule } from './modules/accounts/index.js';
 import { AuditModule } from './modules/audit/index.js';
 import { SettingsModule } from './modules/settings/index.js';
 import { PaymentsModule } from './modules/payments/index.js';
+import { PaymentOrchestrationModule } from './modules/payment-orchestration/index.js';
 import { WalletsModule } from './modules/wallets/index.js';
 import { OutboxModule } from './modules/outbox/index.js';
 import { BillerIntegrationModule } from './modules/biller-integration/index.js';
@@ -78,6 +79,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AccountsModule,
     AuthModule,
     PaymentsModule,
+    PaymentOrchestrationModule,
     WalletsModule,
     OutboxModule,
     BillerIntegrationModule,

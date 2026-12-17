@@ -754,8 +754,8 @@ describe('ElectroCo payment happy path (e2e)', () => {
       `SELECT 'payments' AS table, count(*)::text AS count FROM payments.payment WHERE customer_id = $1
        UNION ALL SELECT 'holds', count(*)::text FROM wallet.holds WHERE payment_id = $2
        UNION ALL SELECT 'ledger_transactions', count(*)::text FROM wallet.ledger_transactions
-       UNION ALL SELECT 'audit', count(*)::text FROM audit.audit_log WHERE correlation_id = $2
-       UNION ALL SELECT 'outbox', count(*)::text FROM messaging.outbox_messages WHERE payload->>'paymentId' = $2`,
+       UNION ALL SELECT 'audit', count(*)::text FROM audit.audit_log WHERE correlation_id = $2::text
+       UNION ALL SELECT 'outbox', count(*)::text FROM messaging.outbox_messages WHERE payload->>'paymentId' = $2::text`,
       [accountId, paymentId],
     );
 
@@ -768,8 +768,8 @@ describe('ElectroCo payment happy path (e2e)', () => {
       `SELECT 'payments' AS table, count(*)::text AS count FROM payments.payment WHERE customer_id = $1
        UNION ALL SELECT 'holds', count(*)::text FROM wallet.holds WHERE payment_id = $2
        UNION ALL SELECT 'ledger_transactions', count(*)::text FROM wallet.ledger_transactions
-       UNION ALL SELECT 'audit', count(*)::text FROM audit.audit_log WHERE correlation_id = $2
-       UNION ALL SELECT 'outbox', count(*)::text FROM messaging.outbox_messages WHERE payload->>'paymentId' = $2`,
+       UNION ALL SELECT 'audit', count(*)::text FROM audit.audit_log WHERE correlation_id = $2::text
+       UNION ALL SELECT 'outbox', count(*)::text FROM messaging.outbox_messages WHERE payload->>'paymentId' = $2::text`,
       [accountId, paymentId],
     );
     expect(tableCountsAfterReplay).toEqual(tableCountsBeforeReplay);
