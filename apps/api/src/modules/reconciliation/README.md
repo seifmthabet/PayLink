@@ -47,3 +47,7 @@ and exposed to support via:
 - `GET /v1/support/reconciliation/reports/:businessDate` (read-only daily difference report)
 - `GET /v1/support/reconciliation/items` (paginated differences with status/date/biller/type filters)
 - `PATCH /v1/support/reconciliation/items/:id` (mark `reviewed` or `resolved` with notes and audit trail)
+
+## Nightly trigger & reconciliation worker (P2-48)
+
+`ReconciliationNightlyWorker` runs on application startup and checks periodically (every minute). Once the local time in `TZ_BUSINESS` reaches **02:00**, it computes the previous business date and calls `ReconciliationReportService.reconcileDate(...)` with actor `system:reconciliation-nightly` (`SYSTEM`). This persists non-matched differences (idempotent upserts) and writes audit entries through the existing reconciliation persistence flow. It does not change payments or ledger entries. The worker tracks the last processed business date in memory to avoid duplicate runs for the same day.
