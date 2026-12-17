@@ -23,6 +23,7 @@ export const REFUSAL_REASONS = [
   'INVALID_ACCOUNT',
   'AMOUNT_NOT_ACCEPTED',
   'BILL_ALREADY_PAID',
+  'ACCOUNT_SUSPENDED',
   'BILLER_UNAVAILABLE',
   'REJECTED_BY_BILLER',
 ] as const;
@@ -94,6 +95,11 @@ export type BillerPaymentResult =
       readonly status: 'REFUSED';
       readonly reasonCode: RefusalReason;
       readonly message: string;
+      /**
+       * The biller's validated reason code, for support and audit diagnostics.
+       * Never a raw biller message or payload, and never shown to customers.
+       */
+      readonly billerReasonCode?: string;
     }
   | { readonly status: 'TIMEOUT' };
 

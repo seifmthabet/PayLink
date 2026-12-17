@@ -1,4 +1,4 @@
-import type { PaymentStatus } from '@repo/contracts';
+import type { PaymentFailureCode, PaymentStatus } from '@repo/contracts';
 
 import type { BillerIdentityView } from '../../biller-catalog/index.js';
 import type { PaymentEventPublicationView } from '../../outbox/index.js';
@@ -44,6 +44,7 @@ export interface PaymentDetailResponse {
   readonly total: string;
   readonly currency: string | null;
   readonly failureReason: string | null;
+  readonly failureCode: PaymentFailureCode | null;
   readonly customerId?: string;
   readonly agentId: string | null;
   readonly agentWalletId?: string | null;
@@ -85,6 +86,7 @@ export function toPaymentDetail(
     total: payment.total,
     currency: payment.currency,
     failureReason: payment.failureReason,
+    failureCode: payment.failureCode,
     ...(isSupport ? { customerId: payment.customerId } : {}),
     agentId: payment.agentId,
     ...(isAgent || isSupport

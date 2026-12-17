@@ -84,7 +84,7 @@ export class CreatePaymentService {
         );
         return this.workflow.execute(input, idempotencyKey, requestHash, {
           path: PAYMENT_CREATE_PATH,
-          refusalStrategy: 'unsupported',
+          refusalStrategy: 'apply_failed',
           resolveParties: async ({ billAmount }) => {
             const wallet = await this.wallets.getWallet(actorId);
             return {
@@ -125,6 +125,20 @@ export class CreatePaymentService {
             total: payment.total.toFixed(2),
             currency: payment.amount.currency,
             status: 'UNKNOWN',
+            billerReference: null,
+          }),
+          formatRefusalBody: (payment, service, refusal) => ({
+            id: payment.id,
+            reference: payment.reference,
+            billerCode: service.billerCode,
+            serviceCode: service.serviceCode,
+            amount: payment.amount.toFixed(2),
+            fee: payment.fee.toFixed(2),
+            total: payment.total.toFixed(2),
+            currency: payment.amount.currency,
+            status: refusal.status,
+            failureCode: refusal.failureCode,
+            failureReason: refusal.failureReason,
             billerReference: null,
           }),
         });

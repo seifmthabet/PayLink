@@ -1,4 +1,4 @@
-import type { PaymentStatus } from '@repo/contracts';
+import type { PaymentFailureCode, PaymentStatus } from '@repo/contracts';
 
 import type { BillerIdentityView } from '../../biller-catalog/index.js';
 import type {
@@ -71,6 +71,7 @@ export interface PaymentCoreView {
   readonly total: string;
   readonly status: PaymentStatus;
   readonly failureReason: string | null;
+  readonly failureCode: PaymentFailureCode | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
   readonly history: readonly PaymentHistoryView[];

@@ -52,7 +52,7 @@ export interface BillerContractSubject {
 const ALLOWED_KEYS: Record<string, readonly string[]> = {
   PAID: ['status', 'billerReference'],
   ACCEPTED_PENDING: ['status', 'billerReference'],
-  REFUSED: ['status', 'reasonCode', 'message'],
+  REFUSED: ['status', 'reasonCode', 'message', 'billerReasonCode'],
   TIMEOUT: ['status'],
   NOT_FOUND: ['status'],
   NOT_SUPPORTED: ['status'],

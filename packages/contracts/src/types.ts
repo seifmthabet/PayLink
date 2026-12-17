@@ -8,6 +8,13 @@ export type PaymentStatus =
   | "REJECTED"
   | "REFUNDED";
 
+export type PaymentFailureCode =
+  | "BILLER_REFUSED"
+  | "BILLER_ACCOUNT_NOT_FOUND"
+  | "BILLER_AMOUNT_REJECTED"
+  | "BILLER_ACCOUNT_SUSPENDED"
+  | "NOT_FOUND_AT_BILLER";
+
 export type RejectionReason =
   | "DAILY_LIMIT"
   | "AMOUNT_LIMIT"
@@ -47,6 +54,7 @@ export interface PaymentFailed {
   customerId: string;
   total: string;
   reason?: string;
+  failureCode?: PaymentFailureCode;
   billerReference?: string;
 }
 
@@ -126,6 +134,10 @@ export interface PaymentOutcome {
   reference: string;
   status: PaymentOutcomeStatus;
   reason?: string;
+  /** Stable customer-facing failure classification for FAILED outcomes. */
+  failureCode?: PaymentFailureCode;
+  /** Validated raw biller reason code, kept for support and audit only. */
+  billerReasonCode?: string;
   /** Additive fields: existing producers may omit all of them. */
   source?: PaymentOutcomeSource;
   actorId?: string;

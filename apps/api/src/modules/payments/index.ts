@@ -9,6 +9,12 @@ export type {
 export { PaymentTrigger, PAYMENT_TRIGGERS } from './domain/payment-trigger.js';
 export type { PaymentHistoryEntry } from './domain/payment-history-entry.js';
 export {
+  failureDetailsForCode,
+  mapRefusalToFailure,
+  normalizeFailureDetails,
+  type PaymentFailureDetails,
+} from './domain/payment-failure-reason.js';
+export {
   FINAL_STATUSES,
   PAYMENT_STATUSES,
   isFinalStatus,

@@ -16,6 +16,7 @@ import {
   DomainValidationError,
   EntityNotFoundError,
 } from '../../../common/errors/domain.error.js';
+import { failureDetailsForCode } from '../domain/payment-failure-reason.js';
 import { isFinalStatus } from '../domain/payment-status.js';
 import type { Payment } from '../domain/payment.js';
 import { PaymentTrigger } from '../domain/payment-trigger.js';
@@ -298,14 +299,25 @@ export class BillerOutcomeHandler
       status: previousStatus,
     };
     const billerReference = outcome.metadata?.billerReference;
+    const failureDetails =
+      outcome.status === 'FAILED'
+        ? failureDetailsForCode(outcome.failureCode)
+        : undefined;
     const transition = payment.apply(trigger, {
       ...(outcome.reason === undefined ? {} : { note: outcome.reason }),
-      ...(outcome.status === 'FAILED' && outcome.reason !== undefined
-        ? { failureReason: outcome.reason }
+      ...(outcome.status === 'FAILED'
+        ? {
+            failureReason:
+              outcome.reason ?? failureDetails!.customerMessage,
+            failureCode: failureDetails!.failureCode,
+            ...(outcome.billerReasonCode === undefined
+              ? {}
+              : { billerFailureCode: outcome.billerReasonCode }),
+          }
         : {}),
       ...(billerReference === undefined ? {} : { billerReference }),
       actorId: actorIdOf(outcome),
-      metadata: transitionMetadata(outcome),
+      metadata: transitionMetadata(outcome, failureDetails?.failureCode),
     });
 
     if (!transition.applied) {
@@ -322,7 +334,7 @@ export class BillerOutcomeHandler
       const released = payment.apply(PaymentTrigger.HOLD_RELEASED, {
         ...(outcome.reason === undefined ? {} : { note: outcome.reason }),
         actorId: actorIdOf(outcome),
-        metadata: transitionMetadata(outcome),
+        metadata: transitionMetadata(outcome, failureDetails?.failureCode),
       });
 
       if (!released.applied) {
@@ -383,6 +395,12 @@ export class BillerOutcomeHandler
         appliedTransitions,
         billerReference: payment.billerReference ?? null,
         reason: outcome.reason ?? null,
+        ...(failureDetails === undefined
+          ? {}
+          : {
+              failureCode: failureDetails.failureCode,
+              billerReasonCode: outcome.billerReasonCode ?? null,
+            }),
       },
     });
 
@@ -453,6 +471,7 @@ export class BillerOutcomeHandler
     outcome: PaymentOutcome,
   ): Envelope<PaymentFailed> {
     const reason = payment.failureReason ?? outcome.reason;
+    const failureCode = payment.failureCode ?? outcome.failureCode;
 
     return {
       messageId: `payment-failed:${payment.id}`,
@@ -467,6 +486,9 @@ export class BillerOutcomeHandler
         ...(reason === undefined || reason.trim() === ''
           ? {}
           : { reason: reason.trim() }),
+        ...(failureCode === undefined || failureCode === null
+          ? {}
+          : { failureCode }),
         ...(payment.billerReference === undefined
           ? {}
           : { billerReference: payment.billerReference }),
@@ -536,11 +558,16 @@ function actorTypeOf(outcome: PaymentOutcome): 'USER' | 'SYSTEM' {
  */
 function transitionMetadata(
   outcome: PaymentOutcome,
+  failureCode?: string,
 ): Readonly<Record<string, unknown>> {
   const metadata: Record<string, unknown> = {};
 
   if (outcome.source !== undefined) {
     metadata.source = outcome.source;
+  }
+
+  if (failureCode !== undefined) {
+    metadata.failureCode = failureCode;
   }
 
   if (outcome.metadata?.billerReference !== undefined) {

@@ -37,6 +37,7 @@ const basePayment: PaymentCoreView = {
   total: '26.00',
   status: 'SENT_TO_BILLER',
   failureReason: null,
+  failureCode: null,
   createdAt: new Date('2026-12-12T10:00:00.000Z'),
   updatedAt: new Date('2026-12-12T10:00:00.000Z'),
   history: [],

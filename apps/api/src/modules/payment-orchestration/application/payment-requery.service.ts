@@ -5,9 +5,10 @@ import type {
   BillerAdapterFactory,
   BillerStatusResult,
 } from '../../biller-integration/index.js';
-import type {
-  BillerOutcomeLogger,
-  PaymentQueryPort,
+import {
+  mapRefusalToFailure,
+  type BillerOutcomeLogger,
+  type PaymentQueryPort,
 } from '../../payments/index.js';
 import type { PaymentOutcomeApplier } from './payment-creation.types.js';
 import {
@@ -88,11 +89,16 @@ export class PaymentRequeryService {
     }
 
     if (result.status === 'REFUSED') {
+      const failure = mapRefusalToFailure(result.reasonCode);
       return this.applyOutcome(base, {
         paymentId: payment.id,
         reference: payment.reference,
         status: 'FAILED',
-        reason: result.message,
+        reason: failure.customerMessage,
+        failureCode: failure.failureCode,
+        ...(result.billerReasonCode === undefined
+          ? {}
+          : { billerReasonCode: result.billerReasonCode }),
         source: 'REQUERY',
         actorId: ACTOR_ID,
       });

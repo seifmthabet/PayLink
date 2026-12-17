@@ -6,6 +6,7 @@ import {
   EntityNotFoundError,
 } from '../../../common/errors/domain.error.js';
 import type { CatalogQueryPort } from '../../biller-catalog/index.js';
+import { normalizeFailureDetails } from '../domain/payment-failure-reason.js';
 import type { BillerOutcomeHandler } from './biller-outcome.handler.js';
 import type { PaymentQueryPort } from './payment-query.port.js';
 
@@ -75,18 +76,20 @@ export class ApplyBillerCallbackService {
       );
     }
 
+    const failure =
+      event.status === 'FAILED'
+        ? normalizeFailureDetails(event.failureCode)
+        : undefined;
     const outcome: PaymentOutcome = {
       paymentId: payment.id,
       reference: payment.reference,
       status: event.status,
-      ...(event.status === 'FAILED'
-        ? {
-            reason:
-              event.failureReason ??
-              event.failureCode ??
-              'Biller reported failure',
-          }
-        : {}),
+      ...(failure === undefined
+        ? {}
+        : {
+            reason: failure.customerMessage,
+            failureCode: failure.failureCode,
+          }),
       source: 'CALLBACK',
       actorId: 'system:biller-callback',
       metadata: { billerReference: event.externalReference },

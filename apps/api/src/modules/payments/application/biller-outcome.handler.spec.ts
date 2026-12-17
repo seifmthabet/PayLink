@@ -358,6 +358,69 @@ describe('BillerOutcomeHandler', () => {
     ]);
   });
 
+  it('persists failure code, raw biller code, history metadata, audit and outbox details', async () => {
+    const { transactions, settlement, handler } = setup('SENT_TO_BILLER');
+
+    await handler.applyBillerOutcome(
+      outcome('FAILED', {
+        reason: 'That account is suspended at the biller.',
+        failureCode: 'BILLER_ACCOUNT_SUSPENDED',
+        billerReasonCode: 'AQ-106',
+        source: 'SYNC',
+      }),
+    );
+
+    const stored = transactions.repository.records.get('payment-1');
+    expect(stored).toMatchObject({
+      status: 'REFUNDED',
+      failureReason: 'That account is suspended at the biller.',
+      failureCode: 'BILLER_ACCOUNT_SUSPENDED',
+      billerFailureCode: 'AQ-106',
+    });
+    expect(stored?.history.slice(-2)).toMatchObject([
+      {
+        toStatus: 'FAILED',
+        metadata: {
+          source: 'SYNC',
+          failureCode: 'BILLER_ACCOUNT_SUSPENDED',
+        },
+      },
+      {
+        toStatus: 'REFUNDED',
+        metadata: {
+          source: 'SYNC',
+          failureCode: 'BILLER_ACCOUNT_SUSPENDED',
+        },
+      },
+    ]);
+    expect(transactions.auditEvents[0]).toMatchObject({
+      details: {
+        failureCode: 'BILLER_ACCOUNT_SUSPENDED',
+        billerReasonCode: 'AQ-106',
+        currentStatus: 'REFUNDED',
+      },
+    });
+    expect(transactions.envelopes[0]?.envelope).toMatchObject({
+      type: 'payment.failed',
+      payload: {
+        reason: 'That account is suspended at the biller.',
+        failureCode: 'BILLER_ACCOUNT_SUSPENDED',
+      },
+    });
+    expect(settlement.releases).toHaveLength(1);
+  });
+
+  it('defaults a missing failure code to BILLER_REFUSED', async () => {
+    const { transactions, handler } = setup('SENT_TO_BILLER');
+
+    await handler.applyBillerOutcome(outcome('FAILED', { reason: 'refused' }));
+
+    expect(transactions.repository.records.get('payment-1')).toMatchObject({
+      status: 'REFUNDED',
+      failureCode: 'BILLER_REFUSED',
+    });
+  });
+
   it('records the outcome actor and allowlisted metadata on each transition', async () => {
     const { transactions, handler } = setup('SENT_TO_BILLER');
 

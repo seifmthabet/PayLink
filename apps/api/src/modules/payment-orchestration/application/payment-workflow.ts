@@ -17,6 +17,7 @@ import type {
 } from '../../biller-integration/index.js';
 import type { FeeCalculationService } from '../../fees/index.js';
 import {
+  mapRefusalToFailure,
   Payment,
   PaymentTrigger,
   type PaymentCreationTransactionContext,
@@ -27,6 +28,7 @@ import type { WalletHoldPort } from '../../wallets/index.js';
 import type {
   CreatePaymentInput,
   PaymentOutcomeApplier,
+  PaymentRefusalPayment,
 } from './payment-creation.types.js';
 import type { PaymentRequeryScheduler } from './payment-requery.scheduler.js';
 
@@ -66,6 +68,15 @@ export interface PaymentWorkflowStrategy {
     payment: Payment,
     service: PayableServiceView,
   ): Record<string, unknown>;
+  formatRefusalBody(
+    payment: Payment,
+    service: PayableServiceView,
+    refusal: {
+      readonly status: PaymentRefusalPayment['status'];
+      readonly failureCode: PaymentRefusalPayment['failureCode'];
+      readonly failureReason: string;
+    },
+  ): PaymentRefusalPayment;
 }
 
 /**
@@ -229,19 +240,23 @@ export class ExecutePaymentWorkflow {
       result.status === 'REFUSED' &&
       strategy.refusalStrategy === 'apply_failed'
     ) {
-      const refusalReason =
-        result.message?.trim() || 'The biller refused the payment.';
+      const failure = mapRefusalToFailure(result.reasonCode);
       const failed = await this.outcomes.applyBillerOutcome({
         paymentId: payment.id,
         reference: payment.reference,
         status: 'FAILED',
         source: 'SYNC',
-        reason: refusalReason,
+        reason: failure.customerMessage,
+        failureCode: failure.failureCode,
+        ...(result.billerReasonCode === undefined
+          ? {}
+          : { billerReasonCode: result.billerReasonCode }),
       });
 
       if (
-        failed.disposition !== 'APPLIED' &&
-        failed.disposition !== 'IGNORED'
+        (failed.disposition !== 'APPLIED' &&
+          failed.disposition !== 'IGNORED') ||
+        failed.currentStatus !== 'REFUNDED'
       ) {
         throw new Error(
           `Payment "${payment.id}" refusal was not applied (${failed.disposition}:${failed.reason}).`,
@@ -251,11 +266,14 @@ export class ExecutePaymentWorkflow {
       return {
         status: 422,
         body: {
-          statusCode: 422,
-          code: 'PAYMENT_BILLER_REFUSED',
-          message: refusalReason,
+          code: failure.failureCode,
+          message: failure.customerMessage,
           timestamp: this.clock.now().toISOString(),
-          path: strategy.path,
+          payment: strategy.formatRefusalBody(payment, service, {
+            status: failed.currentStatus,
+            failureCode: failure.failureCode,
+            failureReason: failure.customerMessage,
+          }),
         },
       };
     }

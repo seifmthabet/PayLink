@@ -63,6 +63,8 @@ export class DrizzlePaymentRepository implements PaymentOutcomeRepository {
         status: payment.status,
         version: payment.version,
         failureReason: payment.failureReason,
+        failureCode: payment.failureCode,
+        billerFailureCode: payment.billerFailureCode,
         billerReference: payment.billerReference ?? null,
         updatedAt: payment.updatedAt,
       })
@@ -139,6 +141,8 @@ function toPaymentRow(payment: Payment): PaymentRow {
     total: payment.total.toFixed(2),
     status: payment.status,
     failureReason: payment.failureReason,
+    failureCode: payment.failureCode,
+    billerFailureCode: payment.billerFailureCode,
     version: payment.version,
     createdAt: payment.createdAt,
     updatedAt: payment.updatedAt,
@@ -176,6 +180,8 @@ function toSnapshot(
     status: row.status as PaymentStatus,
     version: row.version,
     failureReason: row.failureReason,
+    failureCode: row.failureCode as PaymentSnapshot['failureCode'],
+    billerFailureCode: row.billerFailureCode,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     history: history.map(

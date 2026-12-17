@@ -29,8 +29,12 @@ import type { AuthenticatedUser } from '../../../common/auth/authenticated-user.
 import { Roles } from '../../../common/auth/roles.decorator.js';
 import { Role } from '../../../common/auth/roles.enum.js';
 import { CreatePaymentService } from '../application/create-payment.service.js';
-import type { PaymentCreationResult } from '../application/payment-creation.types.js';
+import type {
+  PaymentCreationResult,
+  PaymentRefusalErrorBody,
+} from '../application/payment-creation.types.js';
 import { requireIdempotencyKeyHeader } from './idempotency-header.js';
+import { paymentRefusalResponseSchema } from './payment-creation.openapi.js';
 import {
   createPaymentSchema,
   type CreatePaymentBody,
@@ -135,7 +139,8 @@ export class PaymentCreationController {
   })
   @ApiUnprocessableEntityResponse({
     description:
-      'Invalid customer input fields, amount outside catalog limits, or unsupported biller capability',
+      'Invalid customer input fields, amount outside catalog limits, unsupported biller capability, or a confirmed biller refusal (payment REFUNDED, hold released; code from PaymentFailureCode)',
+    schema: paymentRefusalResponseSchema({ includeCommission: false }),
   })
   @Post()
   @HttpCode(200)
@@ -144,7 +149,7 @@ export class PaymentCreationController {
     @Headers('Idempotency-Key') idempotencyKey: string | undefined,
     @Body({ schema: createPaymentSchema }) body: CreatePaymentBody,
     @Res({ passthrough: true }) response: Response,
-  ): Promise<PaymentCreationResult> {
+  ): Promise<PaymentCreationResult | PaymentRefusalErrorBody> {
     const key = requireIdempotencyKeyHeader(idempotencyKey);
 
     const result = await this.payments.createPayment(

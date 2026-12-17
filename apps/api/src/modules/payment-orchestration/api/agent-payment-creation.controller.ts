@@ -35,6 +35,7 @@ import type {
   AgentPaymentErrorBody,
 } from '../application/payment-creation.types.js';
 import { requireIdempotencyKeyHeader } from './idempotency-header.js';
+import { paymentRefusalResponseSchema } from './payment-creation.openapi.js';
 import {
   createAgentPaymentSchema,
   type CreateAgentPaymentBody,
@@ -143,7 +144,8 @@ export class AgentPaymentCreationController {
   })
   @ApiUnprocessableEntityResponse({
     description:
-      'Non-AGENT wallet, single-payment limit exceeded, invalid inputs, amount outside catalog limits, insufficient funds, or biller refusal',
+      'Non-AGENT wallet, single-payment limit exceeded, invalid inputs, amount outside catalog limits, insufficient funds, or a confirmed biller refusal (payment REFUNDED, hold released; code from PaymentFailureCode)',
+    schema: paymentRefusalResponseSchema({ includeCommission: true }),
   })
   @Post()
   @HttpCode(200)

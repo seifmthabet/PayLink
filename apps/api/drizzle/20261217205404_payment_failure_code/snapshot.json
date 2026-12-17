@@ -1,0 +1,83 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e50bad17-7aee-4d16-b760-a7a23db6a437",
+  "prevIds": [
+    "40379efc-626a-417b-8508-372652fe7e70",
+    "2357c348-fb01-452e-9b3e-c3d70b91d86c",
+    "6b65b21e-f112-4122-8652-7e8015b24aff"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "payments",
+        "payment",
+        "failure_code"
+      ],
+      "writes": [
+        "s|col|payments.payment.failure_code",
+        "n|col|payments.payment.failure_code",
+        "e|col|payments.payment.failure_code"
+      ],
+      "reads": [
+        "n|tbl|payments.payment",
+        "n|sch|payments"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "payments",
+        "payment",
+        "biller_failure_code"
+      ],
+      "writes": [
+        "s|col|payments.payment.biller_failure_code",
+        "n|col|payments.payment.biller_failure_code",
+        "e|col|payments.payment.biller_failure_code"
+      ],
+      "reads": [
+        "n|tbl|payments.payment",
+        "n|sch|payments"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "failure_code",
+        "type": "varchar(64)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "payments",
+        "table": "payment",
+        "name": "biller_failure_code",
+        "type": "varchar(32)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

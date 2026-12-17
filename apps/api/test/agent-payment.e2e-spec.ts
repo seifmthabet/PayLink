@@ -614,7 +614,14 @@ describe('Agent payment on behalf of customer (e2e)', () => {
 
     const res = await postAgentPayment(body, key, token3);
     expect(res.status).toBe(422);
-    expect(res.body.code).toBe('PAYMENT_BILLER_REFUSED');
+    expect(res.body).toMatchObject({
+      code: 'BILLER_ACCOUNT_SUSPENDED',
+      message: 'That account is suspended at the biller.',
+      payment: {
+        status: 'REFUNDED',
+        failureCode: 'BILLER_ACCOUNT_SUSPENDED',
+      },
+    });
 
     const [payment] = await rows<{ id: string; status: string }>(
       observer,
@@ -638,6 +645,6 @@ describe('Agent payment on behalf of customer (e2e)', () => {
 
     const replay = await postAgentPayment(body, key, token3);
     expect(replay.status).toBe(422);
-    expect(replay.body.code).toBe('PAYMENT_BILLER_REFUSED');
+    expect(replay.body).toEqual(res.body);
   });
 });

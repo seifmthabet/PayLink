@@ -361,49 +361,119 @@ describe('CreatePaymentService', () => {
     );
   });
 
-  it.each<BillerPaymentResult>([
-    {
+  it('routes REFUSED through applyBillerOutcome(FAILED) and returns the OpenAPI refusal shape', async () => {
+    const harness = createHarness({
+      status: 'REFUSED',
+      reasonCode: 'ACCOUNT_SUSPENDED',
+      message: 'AquaCo says this account is suspended',
+      billerReasonCode: 'AQ-106',
+    });
+    vi.mocked(harness.outcomes.applyBillerOutcome).mockResolvedValueOnce({
+      paymentId: 'payment-1',
+      reference: 'PAY-1',
+      outcomeStatus: 'FAILED',
+      disposition: 'APPLIED',
+      reason: 'REFUNDED',
+      currentStatus: 'REFUNDED',
+      version: 4,
+    });
+
+    const result = await harness.service.createPayment(
+      'customer-1',
+      input,
+      'idem-refused',
+    );
+
+    expect(harness.outcomes.applyBillerOutcome).toHaveBeenCalledWith({
+      paymentId: expect.any(String),
+      reference: expect.any(String),
+      status: 'FAILED',
+      reason: 'That account is suspended at the biller.',
+      failureCode: 'BILLER_ACCOUNT_SUSPENDED',
+      billerReasonCode: 'AQ-106',
+      source: 'SYNC',
+    });
+    expect(result).toEqual({
+      status: 422,
+      body: {
+        code: 'BILLER_ACCOUNT_SUSPENDED',
+        message: 'That account is suspended at the biller.',
+        timestamp: NOW.toISOString(),
+        payment: {
+          id: expect.any(String),
+          reference: expect.any(String),
+          billerCode: 'ELECTROCO',
+          serviceCode: 'postpaid',
+          amount: '350.00',
+          fee: '2.50',
+          total: '352.50',
+          currency: 'EGP',
+          status: 'REFUNDED',
+          failureCode: 'BILLER_ACCOUNT_SUSPENDED',
+          failureReason: 'That account is suspended at the biller.',
+          billerReference: null,
+        },
+      },
+    });
+    expect(harness.transaction.run).toHaveBeenCalledTimes(1);
+    expect(harness.adapter.pay).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not complete or capture when the biller returns ACCEPTED_PENDING', async () => {
+    const harness = createHarness({
+      status: 'ACCEPTED_PENDING',
+      billerReference: 'ELC-PENDING',
+    });
+
+    const caught = await harness.service
+      .createPayment('customer-1', input, 'idem-non-paid')
+      .catch((error: unknown) => error);
+
+    expect(caught).toBeInstanceOf(ExternalGatewayError);
+    expect(caught).toMatchObject({
+      code: 'PAYMENT_RESULT_UNSUPPORTED',
+      kind: 'BAD_GATEWAY',
+    });
+
+    // Creation + hold already committed before the external call, but the
+    // non-PAID outcome never reaches the completion/capture path.
+    expect(harness.transaction.run).toHaveBeenCalledTimes(1);
+    expect(harness.saved).toEqual([
+      {
+        version: 1,
+        status: 'FUNDS_HELD',
+        expected: { version: 0, status: 'INITIATED' },
+      },
+      {
+        version: 2,
+        status: 'SENT_TO_BILLER',
+        expected: { version: 1, status: 'FUNDS_HELD' },
+      },
+    ]);
+    expect(harness.outcomes.applyBillerOutcome).not.toHaveBeenCalled();
+    expect(harness.adapter.pay).toHaveBeenCalledTimes(1);
+    expect(harness.getCreatedPayment()?.status).toBe('SENT_TO_BILLER');
+    expect(harness.getCreatedPayment()?.version).toBe(2);
+  });
+
+  it('does not report a refusal as refunded when the outcome handler rejects it', async () => {
+    const harness = createHarness({
       status: 'REFUSED',
       reasonCode: 'REJECTED_BY_BILLER',
       message: 'Rejected',
-    },
-    { status: 'ACCEPTED_PENDING', billerReference: 'ELC-PENDING' },
-  ])(
-    'does not complete or capture when the biller returns $status',
-    async (payResult) => {
-      const harness = createHarness(payResult);
+    });
+    vi.mocked(harness.outcomes.applyBillerOutcome).mockResolvedValueOnce({
+      paymentId: 'payment-1',
+      reference: 'PAY-1',
+      outcomeStatus: 'FAILED',
+      disposition: 'REJECTED',
+      reason: 'ILLEGAL_TRANSITION',
+    });
 
-      const caught = await harness.service
-        .createPayment('customer-1', input, 'idem-non-paid')
-        .catch((error: unknown) => error);
-
-      expect(caught).toBeInstanceOf(ExternalGatewayError);
-      expect(caught).toMatchObject({
-        code: 'PAYMENT_RESULT_UNSUPPORTED',
-        kind: 'BAD_GATEWAY',
-      });
-
-      // Creation + hold already committed before the external call, but the
-      // non-PAID outcome never reaches the completion/capture path.
-      expect(harness.transaction.run).toHaveBeenCalledTimes(1);
-      expect(harness.saved).toEqual([
-        {
-          version: 1,
-          status: 'FUNDS_HELD',
-          expected: { version: 0, status: 'INITIATED' },
-        },
-        {
-          version: 2,
-          status: 'SENT_TO_BILLER',
-          expected: { version: 1, status: 'FUNDS_HELD' },
-        },
-      ]);
-      expect(harness.outcomes.applyBillerOutcome).not.toHaveBeenCalled();
-      expect(harness.adapter.pay).toHaveBeenCalledTimes(1);
-      expect(harness.getCreatedPayment()?.status).toBe('SENT_TO_BILLER');
-      expect(harness.getCreatedPayment()?.version).toBe(2);
-    },
-  );
+    await expect(
+      harness.service.createPayment('customer-1', input, 'idem-refused-rejected'),
+    ).rejects.toThrow(/refusal was not applied/i);
+  });
 
   it('records TIMEOUT as UNKNOWN with 202 and never completes or captures', async () => {
     const harness = createHarness({ status: 'TIMEOUT' });

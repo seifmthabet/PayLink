@@ -1,4 +1,4 @@
-import type { PaymentStatus } from '@repo/contracts';
+import type { PaymentFailureCode, PaymentStatus } from '@repo/contracts';
 import type { Clock, Money } from '@repo/shared-kernel';
 
 import type { PaymentHistoryEntry } from './payment-history-entry.js';
@@ -28,6 +28,8 @@ export interface PaymentSnapshot extends PaymentProps {
   readonly status: PaymentStatus;
   readonly version: number;
   readonly failureReason: string | null;
+  readonly failureCode: PaymentFailureCode | null;
+  readonly billerFailureCode: string | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
   readonly history: readonly PaymentHistoryEntry[];
@@ -36,6 +38,8 @@ export interface PaymentSnapshot extends PaymentProps {
 export interface PaymentApplyOptions {
   readonly note?: string;
   readonly failureReason?: string;
+  readonly failureCode?: PaymentFailureCode;
+  readonly billerFailureCode?: string;
   readonly billerReference?: string;
   /** Authenticated actor or system component that triggered the transition. */
   readonly actorId?: string;
@@ -70,6 +74,8 @@ export class Payment {
   #status: PaymentStatus;
   #version: number;
   #failureReason: string | null;
+  #failureCode: PaymentFailureCode | null;
+  #billerFailureCode: string | null;
   #billerReference: string | undefined;
   readonly #history: PaymentHistoryEntry[];
   readonly #clock: Clock;
@@ -96,6 +102,8 @@ export class Payment {
     status: PaymentStatus,
     version: number,
     failureReason: string | null,
+    failureCode: PaymentFailureCode | null,
+    billerFailureCode: string | null,
     createdAt: Date,
     updatedAt: Date,
     history: readonly PaymentHistoryEntry[],
@@ -128,6 +136,8 @@ export class Payment {
     this.#status = status;
     this.#version = version;
     this.#failureReason = failureReason;
+    this.#failureCode = failureCode;
+    this.#billerFailureCode = billerFailureCode;
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
     this.#history = [...history];
@@ -140,6 +150,8 @@ export class Payment {
       props,
       'INITIATED',
       0,
+      null,
+      null,
       null,
       new Date(now),
       new Date(now),
@@ -154,6 +166,8 @@ export class Payment {
       snapshot.status,
       snapshot.version,
       snapshot.failureReason,
+      snapshot.failureCode ?? null,
+      snapshot.billerFailureCode ?? null,
       new Date(snapshot.createdAt),
       new Date(snapshot.updatedAt),
       snapshot.history,
@@ -171,6 +185,14 @@ export class Payment {
 
   get failureReason(): string | null {
     return this.#failureReason;
+  }
+
+  get failureCode(): PaymentFailureCode | null {
+    return this.#failureCode;
+  }
+
+  get billerFailureCode(): string | null {
+    return this.#billerFailureCode;
   }
 
   get billerReference(): string | undefined {
@@ -209,6 +231,8 @@ export class Payment {
       status: this.#status,
       version: this.#version,
       failureReason: this.#failureReason,
+      failureCode: this.#failureCode,
+      billerFailureCode: this.#billerFailureCode,
       createdAt: new Date(this.createdAt),
       updatedAt: new Date(this.updatedAt),
       history: this.history,
@@ -276,9 +300,20 @@ export class Payment {
   ): void {
     if (toStatus === 'COMPLETED') {
       this.#failureReason = null;
-    } else if (options.failureReason !== undefined) {
-      this.#failureReason =
-        normalizeOptionalText(options.failureReason) ?? null;
+      this.#failureCode = null;
+      this.#billerFailureCode = null;
+    } else {
+      if (options.failureReason !== undefined) {
+        this.#failureReason =
+          normalizeOptionalText(options.failureReason) ?? null;
+      }
+      if (options.failureCode !== undefined) {
+        this.#failureCode = options.failureCode;
+      }
+      if (options.billerFailureCode !== undefined) {
+        this.#billerFailureCode =
+          normalizeOptionalText(options.billerFailureCode) ?? null;
+      }
     }
 
     if (options.billerReference !== undefined) {
