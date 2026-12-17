@@ -25,6 +25,7 @@ import type {
   PaymentOutcomeApplier,
 } from './payment-creation.types.js';
 import { ExecutePaymentWorkflow } from './payment-workflow.js';
+import type { PaymentRequeryScheduler } from './payment-requery.scheduler.js';
 
 const AGENT_PAYMENT_CREATE_PATH = '/v1/agent/payments';
 
@@ -50,6 +51,7 @@ export class CreateAgentPaymentService {
     holds: WalletHoldPort,
     creationTransactions: PaymentCreationTransactionPort,
     outcomes: PaymentOutcomeApplier,
+    requery: PaymentRequeryScheduler,
     private readonly idempotency: IdempotencyService,
     clock: Clock,
   ) {
@@ -60,6 +62,7 @@ export class CreateAgentPaymentService {
       holds,
       creationTransactions,
       outcomes,
+      requery,
       clock,
     );
   }

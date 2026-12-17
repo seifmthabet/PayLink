@@ -179,6 +179,7 @@ const PAYMENT_ORCHESTRATION_CLOCK = Symbol('PAYMENT_ORCHESTRATION_CLOCK');
         holds: WalletHoldPort,
         creationTransactions: PaymentCreationTransactionPort,
         outcomes: PaymentOutcomeApplier,
+        requery: PaymentRequeryScheduler,
         idempotency: IdempotencyService,
         clock: Clock,
       ): CreateAgentPaymentService =>
@@ -192,6 +193,7 @@ const PAYMENT_ORCHESTRATION_CLOCK = Symbol('PAYMENT_ORCHESTRATION_CLOCK');
           holds,
           creationTransactions,
           outcomes,
+          requery,
           idempotency,
           clock,
         ),
@@ -205,6 +207,7 @@ const PAYMENT_ORCHESTRATION_CLOCK = Symbol('PAYMENT_ORCHESTRATION_CLOCK');
         WALLET_HOLD_PORT,
         PAYMENT_CREATION_TRANSACTION_PORT,
         PAYMENT_OUTCOME_HANDLER,
+        PaymentRequeryScheduler,
         IdempotencyService,
         PAYMENT_ORCHESTRATION_CLOCK,
       ],

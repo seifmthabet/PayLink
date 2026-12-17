@@ -199,6 +199,10 @@ function createHarness(options?: {
     }),
   } as unknown as IdempotencyService;
 
+  const requery = {
+    schedule: vi.fn().mockResolvedValue(undefined),
+  };
+
   const service = new CreateAgentPaymentService(
     auth,
     catalog,
@@ -209,6 +213,7 @@ function createHarness(options?: {
     holds,
     transaction,
     outcomes,
+    requery as never,
     idempotency,
     clock,
   );

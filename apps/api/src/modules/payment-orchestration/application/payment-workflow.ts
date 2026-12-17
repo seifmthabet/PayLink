@@ -28,6 +28,7 @@ import type {
   CreatePaymentInput,
   PaymentOutcomeApplier,
 } from './payment-creation.types.js';
+import type { PaymentRequeryScheduler } from './payment-requery.scheduler.js';
 
 export interface ResolvedPaymentPartyContext {
   readonly actorId: string;
@@ -81,6 +82,7 @@ export class ExecutePaymentWorkflow {
     private readonly holds: WalletHoldPort,
     private readonly creationTransactions: PaymentCreationTransactionPort,
     private readonly outcomes: PaymentOutcomeApplier,
+    private readonly requery: PaymentRequeryScheduler,
     private readonly clock: Clock,
   ) {}
 
@@ -208,6 +210,13 @@ export class ExecutePaymentWorkflow {
         throw new Error(
           `Payment "${payment.id}" timeout was not recorded as UNKNOWN (${timeout.disposition}:${timeout.reason}).`,
         );
+      }
+
+      if (timeout.disposition === 'APPLIED') {
+        await this.requery.schedule({
+          id: payment.id,
+          reference: payment.reference,
+        });
       }
 
       return {
