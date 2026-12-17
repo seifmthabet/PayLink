@@ -106,3 +106,21 @@ export interface PaymentQueryPort {
     scope: PaymentAccessScope,
   ): Promise<PaymentCoreView | null>;
 }
+
+export const RECONCILIATION_PAYMENT_PORT = Symbol(
+  'RECONCILIATION_PAYMENT_PORT',
+);
+
+export interface ReconciliationPaymentView {
+  readonly reference: string;
+  readonly amount: string;
+  readonly status: 'COMPLETED' | 'FAILED' | 'REJECTED' | 'REFUNDED';
+}
+
+export interface ReconciliationPaymentPort {
+  listForBillerDate(
+    billerId: string,
+    businessDate: string,
+    timeZone?: string,
+  ): Promise<ReconciliationPaymentView[]>;
+}

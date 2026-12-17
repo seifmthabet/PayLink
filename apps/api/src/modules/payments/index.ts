@@ -33,6 +33,9 @@ export {
   PAYMENT_QUERY_PORT,
   type PaymentCoreView,
   type PaymentQueryPort,
+  RECONCILIATION_PAYMENT_PORT,
+  type ReconciliationPaymentPort,
+  type ReconciliationPaymentView,
 } from './application/payment-query.port.js';
 export {
   BILLER_OUTCOME_LOGGER,

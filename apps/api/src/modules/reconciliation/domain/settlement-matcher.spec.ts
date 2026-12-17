@@ -96,4 +96,71 @@ describe('SettlementMatcher', () => {
       supportFlagged: false,
     });
   });
+
+  it('flags a REFUNDED PayLink payment listed as PAID (Hard Case 7)', () => {
+    expect(
+      matcher.match(
+        [{ reference: 'PL-7', amount: '350.00', status: 'PAID' }],
+        [{ reference: 'PL-7', amount: '350.00', status: 'REFUNDED' }],
+      )[0],
+    ).toMatchObject({
+      reference: 'PL-7',
+      kind: 'STATUS_MISMATCH',
+      payLinkStatus: 'REFUNDED',
+      settlementStatus: 'PAID',
+      supportFlagged: true,
+      failedButListed: true,
+    });
+  });
+
+  it('treats REFUSED settlement rows as matching FAILED, REJECTED, and REFUNDED payments', () => {
+    expect(
+      matcher.match(
+        [
+          { reference: 'PL-8A', amount: '100.00', status: 'REFUSED' },
+          { reference: 'PL-8B', amount: '100.00', status: 'REFUSED' },
+          { reference: 'PL-8C', amount: '100.00', status: 'REFUSED' },
+        ],
+        [
+          { reference: 'PL-8A', amount: '100.00', status: 'FAILED' },
+          { reference: 'PL-8B', amount: '100.00', status: 'REJECTED' },
+          { reference: 'PL-8C', amount: '100.00', status: 'REFUNDED' },
+        ],
+      ),
+    ).toEqual([
+      {
+        reference: 'PL-8A',
+        kind: 'MATCHED',
+        payLinkStatus: 'FAILED',
+        settlementStatus: 'REFUSED',
+        supportFlagged: false,
+      },
+      {
+        reference: 'PL-8B',
+        kind: 'MATCHED',
+        payLinkStatus: 'REJECTED',
+        settlementStatus: 'REFUSED',
+        supportFlagged: false,
+      },
+      {
+        reference: 'PL-8C',
+        kind: 'MATCHED',
+        payLinkStatus: 'REFUNDED',
+        settlementStatus: 'REFUSED',
+        supportFlagged: false,
+      },
+    ]);
+  });
+
+  it('treats equivalent decimal strings as equal amounts', () => {
+    expect(
+      matcher.match(
+        [{ reference: 'PL-9', amount: '350.0', status: 'PAID' }],
+        [{ reference: 'PL-9', amount: '350.00', status: 'COMPLETED' }],
+      )[0],
+    ).toMatchObject({
+      reference: 'PL-9',
+      kind: 'MATCHED',
+    });
+  });
 });

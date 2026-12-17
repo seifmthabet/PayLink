@@ -25,6 +25,8 @@ describe('SettlementIngestionService', () => {
     const store: SettlementFileStore = {
       hasFileForDate: vi.fn(),
       ingest,
+      listItemsForDate: vi.fn(),
+      listFilesForDate: vi.fn(),
     };
     const service: SettlementFileIngestor = new SettlementIngestionService(
       store,
@@ -54,6 +56,8 @@ describe('SettlementIngestionService', () => {
     const store: SettlementFileStore = {
       hasFileForDate: vi.fn(),
       ingest: vi.fn().mockRejectedValue(new Error('store unavailable')),
+      listItemsForDate: vi.fn(),
+      listFilesForDate: vi.fn(),
     };
     const service = new SettlementIngestionService(store);
 
