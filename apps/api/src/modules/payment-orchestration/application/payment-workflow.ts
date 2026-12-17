@@ -72,7 +72,7 @@ export interface PaymentWorkflowStrategy {
     payment: Payment,
     service: PayableServiceView,
     refusal: {
-      readonly status: string;
+      readonly status: PaymentRefusalPayment['status'];
       readonly failureCode: PaymentRefusalPayment['failureCode'];
       readonly failureReason: string;
     },
