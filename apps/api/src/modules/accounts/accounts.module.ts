@@ -12,10 +12,12 @@ import { CurrentAccountController } from './api/current-account.controller.js';
 import { LoginController } from './api/login.controller.js';
 import { RegistrationController } from './api/registration.controller.js';
 import { VerificationController } from './api/verification.controller.js';
+import { SupportAccountStatusController } from './api/support-account-status.controller.js';
 import { GetCurrentAccountService } from './application/get-current-account.service.js';
 import { LoginService } from './application/login.service.js';
 import { RegisterCustomerService } from './application/register-customer.service.js';
 import { VerifyCustomerService } from './application/verify-customer.service.js';
+import { UpdateAccountStatusService } from './application/update-account-status.service.js';
 import { DrizzleAccountRepository } from './infrastructure/drizzle-account.repository.js';
 import { DrizzleAccountTransaction } from './infrastructure/drizzle-account-transaction.js';
 import { JwtTokenIssuerAdapter } from './infrastructure/jwt-token-issuer.adapter.js';
@@ -45,6 +47,7 @@ import { DrizzleAgentCustomerAuthorizationRepository } from './infrastructure/dr
     LoginController,
     CurrentAccountController,
     VerificationController,
+    SupportAccountStatusController,
   ],
   providers: [
     {
@@ -120,6 +123,13 @@ import { DrizzleAgentCustomerAuthorizationRepository } from './infrastructure/dr
       useFactory: (
         transactions: ConstructorParameters<typeof VerifyCustomerService>[0],
       ) => new VerifyCustomerService(transactions),
+      inject: [ACCOUNT_TRANSACTION_PORT],
+    },
+    {
+      provide: UpdateAccountStatusService,
+      useFactory: (
+        transactions: ConstructorParameters<typeof UpdateAccountStatusService>[0],
+      ) => new UpdateAccountStatusService(transactions),
       inject: [ACCOUNT_TRANSACTION_PORT],
     },
     {

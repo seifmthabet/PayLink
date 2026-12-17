@@ -211,7 +211,8 @@ describe('Agent payment on behalf of customer (e2e)', () => {
       await tokenService.issue(customerId, { claims: { role: Role.Customer } })
     ).accessToken;
 
-    const createdAgentWallet = await walletLedger.createWalletForAccount(agentId);
+    const createdAgentWallet =
+      await walletLedger.createWalletForAccount(agentId);
     await testDb.pool.query(
       `UPDATE wallet.wallets SET wallet_type = 'AGENT' WHERE id = $1`,
       [createdAgentWallet.id],
@@ -381,29 +382,19 @@ describe('Agent payment on behalf of customer (e2e)', () => {
       total: '1148.50',
     });
 
-    const [reservation] = await rows<{
-      account_id: string;
-      status: string;
-      amount: string;
-    }>(
+    const [hold] = await rows<{ status: string }>(
       observer,
-      `SELECT account_id, status, amount
-       FROM fraud.account_limit_reservations
-       WHERE payment_id = $1`,
+      `SELECT status FROM wallet.holds WHERE payment_id = $1`,
       [paymentId],
     );
-    expect(reservation).toEqual({
-      account_id: agentId,
-      status: 'FINALIZED',
-      amount: '350.00',
-    });
+    expect(hold?.status).toBe('CAPTURED');
 
     const replay = await postAgentPayment(body, key);
     expect(replay.status).toBe(200);
     expect(replay.body).toEqual(res.body);
   });
 
-  it('keeps timeout payment UNKNOWN with active hold/limit reservation and zero commission', async () => {
+  it('keeps timeout payment UNKNOWN with an active hold and zero commission', async () => {
     mock.db
       .prepare(
         `INSERT OR REPLACE INTO bills (biller, account_ref, customer_name, amount_due_piasters, status)
@@ -450,16 +441,6 @@ describe('Agent payment on behalf of customer (e2e)', () => {
       [paymentId],
     );
     expect(hold?.status).toBe('ACTIVE');
-
-    const [reservation] = await rows<{ status: string; account_id: string }>(
-      observer,
-      `SELECT status, account_id FROM fraud.account_limit_reservations WHERE payment_id = $1`,
-      [paymentId],
-    );
-    expect(reservation).toEqual({
-      status: 'ACTIVE',
-      account_id: agentId,
-    });
 
     // Wait for mock's delayed response to finish so mock stays clean.
     await new Promise((resolveWait) => setTimeout(resolveWait, 1_500));
@@ -578,7 +559,7 @@ describe('Agent payment on behalf of customer (e2e)', () => {
     expect(res.body.code).toBe('AGENT_WALLET_REQUIRED');
   });
 
-  it('releases hold and paying-account limit reservation with zero commission when ElectroCo refuses', async () => {
+  it('releases the hold with zero commission when ElectroCo refuses', async () => {
     const thirdAgentId = randomUUID();
     await testDb.pool.query(
       `INSERT INTO accounts.account (id, role, name, email, status, verification_level)
@@ -642,12 +623,12 @@ describe('Agent payment on behalf of customer (e2e)', () => {
     );
     expect(payment?.status).toBe('REFUNDED');
 
-    const [reservation] = await rows<{ status: string }>(
+    const [hold] = await rows<{ status: string }>(
       observer,
-      `SELECT status FROM fraud.account_limit_reservations WHERE payment_id = $1`,
+      `SELECT status FROM wallet.holds WHERE payment_id = $1`,
       [payment!.id],
     );
-    expect(reservation?.status).toBe('RELEASED');
+    expect(hold?.status).toBe('RELEASED');
 
     await expect(walletBalances(observer, w3.id)).resolves.toEqual({
       available: '1500.00',

@@ -23,7 +23,10 @@ import type {
   PaymentCreationTransactionPort,
   RunIdempotentInput,
 } from '../../payments/index.js';
-import type { WalletHoldPort, WalletLedgerService } from '../../wallets/index.js';
+import type {
+  WalletHoldPort,
+  WalletLedgerService,
+} from '../../wallets/index.js';
 import { CreateAgentPaymentService } from './create-agent-payment.service.js';
 
 const NOW = new Date('2026-12-17T10:00:00.000Z');
@@ -127,8 +130,6 @@ function createHarness(options?: {
         maximumAmount: new Money('30000.00', 'EGP'),
       },
     }),
-    finalize: vi.fn(),
-    release: vi.fn(),
   };
 
   const holdInputs: unknown[] = [];
@@ -143,7 +144,9 @@ function createHarness(options?: {
   };
 
   let createdPayment: Record<string, unknown> | undefined;
-  const pendingResponses: Array<{ response: { status: number; body: unknown } }> = [];
+  const pendingResponses: Array<{
+    response: { status: number; body: unknown };
+  }> = [];
   const auditEvents: Array<Record<string, unknown>> = [];
   const transaction: PaymentCreationTransactionPort = {
     run: vi.fn(async (work) => {
@@ -180,15 +183,18 @@ function createHarness(options?: {
       currentStatus: 'UNKNOWN',
       version: 3,
     }),
-    applyBillerOutcome: vi.fn().mockImplementation(async (outcome: { status: string }) => ({
-      paymentId: 'payment-1',
-      reference: 'PAY-1',
-      outcomeStatus: outcome.status,
-      disposition: 'APPLIED',
-      reason: outcome.status === 'COMPLETED' ? 'COMPLETED' : 'REFUNDED',
-      currentStatus: outcome.status === 'COMPLETED' ? 'COMPLETED' : 'REFUNDED',
-      version: 3,
-    })),
+    applyBillerOutcome: vi
+      .fn()
+      .mockImplementation(async (outcome: { status: string }) => ({
+        paymentId: 'payment-1',
+        reference: 'PAY-1',
+        outcomeStatus: outcome.status,
+        disposition: 'APPLIED',
+        reason: outcome.status === 'COMPLETED' ? 'COMPLETED' : 'REFUNDED',
+        currentStatus:
+          outcome.status === 'COMPLETED' ? 'COMPLETED' : 'REFUNDED',
+        version: 3,
+      })),
   };
 
   const idempotencyCalls: RunIdempotentInput[] = [];
@@ -280,14 +286,12 @@ describe('CreateAgentPaymentService', () => {
     expect(harness.wallets.getWallet).toHaveBeenCalledWith('agent-1');
     expect(harness.wallets.getWallet).not.toHaveBeenCalledWith('customer-1');
 
-    expect(harness.accountLimits.reserve).toHaveBeenCalledWith(
-      {
-        accountId: 'agent-1',
-        paymentId: expect.any(String),
-        amount: '350.00',
-      },
-      { transaction: { tx: true } },
-    );
+    expect(harness.accountLimits.reserve).toHaveBeenCalledWith({
+      accountId: 'agent-1',
+      paymentId: expect.any(String),
+      amount: '350.00',
+      transaction: { tx: true },
+    });
 
     expect(harness.holdInputs).toEqual([
       expect.objectContaining({

@@ -29,3 +29,25 @@ Provider base URLs and timeouts are the existing per-biller settings read by
 The worker starts polling after application bootstrap. Configure the provider
 base URLs to hosts reachable from the API process; Docker Compose uses the
 `mock-billers` service for all sources.
+
+## Matcher & Difference Report (P2-47, FR-26, Hard Case 7)
+
+`SettlementMatcher` compares ingested settlement rows against PayLink payments
+for the business date in `TZ_BUSINESS` (read via `RECONCILIATION_PAYMENT_PORT`)
+and classifies every reference into `MATCHED`, `STATUS_MISMATCH`,
+`AMOUNT_MISMATCH`, `MISSING_AT_BILLER`, or `MISSING_IN_PAYLINK`. When PayLink
+records a payment as `FAILED` or `REFUNDED` while the settlement file lists it as
+`PAID`, the difference is flagged for support (`supportFlagged: true`,
+`failedButListed: true`). Reconciliation never mutates payments or wallet ledger
+entries.
+
+Non-matched differences are stored in `reconciliation.reconciliation_differences`
+and exposed to support via:
+
+- `GET /v1/support/reconciliation/reports/:businessDate` (read-only daily difference report)
+- `GET /v1/support/reconciliation/items` (paginated differences with status/date/biller/type filters)
+- `PATCH /v1/support/reconciliation/items/:id` (mark `reviewed` or `resolved` with notes and audit trail)
+
+## Nightly trigger & reconciliation worker (P2-48)
+
+`ReconciliationNightlyWorker` runs on application startup and checks periodically (every minute). Once the local time in `TZ_BUSINESS` reaches **02:00**, it computes the previous business date and calls `ReconciliationReportService.reconcileDate(...)` with actor `system:reconciliation-nightly` (`SYSTEM`). This persists non-matched differences (idempotent upserts) and writes audit entries through the existing reconciliation persistence flow. It does not change payments or ledger entries. The worker tracks the last processed business date in memory to avoid duplicate runs for the same day.

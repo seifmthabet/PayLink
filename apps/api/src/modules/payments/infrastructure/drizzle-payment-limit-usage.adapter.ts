@@ -30,7 +30,7 @@ export class DrizzlePaymentLimitUsageAdapter
       (transaction?.transaction as DatabaseExecutor | undefined) ?? this.db;
     const [row] = await db
       .select({
-        amount: sql<string>`coalesce(sum(${payments.amount}), 0)::numeric(19, 2)`,
+        amount: sql<string>`coalesce(sum(${payments.total}), 0)::numeric(19, 2)`,
       })
       .from(payments)
       .where(

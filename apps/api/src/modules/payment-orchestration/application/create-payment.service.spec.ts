@@ -12,12 +12,19 @@ import type {
 } from '../../biller-integration/index.js';
 import type { FeeCalculationService } from '../../fees/index.js';
 import type {
+  FraudAccountLimitPort,
+  FraudPaymentEligibilityPort,
+} from '../../fraud/index.js';
+import type {
   IdempotencyService,
   PaymentCreationTransactionContext,
   PaymentCreationTransactionPort,
   RunIdempotentInput,
 } from '../../payments/index.js';
-import type { WalletHoldPort, WalletLedgerService } from '../../wallets/index.js';
+import type {
+  WalletHoldPort,
+  WalletLedgerService,
+} from '../../wallets/index.js';
 import { CreatePaymentService } from './create-payment.service.js';
 import type { PaymentRequeryScheduler } from './payment-requery.scheduler.js';
 
@@ -105,7 +112,9 @@ function createHarness(payResult: BillerPaymentResult = PAID) {
     expected: { version: number; status: string };
   }> = [];
   let createdPayment: unknown;
-  const pendingResponses: Array<{ response: { status: number; body: unknown } }> = [];
+  const pendingResponses: Array<{
+    response: { status: number; body: unknown };
+  }> = [];
   const transaction: PaymentCreationTransactionPort = {
     run: vi.fn(async (work) => {
       const payments = {
@@ -168,6 +177,22 @@ function createHarness(payResult: BillerPaymentResult = PAID) {
     }),
   } as unknown as IdempotencyService;
 
+  const fraudEligibility = {
+    evaluatePaymentAttempt: vi.fn().mockResolvedValue(undefined),
+    isAccountBlocked: vi.fn().mockResolvedValue(null),
+  } as unknown as FraudPaymentEligibilityPort;
+  const fraudLimits = {
+    reserve: vi.fn().mockResolvedValue({
+      allowed: true,
+      duplicate: false,
+      usage: {
+        usedAmount: new Money('0.00', 'EGP'),
+        requestedAmount: new Money('352.50', 'EGP'),
+        remainingAmount: new Money('5000.00', 'EGP'),
+        maximumAmount: new Money('5000.00', 'EGP'),
+      },
+    }),
+  } as unknown as FraudAccountLimitPort;
   const requery = {
     schedule: vi.fn().mockResolvedValue(undefined),
   } as unknown as PaymentRequeryScheduler;
@@ -182,6 +207,8 @@ function createHarness(payResult: BillerPaymentResult = PAID) {
     outcomes,
     requery,
     idempotency,
+    fraudEligibility,
+    fraudLimits,
     clock,
   );
 
@@ -198,6 +225,8 @@ function createHarness(payResult: BillerPaymentResult = PAID) {
     pendingResponses,
     idempotency,
     idempotencyCalls,
+    fraudEligibility,
+    fraudLimits,
     holdInputs,
     saved,
     getCreatedPayment: () =>
@@ -292,16 +321,21 @@ describe('CreatePaymentService', () => {
       source: 'SYNC',
       metadata: { billerReference: 'ELC-BILL-1' },
     });
+    expect(
+      harness.fraudEligibility.evaluatePaymentAttempt,
+    ).toHaveBeenCalledWith('customer-1', 'idem-1');
+    expect(harness.fraudLimits.reserve).toHaveBeenCalledWith({
+      accountId: 'customer-1',
+      paymentId: expect.any(String),
+      amount: '352.50',
+      transaction: { tx: true },
+    });
   });
 
   it('hashes only semantic payment fields and ignores inquiryId', async () => {
     const harness = createHarness();
 
-    await harness.service.createPayment(
-      'customer-1',
-      input,
-      'same-key',
-    );
+    await harness.service.createPayment('customer-1', input, 'same-key');
     await harness.service.createPayment(
       'customer-1',
       {

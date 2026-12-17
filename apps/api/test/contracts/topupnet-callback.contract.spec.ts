@@ -74,6 +74,7 @@ describe('TopUpNet inbound callback HTTP contract', () => {
       listActiveBillers: vi.fn(),
       findActiveBillerByCode: vi.fn(),
       findBillerById,
+      findBillerByCode: vi.fn(),
       findActivePayableService: vi.fn(),
       findActivePayableServiceByCode: vi.fn(),
     };

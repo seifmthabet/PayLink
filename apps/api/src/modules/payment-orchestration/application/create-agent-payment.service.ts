@@ -107,14 +107,12 @@ export class CreateAgentPaymentService {
             commission: quoteCommission,
           }),
           onBeforeCreateInTransaction: async (tx, payment) => {
-            await this.accountLimits.reserve(
-              {
-                accountId: parties.agentId,
-                paymentId: payment.id,
-                amount: payment.amount.toFixed(2),
-              },
-              { transaction: tx.transaction },
-            );
+            await this.accountLimits.reserve({
+              accountId: parties.agentId,
+              paymentId: payment.id,
+              amount: payment.amount.toFixed(2),
+              transaction: tx.transaction,
+            });
           },
           onAfterTransitionInTransaction: async (tx, payment, service) => {
             await tx.audit?.record({

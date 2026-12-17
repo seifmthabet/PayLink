@@ -116,37 +116,3 @@ export interface PaymentTimeoutResult {
 export interface BillerTimeoutRecorder {
   recordTimeout(input: PaymentTimeoutInput): Promise<PaymentTimeoutResult>;
 }
-
-export const PAYMENT_LIMIT_SETTLEMENT_REGISTRY = Symbol(
-  'PAYMENT_LIMIT_SETTLEMENT_REGISTRY',
-);
-
-export interface PaymentLimitSettlementPort {
-  finalize(
-    input: {
-      readonly accountId: string;
-      readonly paymentId: string;
-      readonly amount: string;
-    },
-    options?: {
-      readonly transaction?: unknown;
-      readonly ignoreMissing?: boolean;
-    },
-  ): Promise<void>;
-  release(
-    input: {
-      readonly accountId: string;
-      readonly paymentId: string;
-      readonly amount: string;
-      readonly reason?: string;
-    },
-    options?: {
-      readonly transaction?: unknown;
-      readonly ignoreMissing?: boolean;
-    },
-  ): Promise<void>;
-}
-
-export interface PaymentLimitSettlementRegistrar {
-  register(port: PaymentLimitSettlementPort): void;
-}

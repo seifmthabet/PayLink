@@ -1,0 +1,566 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "2357c348-fb01-452e-9b3e-c3d70b91d86c",
+  "prevIds": [
+    "8269ba23-24a2-4a80-863d-2b084113c13c"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "reconciliation",
+        "reconciliation_differences"
+      ],
+      "writes": [
+        "s|tbl|reconciliation.reconciliation_differences",
+        "n|tbl|reconciliation.reconciliation_differences",
+        "e|tbl|reconciliation.reconciliation_differences",
+        "n|rel|reconciliation.reconciliation_differences",
+        "n|type|reconciliation.reconciliation_differences",
+        "n|rel|reconciliation.reconciliation_differences_pkey"
+      ],
+      "reads": [
+        "n|sch|reconciliation"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "reconciliation",
+        "reconciliation_differences",
+        "reconciliation_differences_date_biller_ref_uq"
+      ],
+      "writes": [
+        "s|idx|reconciliation.reconciliation_differences_date_biller_ref_uq",
+        "n|idx|reconciliation.reconciliation_differences_date_biller_ref_uq",
+        "e|idx|reconciliation.reconciliation_differences_date_biller_ref_uq",
+        "n|rel|reconciliation.reconciliation_differences_date_biller_ref_uq"
+      ],
+      "reads": [
+        "n|tbl|reconciliation.reconciliation_differences",
+        "n|sch|reconciliation",
+        "n|col|reconciliation.reconciliation_differences.business_date",
+        "n|col|reconciliation.reconciliation_differences.biller_code",
+        "n|col|reconciliation.reconciliation_differences.payment_reference"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "reconciliation",
+        "reconciliation_differences",
+        "reconciliation_differences_status_created_idx"
+      ],
+      "writes": [
+        "s|idx|reconciliation.reconciliation_differences_status_created_idx",
+        "n|idx|reconciliation.reconciliation_differences_status_created_idx",
+        "e|idx|reconciliation.reconciliation_differences_status_created_idx",
+        "n|rel|reconciliation.reconciliation_differences_status_created_idx"
+      ],
+      "reads": [
+        "n|tbl|reconciliation.reconciliation_differences",
+        "n|sch|reconciliation",
+        "n|col|reconciliation.reconciliation_differences.status",
+        "n|col|reconciliation.reconciliation_differences.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "reconciliation",
+        "reconciliation_differences",
+        "reconciliation_differences_date_biller_idx"
+      ],
+      "writes": [
+        "s|idx|reconciliation.reconciliation_differences_date_biller_idx",
+        "n|idx|reconciliation.reconciliation_differences_date_biller_idx",
+        "e|idx|reconciliation.reconciliation_differences_date_biller_idx",
+        "n|rel|reconciliation.reconciliation_differences_date_biller_idx"
+      ],
+      "reads": [
+        "n|tbl|reconciliation.reconciliation_differences",
+        "n|sch|reconciliation",
+        "n|col|reconciliation.reconciliation_differences.business_date",
+        "n|col|reconciliation.reconciliation_differences.biller_code"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "reconciliation",
+        "reconciliation_differences"
+      ],
+      "writes": [
+        "s|fk|reconciliation.reconciliation_differences.reconciliation_differences_UQ0hVW0TfqUv_fkey",
+        "n|fk|reconciliation.reconciliation_differences.reconciliation_differences_UQ0hVW0TfqUv_fkey",
+        "e|fk|reconciliation.reconciliation_differences.reconciliation_differences_UQ0hVW0TfqUv_fkey",
+        "n|con|reconciliation.reconciliation_differences.reconciliation_differences_UQ0hVW0TfqUv_fkey"
+      ],
+      "reads": [
+        "n|tbl|reconciliation.reconciliation_differences",
+        "n|sch|reconciliation",
+        "n|tbl|reconciliation.settlement_files",
+        "n|sch|reconciliation",
+        "n|col|reconciliation.reconciliation_differences.settlement_file_id",
+        "n|col|reconciliation.settlement_files.id",
+        "e|uniqueness|reconciliation.settlement_files.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "name": "reconciliation_differences",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_differences",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_differences",
+        "name": "business_date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_differences",
+        "name": "biller_code",
+        "type": "varchar(32)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_differences",
+        "name": "settlement_file_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_differences",
+        "name": "payment_reference",
+        "type": "varchar(200)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_differences",
+        "name": "difference_type",
+        "type": "varchar(32)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_differences",
+        "name": "pay_link_status",
+        "type": "varchar(24)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_differences",
+        "name": "settlement_status",
+        "type": "varchar(24)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_differences",
+        "name": "pay_link_amount",
+        "type": "numeric(19,2)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_differences",
+        "name": "biller_amount",
+        "type": "numeric(19,2)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_differences",
+        "name": "support_flagged",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_differences",
+        "name": "failed_but_listed",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_differences",
+        "name": "status",
+        "type": "varchar(24)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'unreviewed'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_differences",
+        "name": "notes",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_differences",
+        "name": "reviewed_by",
+        "type": "varchar(200)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_differences",
+        "name": "reviewed_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_differences",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_differences",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_differences",
+        "name": "reconciliation_differences_date_biller_ref_uq",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "business_date",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "biller_code",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "payment_reference",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_differences",
+        "name": "reconciliation_differences_status_created_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_differences",
+        "name": "reconciliation_differences_date_biller_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "business_date",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "biller_code",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_differences",
+        "name": "reconciliation_differences_UQ0hVW0TfqUv_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "settlement_file_id"
+        ],
+        "schemaTo": "reconciliation",
+        "tableTo": "settlement_files",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_differences",
+        "name": "reconciliation_differences_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_differences",
+        "name": "reconciliation_differences_type_check",
+        "value": "\"difference_type\" IN ('STATUS_MISMATCH', 'AMOUNT_MISMATCH', 'MISSING_AT_BILLER', 'MISSING_IN_PAYLINK')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reconciliation",
+        "table": "reconciliation_differences",
+        "name": "reconciliation_differences_status_check",
+        "value": "\"status\" IN ('unreviewed', 'reviewed', 'resolved')",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

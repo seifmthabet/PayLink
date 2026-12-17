@@ -1,8 +1,4 @@
-import type {
-  Envelope,
-  PaymentOutcome,
-  PaymentStatus,
-} from '@repo/contracts';
+import type { Envelope, PaymentOutcome, PaymentStatus } from '@repo/contracts';
 import { Money, type Clock } from '@repo/shared-kernel';
 import { describe, expect, it } from 'vitest';
 
@@ -13,13 +9,16 @@ import type {
   ReleaseHoldInput,
   WalletHoldTransaction,
 } from '../../wallets/index.js';
-import { Payment, type PaymentProps, type PaymentSnapshot } from '../domain/payment.js';
+import {
+  Payment,
+  type PaymentProps,
+  type PaymentSnapshot,
+} from '../domain/payment.js';
 import { PaymentTrigger } from '../domain/payment-trigger.js';
 import { BillerOutcomeHandler } from './biller-outcome.handler.js';
 import type {
   BillerOutcomeLogger,
   BillerOutcomeSettlement,
-  PaymentLimitSettlementPort,
   PaymentOutcomeRepository,
   PaymentOutcomeTransactionContext,
   PaymentOutcomeTransactionPort,
@@ -235,22 +234,11 @@ function setup(status: PaymentStatus | null) {
   const transactions = new FakeTransactions();
   const settlement = new FakeSettlement();
   const logger = new FakeLogger();
-  const limitFinalizes: Array<{ input: unknown; options: unknown }> = [];
-  const limitReleases: Array<{ input: unknown; options: unknown }> = [];
-  const limitSettlement: PaymentLimitSettlementPort = {
-    finalize: async (input, options) => {
-      limitFinalizes.push({ input, options });
-    },
-    release: async (input, options) => {
-      limitReleases.push({ input, options });
-    },
-  };
   const handler = new BillerOutcomeHandler(
     transactions,
     settlement,
     logger,
     clock,
-    limitSettlement,
   );
 
   if (status !== null) {
@@ -261,8 +249,6 @@ function setup(status: PaymentStatus | null) {
     transactions,
     settlement,
     logger,
-    limitFinalizes,
-    limitReleases,
     handler,
   };
 }
@@ -689,46 +675,4 @@ describe('BillerOutcomeHandler', () => {
     });
     expect(transactions.auditEvents).toHaveLength(0);
   });
-
-  it('finalizes paying-account limits on COMPLETED, releases on FAILED, and keeps active on timeout', async () => {
-    const completed = setup('SENT_TO_BILLER');
-    await completed.handler.applyBillerOutcome(outcome('COMPLETED'));
-    expect(completed.limitFinalizes).toEqual([
-      {
-        input: {
-          accountId: 'agent-1',
-          paymentId: 'payment-1',
-          amount: '90.00',
-        },
-        options: { transaction: 'tx-1', ignoreMissing: true },
-      },
-    ]);
-    expect(completed.limitReleases).toHaveLength(0);
-
-    const failed = setup('SENT_TO_BILLER');
-    await failed.handler.applyBillerOutcome(
-      outcome('FAILED', { reason: 'Biller refused' }),
-    );
-    expect(failed.limitReleases).toEqual([
-      {
-        input: {
-          accountId: 'agent-1',
-          paymentId: 'payment-1',
-          amount: '90.00',
-          reason: 'Biller refused',
-        },
-        options: { transaction: 'tx-1', ignoreMissing: true },
-      },
-    ]);
-    expect(failed.limitFinalizes).toHaveLength(0);
-
-    const timedOut = setup('SENT_TO_BILLER');
-    await timedOut.handler.recordTimeout({
-      paymentId: 'payment-1',
-      reference: 'PAY-1',
-    });
-    expect(timedOut.limitFinalizes).toHaveLength(0);
-    expect(timedOut.limitReleases).toHaveLength(0);
-  });
-
 });

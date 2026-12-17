@@ -33,10 +33,12 @@ export {
   PAYMENT_QUERY_PORT,
   type PaymentCoreView,
   type PaymentQueryPort,
+  RECONCILIATION_PAYMENT_PORT,
+  type ReconciliationPaymentPort,
+  type ReconciliationPaymentView,
 } from './application/payment-query.port.js';
 export {
   BILLER_OUTCOME_LOGGER,
-  PAYMENT_LIMIT_SETTLEMENT_REGISTRY,
   PAYMENT_OUTCOME_HANDLER,
   PAYMENT_OUTCOME_TRANSACTION_PORT,
   type ApplyBillerOutcome,
@@ -45,8 +47,6 @@ export {
   type BillerOutcomeLogger,
   type BillerOutcomeSettlement,
   type BillerTimeoutRecorder,
-  type PaymentLimitSettlementPort,
-  type PaymentLimitSettlementRegistrar,
   type PaymentOutcomeRepository,
   type PaymentOutcomeTransactionContext,
   type PaymentOutcomeTransactionPort,

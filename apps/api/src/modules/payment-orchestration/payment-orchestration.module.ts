@@ -7,11 +7,15 @@ import {
   AccountsModule,
   type AgentCustomerAuthorizationPort,
 } from '../accounts/index.js';
-import{
+import {
   paymentRequeryConfig,
   type PaymentRequeryConfig,
 } from '../../config/index.js';
-import { JOB_SCHEDULER, MESSAGE_CONSUMER, type MessageConsumer } from '../../messaging/index.js';
+import {
+  JOB_SCHEDULER,
+  MESSAGE_CONSUMER,
+  type MessageConsumer,
+} from '../../messaging/index.js';
 import {
   BillerCatalogModule,
   CATALOG_INPUT_VALIDATION_PORT,
@@ -27,8 +31,10 @@ import {
 import { FeeCalculationService, FeesModule } from '../fees/index.js';
 import {
   FRAUD_ACCOUNT_LIMIT_PORT,
+  FRAUD_PAYMENT_ELIGIBILITY_PORT,
   FraudModule,
   type FraudAccountLimitPort,
+  type FraudPaymentEligibilityPort,
 } from '../fraud/index.js';
 import {
   BILLER_OUTCOME_LOGGER,
@@ -82,12 +88,7 @@ const PAYMENT_ORCHESTRATION_CLOCK = Symbol('PAYMENT_ORCHESTRATION_CLOCK');
         config: PaymentRequeryConfig,
         logger: BillerOutcomeLogger,
       ): PaymentRequeryScheduler =>
-        new PaymentRequeryScheduler(
-          scheduler,
-          clock,
-          config.delaysMs,
-          logger,
-        ),
+        new PaymentRequeryScheduler(scheduler, clock, config.delaysMs, logger),
       inject: [
         JOB_SCHEDULER,
         PAYMENT_ORCHESTRATION_CLOCK,
@@ -140,6 +141,8 @@ const PAYMENT_ORCHESTRATION_CLOCK = Symbol('PAYMENT_ORCHESTRATION_CLOCK');
         outcomes: PaymentOutcomeApplier,
         requery: PaymentRequeryScheduler,
         idempotency: IdempotencyService,
+        fraudEligibility: FraudPaymentEligibilityPort,
+        fraudLimits: FraudAccountLimitPort,
         clock: Clock,
       ): CreatePaymentService =>
         new CreatePaymentService(
@@ -152,6 +155,8 @@ const PAYMENT_ORCHESTRATION_CLOCK = Symbol('PAYMENT_ORCHESTRATION_CLOCK');
           outcomes,
           requery,
           idempotency,
+          fraudEligibility,
+          fraudLimits,
           clock,
         ),
       inject: [
@@ -164,6 +169,8 @@ const PAYMENT_ORCHESTRATION_CLOCK = Symbol('PAYMENT_ORCHESTRATION_CLOCK');
         PAYMENT_OUTCOME_HANDLER,
         PaymentRequeryScheduler,
         IdempotencyService,
+        FRAUD_PAYMENT_ELIGIBILITY_PORT,
+        FRAUD_ACCOUNT_LIMIT_PORT,
         PAYMENT_ORCHESTRATION_CLOCK,
       ],
     },

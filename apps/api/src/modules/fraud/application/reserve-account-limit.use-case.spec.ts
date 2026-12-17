@@ -7,161 +7,215 @@ import {
   EntityNotFoundError,
 } from '../../../common/errors/domain.error.js';
 import type { AccountVerificationPort } from '../../accounts/index.js';
-import type { LimitsProvider } from '../../settings/index.js';
-import {
-  ReserveAccountLimitUseCase,
-  type AccountLimitRepositoryPort,
-} from './reserve-account-limit.use-case.js';
+import type {
+  FraudSettingsProvider,
+  LimitsProvider,
+} from '../../settings/index.js';
+import type { AccountLimitRepositoryPort } from './reserve-account-limit.use-case.js';
+import { ReserveAccountLimitUseCase } from './reserve-account-limit.use-case.js';
 
 const NOW = new Date('2026-12-17T10:00:00.000Z');
 
-function createHarness(overrides?: {
-  verificationLevel?: 'basic' | 'verified' | null;
-  limits?: { singlePaymentLimit: string; dailyLimit: string };
-  dailyAllowed?: boolean;
-}) {
+function createHarness(
+  overrides: {
+    status?: 'active' | 'blocked';
+    verificationLevel?: 'basic' | 'verified';
+    accountMissing?: boolean;
+    allowed?: boolean;
+    singlePaymentLimit?: string;
+  } = {},
+) {
   const accounts: AccountVerificationPort = {
     getVerificationLevel: vi.fn().mockResolvedValue(
-      overrides?.verificationLevel === null
+      overrides.accountMissing
         ? null
         : {
-            accountId: 'acc-1',
-            verificationLevel: overrides?.verificationLevel ?? 'basic',
+            accountId: 'account-1',
+            verificationLevel: overrides.verificationLevel ?? 'basic',
+            status: overrides.status ?? 'active',
           },
     ),
   };
-
-  const limits: LimitsProvider = {
-    getLimits: vi.fn().mockReturnValue(
-      overrides?.limits ?? {
-        singlePaymentLimit: '500.00',
-        dailyLimit: '1000.00',
-      },
-    ),
+  const settings: FraudSettingsProvider = {
+    getFraudSettings: vi.fn().mockResolvedValue({
+      basicDailyLimit: '5000.00',
+      verifiedDailyLimit: '30000.00',
+      minimumPaymentAmount: '5.00',
+      maximumPaymentAmount: '10000.00',
+    }),
   };
-
-  const dailyAllowed = overrides?.dailyAllowed ?? true;
+  const limits: LimitsProvider = {
+    getLimits: vi.fn().mockReturnValue({
+      singlePaymentLimit: overrides.singlePaymentLimit ?? '100000.00',
+      dailyLimit:
+        overrides.verificationLevel === 'verified' ? '50000.00' : '5000.00',
+    }),
+  };
   const repository: AccountLimitRepositoryPort = {
     reserve: vi.fn().mockResolvedValue({
-      allowed: dailyAllowed,
+      allowed: overrides.allowed ?? true,
       duplicate: false,
       usage: {
-        usedAmount: new Money(dailyAllowed ? '0.00' : '800.00', 'EGP'),
-        requestedAmount: new Money('350.00', 'EGP'),
-        remainingAmount: new Money(dailyAllowed ? '1000.00' : '200.00', 'EGP'),
-        maximumAmount: new Money('1000.00', 'EGP'),
+        usedAmount: new Money('0.00', 'EGP'),
+        requestedAmount: new Money('100.00', 'EGP'),
+        remainingAmount: new Money('5000.00', 'EGP'),
+        maximumAmount: new Money('5000.00', 'EGP'),
       },
-      ...(dailyAllowed ? {} : { reason: 'ACCOUNT_LIMIT_EXCEEDED' }),
+      ...(overrides.allowed === false
+        ? { reason: 'ACCOUNT_LIMIT_EXCEEDED' }
+        : {}),
     }),
-    finalize: vi.fn().mockResolvedValue(undefined),
-    release: vi.fn().mockResolvedValue(undefined),
   };
-
-  const clock: Clock = { now: () => NOW };
+  const clock: Clock = { now: vi.fn(() => NOW) };
 
   return {
-    useCase: new ReserveAccountLimitUseCase(accounts, limits, repository, clock),
+    useCase: new ReserveAccountLimitUseCase(
+      accounts,
+      settings,
+      limits,
+      repository,
+      clock,
+    ),
     accounts,
+    settings,
     limits,
     repository,
   };
 }
 
 describe('ReserveAccountLimitUseCase', () => {
-  it('enforces singlePaymentLimit before reserving daily limit and forwards tx options', async () => {
-    const { useCase, repository } = createHarness({
-      limits: { singlePaymentLimit: '500.00', dailyLimit: '1000.00' },
-    });
+  it('rejects blocked accounts before checking the limit', async () => {
+    const harness = createHarness({ status: 'blocked' });
 
-    const tx = { pgTx: true };
-    const decision = await useCase.reserve(
-      { accountId: 'acc-1', paymentId: 'pay-1', amount: '500.00' },
-      { transaction: tx },
-    );
-
-    expect(decision.allowed).toBe(true);
-    expect(repository.reserve).toHaveBeenCalledWith(
-      expect.objectContaining({
-        accountId: 'acc-1',
-        paymentId: 'pay-1',
-        requestedAmount: new Money('500.00', 'EGP'),
-        maximumAmount: new Money('1000.00', 'EGP'),
-        accountType: 'basic',
-        now: NOW,
+    await expect(
+      harness.useCase.reserve({
+        accountId: 'account-1',
+        paymentId: 'payment-1',
+        amount: '100.00',
       }),
-      { transaction: tx },
+    ).rejects.toMatchObject({ code: 'ACCOUNT_BLOCKED' });
+    expect(harness.settings.getFraudSettings).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['4.99', 'PAYMENT_AMOUNT_BELOW_MINIMUM'],
+    ['10000.01', 'PAYMENT_AMOUNT_ABOVE_MAXIMUM'],
+  ])('rejects payment amount %s', async (amount, code) => {
+    const harness = createHarness();
+
+    await expect(
+      harness.useCase.reserve({
+        accountId: 'account-1',
+        paymentId: 'payment-1',
+        amount,
+      }),
+    ).rejects.toMatchObject({ code });
+    expect(harness.repository.reserve).not.toHaveBeenCalled();
+  });
+
+  it('rejects amounts above the account verification-level single-payment limit', async () => {
+    const harness = createHarness({ singlePaymentLimit: '500.00' });
+
+    await expect(
+      harness.useCase.reserve({
+        accountId: 'account-1',
+        paymentId: 'payment-1',
+        amount: '500.01',
+      }),
+    ).rejects.toMatchObject({ code: 'SINGLE_PAYMENT_LIMIT_EXCEEDED' });
+    expect(harness.repository.reserve).not.toHaveBeenCalled();
+  });
+
+  it('allows the configured minimum and maximum payment amounts', async () => {
+    const harness = createHarness();
+
+    await expect(
+      harness.useCase.reserve({
+        accountId: 'account-1',
+        paymentId: 'payment-1',
+        amount: '5.00',
+      }),
+    ).resolves.toMatchObject({ allowed: true });
+    await expect(
+      harness.useCase.reserve({
+        accountId: 'account-1',
+        paymentId: 'payment-2',
+        amount: '10000.00',
+      }),
+    ).resolves.toMatchObject({ allowed: true });
+  });
+
+  it('uses the verified daily limit from settings', async () => {
+    const harness = createHarness({ verificationLevel: 'verified' });
+
+    await harness.useCase.reserve({
+      accountId: 'account-1',
+      paymentId: 'payment-1',
+      amount: '100.00',
+    });
+
+    expect(harness.repository.reserve).toHaveBeenCalledWith(
+      expect.objectContaining({
+        accountType: 'verified',
+        maximumAmount: expect.objectContaining({ amount: '30000' }),
+      }),
     );
   });
 
-  it('rejects requests exceeding singlePaymentLimit without calling repository.reserve', async () => {
-    const { useCase, repository } = createHarness({
-      limits: { singlePaymentLimit: '500.00', dailyLimit: '5000.00' },
-    });
+  it('rejects requests exceeding the configured daily limit', async () => {
+    const harness = createHarness({ allowed: false });
 
     await expect(
-      useCase.reserve({ accountId: 'acc-1', paymentId: 'pay-1', amount: '500.01' }),
-    ).rejects.toMatchObject({
-      code: 'SINGLE_PAYMENT_LIMIT_EXCEEDED',
-      kind: 'VALIDATION',
-    });
-    expect(repository.reserve).not.toHaveBeenCalled();
-  });
-
-  it('rejects requests exceeding dailyLimit with ACCOUNT_LIMIT_EXCEEDED', async () => {
-    const { useCase } = createHarness({ dailyAllowed: false });
-
-    await expect(
-      useCase.reserve({ accountId: 'acc-1', paymentId: 'pay-1', amount: '350.00' }),
+      harness.useCase.reserve({
+        accountId: 'account-1',
+        paymentId: 'payment-1',
+        amount: '100.00',
+      }),
     ).rejects.toBeInstanceOf(ConflictDomainError);
   });
 
-  it('throws EntityNotFoundError when paying account is missing', async () => {
-    const { useCase } = createHarness({ verificationLevel: null });
+  it('throws EntityNotFoundError when the paying account is missing', async () => {
+    const harness = createHarness({ accountMissing: true });
 
     await expect(
-      useCase.reserve({ accountId: 'missing', paymentId: 'pay-1', amount: '100.00' }),
+      harness.useCase.reserve({
+        accountId: 'missing',
+        paymentId: 'payment-1',
+        amount: '100.00',
+      }),
     ).rejects.toBeInstanceOf(EntityNotFoundError);
   });
 
-  it('rejects invalid or non-positive amounts before calling repository', async () => {
-    const { useCase, repository } = createHarness();
+  it('rejects invalid or non-positive amounts before calling the repository', async () => {
+    const harness = createHarness();
 
     await expect(
-      useCase.reserve({ accountId: 'acc-1', paymentId: 'pay-1', amount: '0.00' }),
+      harness.useCase.reserve({
+        accountId: 'account-1',
+        paymentId: 'payment-1',
+        amount: '0.00',
+      }),
     ).rejects.toBeInstanceOf(DomainValidationError);
-    expect(repository.reserve).not.toHaveBeenCalled();
+    expect(harness.repository.reserve).not.toHaveBeenCalled();
   });
 
-  it('forwards finalize and release with transaction options', async () => {
-    const { useCase, repository } = createHarness();
-    const tx = { pgTx: true };
+  it('uses the payment transaction for verification and daily usage', async () => {
+    const harness = createHarness();
+    const transaction = { pgTx: true };
 
-    await useCase.finalize(
-      { accountId: 'acc-1', paymentId: 'pay-1', amount: '350.00' },
-      { transaction: tx, ignoreMissing: true },
-    );
-    await useCase.release(
-      {
-        accountId: 'acc-1',
-        paymentId: 'pay-1',
-        amount: '350.00',
-        reason: 'failed',
-      },
-      { transaction: tx, ignoreMissing: true },
-    );
+    await harness.useCase.reserve({
+      accountId: 'account-1',
+      paymentId: 'payment-1',
+      amount: '100.00',
+      transaction,
+    });
 
-    expect(repository.finalize).toHaveBeenCalledWith(
-      { accountId: 'acc-1', paymentId: 'pay-1', amount: '350.00' },
-      { transaction: tx, ignoreMissing: true },
+    expect(harness.accounts.getVerificationLevel).toHaveBeenCalledWith(
+      'account-1',
+      { transaction },
     );
-    expect(repository.release).toHaveBeenCalledWith(
-      {
-        accountId: 'acc-1',
-        paymentId: 'pay-1',
-        amount: '350.00',
-        reason: 'failed',
-      },
-      { transaction: tx, ignoreMissing: true },
+    expect(harness.repository.reserve).toHaveBeenCalledWith(
+      expect.objectContaining({ transaction }),
     );
   });
 });

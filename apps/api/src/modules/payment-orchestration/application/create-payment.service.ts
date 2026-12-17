@@ -4,12 +4,19 @@ import { Money } from '@repo/shared-kernel';
 import type { CatalogInputValidationPort } from '../../biller-catalog/index.js';
 import type { BillerAdapterFactory } from '../../biller-integration/index.js';
 import type { FeeCalculationService } from '../../fees/index.js';
+import type {
+  FraudAccountLimitPort,
+  FraudPaymentEligibilityPort,
+} from '../../fraud/index.js';
 import {
   computeRequestHash,
   type IdempotencyService,
   type PaymentCreationTransactionPort,
 } from '../../payments/index.js';
-import type { WalletHoldPort, WalletLedgerService } from '../../wallets/index.js';
+import type {
+  WalletHoldPort,
+  WalletLedgerService,
+} from '../../wallets/index.js';
 import type {
   CreatePaymentInput,
   PaymentCreationHttpResponse,
@@ -36,6 +43,8 @@ export class CreatePaymentService {
     outcomes: PaymentOutcomeApplier,
     requery: PaymentRequeryScheduler,
     private readonly idempotency: IdempotencyService,
+    private readonly fraudEligibility: FraudPaymentEligibilityPort,
+    private readonly fraudLimits: FraudAccountLimitPort,
     clock: Clock,
   ) {
     this.workflow = new ExecutePaymentWorkflow(
@@ -68,8 +77,12 @@ export class CreatePaymentService {
       userId: actorId,
       key: idempotencyKey,
       requestHash,
-      handler: () =>
-        this.workflow.execute(input, idempotencyKey, requestHash, {
+      handler: async () => {
+        await this.fraudEligibility.evaluatePaymentAttempt(
+          actorId,
+          idempotencyKey,
+        );
+        return this.workflow.execute(input, idempotencyKey, requestHash, {
           path: PAYMENT_CREATE_PATH,
           refusalStrategy: 'unsupported',
           resolveParties: async ({ billAmount }) => {
@@ -81,6 +94,14 @@ export class CreatePaymentService {
               payingWalletId: wallet.id,
               commission: new Money('0.00', billAmount.currency),
             };
+          },
+          onBeforeCreateInTransaction: async (tx, payment) => {
+            await this.fraudLimits.reserve({
+              accountId: actorId,
+              paymentId: payment.id,
+              amount: payment.total.toFixed(2),
+              transaction: tx.transaction,
+            });
           },
           formatCompletedBody: (payment, service, billerReference) => ({
             id: payment.id,
@@ -106,7 +127,8 @@ export class CreatePaymentService {
             status: 'UNKNOWN',
             billerReference: null,
           }),
-        }),
+        });
+      },
     });
 
     return stored as PaymentCreationHttpResponse;

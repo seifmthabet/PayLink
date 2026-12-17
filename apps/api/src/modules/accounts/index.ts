@@ -8,6 +8,7 @@ export { RegisterCustomerService, type RegisterCustomerInput } from './applicati
 export {
   ACCOUNT_VERIFICATION_PORT,
   type AccountVerificationPort,
+  type AccountVerificationTransaction,
   type AccountVerificationView,
 } from './application/account-verification.port.js';
 export {

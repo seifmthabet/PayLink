@@ -23,7 +23,6 @@ import type {
   BillerTimeoutRecorder,
   BillerCallbackEvent,
   BillerOutcomeSettlement,
-  PaymentLimitSettlementPort,
   PaymentOutcomeTransactionContext,
   PaymentOutcomeTransactionPort,
   PaymentTimeoutInput,
@@ -53,7 +52,6 @@ export class BillerOutcomeHandler
     private readonly settlement: BillerOutcomeSettlement,
     private readonly logger: BillerOutcomeLogger,
     private readonly clock: Clock,
-    private readonly limitSettlement?: PaymentLimitSettlementPort,
   ) {}
 
   async handleOutcome(outcome: PaymentOutcome): Promise<void> {
@@ -65,7 +63,9 @@ export class BillerOutcomeHandler
    * an event. The holder keeps the reservation until a later confirmed or
    * refused outcome resolves the payment through `applyBillerOutcome`.
    */
-  async recordTimeout(input: PaymentTimeoutInput): Promise<PaymentTimeoutResult> {
+  async recordTimeout(
+    input: PaymentTimeoutInput,
+  ): Promise<PaymentTimeoutResult> {
     const result = await this.transactions.run(async (tx) => {
       const payment = await tx.payments.findByIdForUpdate(input.paymentId);
 
@@ -315,14 +315,11 @@ export class BillerOutcomeHandler
     let appliedTransitions = 1;
 
     if (outcome.status === 'FAILED') {
-      const released = payment.apply(
-        PaymentTrigger.HOLD_RELEASED,
-        {
-          ...(outcome.reason === undefined ? {} : { note: outcome.reason }),
-          actorId: actorIdOf(outcome),
-          metadata: transitionMetadata(outcome),
-        },
-      );
+      const released = payment.apply(PaymentTrigger.HOLD_RELEASED, {
+        ...(outcome.reason === undefined ? {} : { note: outcome.reason }),
+        actorId: actorIdOf(outcome),
+        metadata: transitionMetadata(outcome),
+      });
 
       if (!released.applied) {
         throw new Error(
@@ -347,14 +344,6 @@ export class BillerOutcomeHandler
       await this.settlement.captureHold(this.captureInput(payment, outcome), {
         transaction: tx.transaction,
       });
-      await this.limitSettlement?.finalize(
-        {
-          accountId: payment.payingAccountId,
-          paymentId: payment.id,
-          amount: payment.amount.toFixed(2),
-        },
-        { transaction: tx.transaction, ignoreMissing: true },
-      );
       await tx.outbox.enqueue(this.completedEnvelope(payment), tx.transaction);
     } else {
       await this.settlement.releaseHold(
@@ -366,15 +355,6 @@ export class BillerOutcomeHandler
           correlationId: payment.id,
         },
         { transaction: tx.transaction },
-      );
-      await this.limitSettlement?.release(
-        {
-          accountId: payment.payingAccountId,
-          paymentId: payment.id,
-          amount: payment.amount.toFixed(2),
-          reason: outcome.reason?.trim() || 'Biller outcome failed',
-        },
-        { transaction: tx.transaction, ignoreMissing: true },
       );
       await tx.outbox.enqueue(
         this.failedEnvelope(payment, outcome),
@@ -414,8 +394,7 @@ export class BillerOutcomeHandler
 
   private captureInput(payment: Payment, outcome: PaymentOutcome) {
     const metadata = outcome.metadata;
-    const agentWalletId =
-      metadata?.agentWalletId ?? payment.agentWalletId;
+    const agentWalletId = metadata?.agentWalletId ?? payment.agentWalletId;
 
     return {
       paymentId: payment.id,
