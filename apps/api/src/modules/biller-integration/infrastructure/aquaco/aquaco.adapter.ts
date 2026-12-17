@@ -20,15 +20,19 @@ const REFUSAL_REASON_BY_CODE: ReadonlyMap<string, RefusalReason> = new Map([
   ['AQ-101', 'INVALID_ACCOUNT'],
   ['AQ-102', 'AMOUNT_NOT_ACCEPTED'],
   ['AQ-103', 'BILL_ALREADY_PAID'],
+  ['AQ-106', 'ACCOUNT_SUSPENDED'],
 ]);
 
 const REFUSAL_MESSAGES: Readonly<Record<RefusalReason, string>> = {
   INVALID_ACCOUNT: 'AquaCo does not recognise this account number',
   AMOUNT_NOT_ACCEPTED: 'AquaCo does not accept this amount for the bill',
   BILL_ALREADY_PAID: 'AquaCo says this bill is already paid',
+  ACCOUNT_SUSPENDED: 'AquaCo says this account is suspended',
   BILLER_UNAVAILABLE: 'AquaCo could not be reached',
   REJECTED_BY_BILLER: 'AquaCo rejected the request',
 };
+
+const BILLER_REASON_CODE_PATTERN = /^[A-Z0-9_-]{1,32}$/;
 
 const NOT_SENT_ERROR_CODES: ReadonlySet<string> = new Set([
   'ECONNREFUSED',
@@ -265,18 +269,29 @@ function readMoney(value: unknown): Money | undefined {
 }
 
 function refusedForCode(code: unknown): BillerPaymentResult {
+  const normalizedCode =
+    typeof code === 'string' ? code.trim() : undefined;
   const reasonCode =
-    typeof code === 'string'
-      ? (REFUSAL_REASON_BY_CODE.get(code) ?? 'REJECTED_BY_BILLER')
-      : 'REJECTED_BY_BILLER';
-  return refused(reasonCode);
+    normalizedCode === undefined
+      ? 'REJECTED_BY_BILLER'
+      : (REFUSAL_REASON_BY_CODE.get(normalizedCode) ?? 'REJECTED_BY_BILLER');
+  const billerReasonCode =
+    normalizedCode !== undefined &&
+    BILLER_REASON_CODE_PATTERN.test(normalizedCode)
+      ? normalizedCode
+      : undefined;
+  return refused(reasonCode, billerReasonCode);
 }
 
-function refused(reasonCode: RefusalReason): BillerPaymentResult {
+function refused(
+  reasonCode: RefusalReason,
+  billerReasonCode?: string,
+): BillerPaymentResult {
   return {
     status: 'REFUSED',
     reasonCode,
     message: REFUSAL_MESSAGES[reasonCode],
+    ...(billerReasonCode === undefined ? {} : { billerReasonCode }),
   };
 }
 
