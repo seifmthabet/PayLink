@@ -104,6 +104,7 @@ function createHarness(payResult: BillerPaymentResult = PAID) {
     expected: { version: number; status: string };
   }> = [];
   let createdPayment: unknown;
+  const pendingResponses: Array<{ response: { status: number; body: unknown } }> = [];
   const transaction: PaymentCreationTransactionPort = {
     run: vi.fn(async (work) => {
       const payments = {
@@ -127,12 +128,26 @@ function createHarness(payResult: BillerPaymentResult = PAID) {
       const context: PaymentCreationTransactionContext = {
         transaction: { tx: true },
         payments,
+        idempotency: {
+          savePendingResponse: vi.fn(async (binding) => {
+            pendingResponses.push(binding);
+          }),
+        },
       };
       return work(context);
     }),
   };
 
   const outcomes = {
+    recordTimeout: vi.fn().mockResolvedValue({
+      paymentId: 'payment-1',
+      reference: 'PAY-1',
+      disposition: 'APPLIED',
+      reason: 'UNKNOWN',
+      previousStatus: 'SENT_TO_BILLER',
+      currentStatus: 'UNKNOWN',
+      version: 3,
+    }),
     applyBillerOutcome: vi.fn().mockResolvedValue({
       paymentId: 'payment-1',
       reference: 'PAY-1',
@@ -173,6 +188,7 @@ function createHarness(payResult: BillerPaymentResult = PAID) {
     holds,
     transaction,
     outcomes,
+    pendingResponses,
     idempotency,
     idempotencyCalls,
     holdInputs,
@@ -212,16 +228,19 @@ describe('CreatePaymentService', () => {
     );
 
     expect(result).toEqual({
-      id: expect.any(String),
-      reference: expect.any(String),
-      billerCode: 'ELECTROCO',
-      serviceCode: 'postpaid',
-      amount: '350.00',
-      fee: '2.50',
-      total: '352.50',
-      currency: 'EGP',
-      status: 'COMPLETED',
-      billerReference: 'ELC-BILL-1',
+      status: 200,
+      body: {
+        id: expect.any(String),
+        reference: expect.any(String),
+        billerCode: 'ELECTROCO',
+        serviceCode: 'postpaid',
+        amount: '350.00',
+        fee: '2.50',
+        total: '352.50',
+        currency: 'EGP',
+        status: 'COMPLETED',
+        billerReference: 'ELC-BILL-1',
+      },
     });
     expect(harness.getCreatedPayment()).toMatchObject({
       status: 'SENT_TO_BILLER',
@@ -307,7 +326,6 @@ describe('CreatePaymentService', () => {
       reasonCode: 'REJECTED_BY_BILLER',
       message: 'Rejected',
     },
-    { status: 'TIMEOUT' },
     { status: 'ACCEPTED_PENDING', billerReference: 'ELC-PENDING' },
   ])(
     'does not complete or capture when the biller returns $status',
@@ -345,4 +363,47 @@ describe('CreatePaymentService', () => {
       expect(harness.getCreatedPayment()?.version).toBe(2);
     },
   );
+
+  it('records TIMEOUT as UNKNOWN with 202 and never completes or captures', async () => {
+    const harness = createHarness({ status: 'TIMEOUT' });
+
+    const result = await harness.service.createPayment(
+      'customer-1',
+      input,
+      'idem-timeout',
+    );
+
+    expect(result).toEqual({
+      status: 202,
+      body: {
+        id: expect.any(String),
+        reference: expect.any(String),
+        billerCode: 'ELECTROCO',
+        serviceCode: 'postpaid',
+        amount: '350.00',
+        fee: '2.50',
+        total: '352.50',
+        currency: 'EGP',
+        status: 'UNKNOWN',
+        billerReference: null,
+      },
+    });
+    expect(harness.outcomes.recordTimeout).toHaveBeenCalledWith({
+      paymentId: expect.any(String),
+      reference: expect.any(String),
+    });
+    expect(harness.outcomes.applyBillerOutcome).not.toHaveBeenCalled();
+    expect(harness.holds.captureHold).not.toHaveBeenCalled();
+    expect(harness.holds.releaseHold).not.toHaveBeenCalled();
+    expect(harness.idempotencyCalls).toHaveLength(1);
+    expect(harness.pendingResponses).toEqual([
+      expect.objectContaining({
+        userId: 'customer-1',
+        key: 'idem-timeout',
+        requestHash: harness.idempotencyCalls[0]!.requestHash,
+        response: { status: 202, body: result.body },
+      }),
+    ]);
+  });
+
 });

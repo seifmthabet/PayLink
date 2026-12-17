@@ -220,4 +220,45 @@ describe('idempotency store (PostgreSQL)', () => {
 
     await expect(store.deleteExpired(now)).resolves.toBeGreaterThanOrEqual(1);
   });
+
+  it('refuses to reclaim an in-progress record that has a provisional response', async () => {
+    const store = new DrizzleIdempotencyStore(testDb.db);
+    const now = new Date();
+    const userId = randomUUID();
+    const key = 'provisional-reclaim';
+    await store.claim({
+      userId,
+      key,
+      requestHash: 'hash-1',
+      lockedUntil: new Date(now.getTime() - 1_000),
+      expiresAt: new Date(now.getTime() + 86_400_000),
+      now,
+    });
+    await testDb.db
+      .update(idempotencyKeys)
+      .set({
+        responseStatus: 202,
+        responseBody: { status: 'UNKNOWN' },
+        lockedUntil: new Date(now.getTime() - 1_000),
+      })
+      .where(
+        and(eq(idempotencyKeys.userId, userId), eq(idempotencyKeys.key, key)),
+      );
+
+    const reclaimed = await store.reclaim({
+      userId,
+      key,
+      requestHash: 'hash-1',
+      lockedUntil: new Date(now.getTime() + 30_000),
+      now,
+    });
+
+    expect(reclaimed).toBe(false);
+    const record = await store.find(userId, key);
+    expect(record).toMatchObject({
+      state: 'IN_PROGRESS',
+      response: { status: 202, body: { status: 'UNKNOWN' } },
+      lockedUntil: new Date(now.getTime() - 1_000),
+    });
+  });
 });

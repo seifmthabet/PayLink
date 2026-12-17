@@ -26,6 +26,7 @@ import type { WalletHoldPort } from '../../wallets/index.js';
 import type { WalletLedgerService } from '../../wallets/index.js';
 import type {
   CreatePaymentInput,
+  PaymentCreationHttpResponse,
   PaymentCreationResult,
   PaymentOutcomeApplier,
 } from './payment-creation.types.js';
@@ -57,28 +58,32 @@ export class CreatePaymentService {
     actorId: string,
     input: CreatePaymentInput,
     idempotencyKey: string,
-  ): Promise<PaymentCreationResult> {
+  ): Promise<PaymentCreationHttpResponse> {
+    const requestHash = computeRequestHash({
+      method: 'POST',
+      path: PAYMENT_CREATE_PATH,
+      body: {
+        billerCode: input.billerCode,
+        serviceCode: input.serviceCode,
+        customerInputs: input.customerInputs,
+      },
+    });
     const stored = await this.idempotency.run({
       userId: actorId,
       key: idempotencyKey,
-      requestHash: computeRequestHash({
-        method: 'POST',
-        path: PAYMENT_CREATE_PATH,
-        body: {
-          billerCode: input.billerCode,
-          serviceCode: input.serviceCode,
-          customerInputs: input.customerInputs,
-        },
-      }),
-      handler: () => this.execute(actorId, input),
+      requestHash,
+      handler: () =>
+        this.execute(actorId, input, idempotencyKey, requestHash),
     });
 
-    return stored.body as PaymentCreationResult;
+    return stored as PaymentCreationHttpResponse;
   }
 
   private async execute(
     actorId: string,
     input: CreatePaymentInput,
+    idempotencyKey: string,
+    requestHash: string,
   ): Promise<StoredResponse> {
     const service = await this.catalog.validateInputsByCode(
       input.billerCode,
@@ -163,6 +168,17 @@ export class CreatePaymentService {
           `Payment "${payment.id}" could not be saved as SENT_TO_BILLER.`,
         );
       }
+
+      await tx.idempotency.savePendingResponse({
+        userId: actorId,
+        key: idempotencyKey,
+        requestHash,
+        response: {
+          status: 202,
+          body: this.pendingResponse(payment, service),
+        },
+        now: this.clock.now(),
+      });
     });
 
     const billRef = bill.billRef?.trim();
@@ -172,6 +188,28 @@ export class CreatePaymentService {
       amount: payment.amount,
       ...(billRef ? { billRef } : {}),
     });
+
+    if (result.status === 'TIMEOUT') {
+      const timeout = await this.outcomes.recordTimeout({
+        paymentId: payment.id,
+        reference: payment.reference,
+      });
+
+      if (
+        (timeout.disposition !== 'APPLIED' &&
+          timeout.disposition !== 'IGNORED') ||
+        timeout.currentStatus !== 'UNKNOWN'
+      ) {
+        throw new Error(
+          `Payment "${payment.id}" timeout was not recorded as UNKNOWN (${timeout.disposition}:${timeout.reason}).`,
+        );
+      }
+
+      return {
+        status: 202,
+        body: this.pendingResponse(payment, service),
+      };
+    }
 
     if (result.status !== 'PAID') {
       throw new ExternalGatewayError(
@@ -212,6 +250,24 @@ export class CreatePaymentService {
     };
 
     return { status: 200, body };
+  }
+
+  private pendingResponse(
+    payment: Payment,
+    service: PayableServiceView,
+  ): PaymentCreationResult {
+    return {
+      id: payment.id,
+      reference: payment.reference,
+      billerCode: service.billerCode,
+      serviceCode: service.serviceCode,
+      amount: payment.amount.toFixed(2),
+      fee: payment.fee.toFixed(2),
+      total: payment.total.toFixed(2),
+      currency: payment.amount.currency,
+      status: 'UNKNOWN',
+      billerReference: null,
+    };
   }
 
   private async requote(

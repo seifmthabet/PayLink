@@ -1112,6 +1112,8 @@ components:
           $ref: '#/components/schemas/PaymentStatus'
         billerReference:
           type: string
+          nullable: true
+          description: Biller reference when known; null while the outcome is UNKNOWN
         failureReason:
           type: string
         createdAt:

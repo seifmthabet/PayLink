@@ -5,11 +5,14 @@ import {
   HttpCode,
   Inject,
   Post,
+  Res,
   StandardSchemaValidationPipe,
   UsePipes,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
+import type { Response } from 'express';
 import {
+  ApiAcceptedResponse,
   ApiBadRequestResponse,
   ApiBearerAuth,
   ApiConflictResponse,
@@ -46,9 +49,9 @@ export class PaymentCreationController {
 
   @ApiOperation({
     operationId: 'createPayment',
-    summary: 'Create and complete a customer payment',
+    summary: 'Create a customer payment',
     description:
-      'Revalidates the selected biller/service inputs, obtains a fresh biller quote, calculates the active fee, commits a wallet hold and dispatch intent before calling the biller, then captures the hold and returns the completed payment. Only a confirmed PAID biller result completes the payment in this slice.',
+      'Revalidates the selected biller/service inputs, obtains a fresh biller quote, calculates the active fee, commits a wallet hold and dispatch intent before calling the biller, then captures the hold and returns the completed payment. A biller timeout returns 202 with status UNKNOWN and keeps the hold intact; the result is resolved later through the outcome flow.',
   })
   @ApiOkResponse({
     description: 'Payment completed',
@@ -80,6 +83,37 @@ export class PaymentCreationController {
       },
     },
   })
+  @ApiAcceptedResponse({
+    description:
+      'Payment processing because the biller outcome is not known yet',
+    schema: {
+      type: 'object',
+      required: [
+        'id',
+        'reference',
+        'billerCode',
+        'serviceCode',
+        'amount',
+        'fee',
+        'total',
+        'currency',
+        'status',
+        'billerReference',
+      ],
+      properties: {
+        id: { type: 'string', format: 'uuid' },
+        reference: { type: 'string' },
+        billerCode: { type: 'string' },
+        serviceCode: { type: 'string' },
+        amount: { type: 'string', example: '350.00' },
+        fee: { type: 'string', example: '2.50' },
+        total: { type: 'string', example: '352.50' },
+        currency: { type: 'string', example: 'EGP' },
+        status: { type: 'string', enum: ['UNKNOWN'] },
+        billerReference: { type: 'string', nullable: true },
+      },
+    },
+  })
   @ApiHeader({
     name: 'Idempotency-Key',
     required: true,
@@ -96,7 +130,8 @@ export class PaymentCreationController {
       'Unknown/unavailable service or the biller has no bill for the supplied details',
   })
   @ApiConflictResponse({
-    description: 'Idempotency key reused with a different request or in progress',
+    description:
+      'Idempotency key reused with a different request or in progress',
   })
   @ApiUnprocessableEntityResponse({
     description:
@@ -108,6 +143,7 @@ export class PaymentCreationController {
     @CurrentUser() user: AuthenticatedUser,
     @Headers('Idempotency-Key') idempotencyKey: string | undefined,
     @Body({ schema: createPaymentSchema }) body: CreatePaymentBody,
+    @Res({ passthrough: true }) response: Response,
   ): Promise<PaymentCreationResult> {
     const key = idempotencyKey?.trim();
     if (!key) {
@@ -123,7 +159,7 @@ export class PaymentCreationController {
       );
     }
 
-    return this.payments.createPayment(
+    const result = await this.payments.createPayment(
       user.id,
       {
         billerCode: body.billerCode,
@@ -133,5 +169,7 @@ export class PaymentCreationController {
       },
       key,
     );
+    response.status(result.status);
+    return result.body;
   }
 }

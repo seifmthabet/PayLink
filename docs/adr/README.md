@@ -21,4 +21,5 @@
 | [0017](./0017-biller-integration-owns-provider-protocols.md) | Biller integration owns all provider protocols and credentials | Accepted |
 | [0018](./0018-bill-inquiry.md) | Stateless bill inquiry with fee quoting and guarded provider calls | Accepted |
 | [0019](./0019-payment-creation-happy-path.md) | Fresh-quote customer payment creation and the happy path | Accepted |
+| [0020](./0020-payment-timeout-unknown-and-provisional-idempotency.md) | Payment timeout as UNKNOWN with held funds and provisional idempotency | Accepted |
 

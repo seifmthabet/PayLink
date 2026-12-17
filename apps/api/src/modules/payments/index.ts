@@ -23,9 +23,11 @@ export {
 } from './application/apply-biller-callback.service.js';
 export {
   PAYMENT_CREATION_TRANSACTION_PORT,
+  type PaymentCreationIdempotencyRepository,
   type PaymentCreationRepository,
   type PaymentCreationTransactionContext,
   type PaymentCreationTransactionPort,
+  type PendingIdempotencyResponseInput,
 } from './application/payment-creation.port.js';
 export {
   PAYMENT_QUERY_PORT,
@@ -41,9 +43,12 @@ export {
   type BillerCallbackEventRepository,
   type BillerOutcomeLogger,
   type BillerOutcomeSettlement,
+  type BillerTimeoutRecorder,
   type PaymentOutcomeRepository,
   type PaymentOutcomeTransactionContext,
   type PaymentOutcomeTransactionPort,
+  type PaymentTimeoutInput,
+  type PaymentTimeoutResult,
 } from './application/biller-outcome.port.js';
 export { IdempotencyService } from './application/idempotency.service.js';
 export type {
