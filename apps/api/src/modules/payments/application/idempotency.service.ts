@@ -76,6 +76,13 @@ export class IdempotencyService {
       return this.requireStoredResponse(existing);
     }
 
+    // A payment that already exists has published a provisional processing
+    // response in the creation transaction. Never reclaim or rerun it: return
+    // that response while the original request converges the outcome.
+    if (existing.response !== null) {
+      return existing.response;
+    }
+
     if (this.isLeaseExpired(existing, now) && (await this.reclaim(input))) {
       return this.execute(input);
     }
@@ -117,11 +124,20 @@ export class IdempotencyService {
     try {
       response = await input.handler();
     } catch (error) {
-      await this.store.release({
-        userId: input.userId,
-        key: input.key,
-        requestHash: input.requestHash,
-      });
+      const record = await this.store.find(input.userId, input.key);
+      const hasPendingPayment =
+        record !== null &&
+        record.requestHash === input.requestHash &&
+        record.state === 'IN_PROGRESS' &&
+        record.response !== null;
+
+      if (!hasPendingPayment) {
+        await this.store.release({
+          userId: input.userId,
+          key: input.key,
+          requestHash: input.requestHash,
+        });
+      }
       throw error;
     }
 
