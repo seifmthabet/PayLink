@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { SystemClock, type Clock } from '@repo/shared-kernel';
 
 import {
@@ -24,10 +24,17 @@ import {
 import { DrizzleFraudRepository } from './infrastructure/drizzle-fraud.repository.js';
 import { DrizzleAccountLimitRepository } from './infrastructure/drizzle-account-limit.repository.js';
 import { ReserveAccountLimitUseCase } from './application/reserve-account-limit.use-case.js';
-import { FRAUD_ACCOUNT_LIMIT_PORT } from './application/account-limit.port.js';
+import {
+  FRAUD_ACCOUNT_LIMIT_PORT,
+  type FraudAccountLimitPort,
+} from './application/account-limit.port.js';
 import { AccountsModule, ACCOUNT_VERIFICATION_PORT, type AccountVerificationPort } from '../accounts/index.js';
 import { SettingsModule, LIMITS_PORT, type LimitsProvider } from '../settings/index.js';
-import { PaymentsModule } from '../payments/index.js';
+import {
+  PAYMENT_LIMIT_SETTLEMENT_REGISTRY,
+  PaymentsModule,
+  type PaymentLimitSettlementRegistrar,
+} from '../payments/index.js';
 
 const FRAUD_CLOCK = Symbol('FRAUD_CLOCK');
 
@@ -107,4 +114,15 @@ const FRAUD_CLOCK = Symbol('FRAUD_CLOCK');
     FRAUD_ACCOUNT_LIMIT_PORT,
   ],
 })
-export class FraudModule {}
+export class FraudModule implements OnModuleInit {
+  constructor(
+    @Inject(PAYMENT_LIMIT_SETTLEMENT_REGISTRY)
+    private readonly limitSettlementRegistry: PaymentLimitSettlementRegistrar,
+    @Inject(FRAUD_ACCOUNT_LIMIT_PORT)
+    private readonly accountLimits: FraudAccountLimitPort,
+  ) {}
+
+  onModuleInit(): void {
+    this.limitSettlementRegistry.register(this.accountLimits);
+  }
+}

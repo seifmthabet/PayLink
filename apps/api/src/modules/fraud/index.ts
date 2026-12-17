@@ -17,6 +17,7 @@ export type {
 } from './domain/account-payment-block.js';
 export {
   FRAUD_ACCOUNT_LIMIT_PORT,
+  type AccountLimitTransactionOptions,
   type FraudAccountLimitPort,
   type ReserveAccountLimitInput,
   type FinalizeAccountLimitInput,

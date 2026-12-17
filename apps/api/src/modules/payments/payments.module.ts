@@ -29,12 +29,14 @@ import { BillerOutcomeHandler } from './application/biller-outcome.handler.js';
 import { ApplyBillerCallbackService } from './application/apply-biller-callback.service.js';
 import {
   BILLER_OUTCOME_LOGGER,
+  PAYMENT_LIMIT_SETTLEMENT_REGISTRY,
   PAYMENT_OUTCOME_HANDLER,
   PAYMENT_OUTCOME_TRANSACTION_PORT,
   type BillerOutcomeLogger,
   type BillerOutcomeSettlement,
   type PaymentOutcomeTransactionPort,
 } from './application/biller-outcome.port.js';
+import { PaymentLimitSettlementRegistry } from './application/payment-limit-settlement.registry.js';
 import {
   PAYMENT_CREATION_TRANSACTION_PORT,
   type PaymentCreationTransactionPort,
@@ -149,6 +151,11 @@ const CLOCK = Symbol('CLOCK');
       provide: BILLER_OUTCOME_LOGGER,
       useClass: NestBillerOutcomeLogger,
     },
+    PaymentLimitSettlementRegistry,
+    {
+      provide: PAYMENT_LIMIT_SETTLEMENT_REGISTRY,
+      useExisting: PaymentLimitSettlementRegistry,
+    },
     {
       provide: BillerOutcomeHandler,
       useFactory: (
@@ -156,18 +163,21 @@ const CLOCK = Symbol('CLOCK');
         settlement: BillerOutcomeSettlement,
         logger: BillerOutcomeLogger,
         clock: Clock,
+        limitSettlement: PaymentLimitSettlementRegistry,
       ): BillerOutcomeHandler =>
         new BillerOutcomeHandler(
           transactions,
           settlement,
           logger,
           clock,
+          limitSettlement,
         ),
       inject: [
         PAYMENT_OUTCOME_TRANSACTION_PORT,
         WALLET_HOLD_PORT,
         BILLER_OUTCOME_LOGGER,
         CLOCK,
+        PaymentLimitSettlementRegistry,
       ],
     },
     {
@@ -181,6 +191,7 @@ const CLOCK = Symbol('CLOCK');
     BillerOutcomeHandler,
     PAYMENT_CREATION_TRANSACTION_PORT,
     PAYMENT_OUTCOME_HANDLER,
+    PAYMENT_LIMIT_SETTLEMENT_REGISTRY,
     PAYMENT_QUERY_PORT,
     PAYMENT_LIMIT_USAGE_PORT,
   ],

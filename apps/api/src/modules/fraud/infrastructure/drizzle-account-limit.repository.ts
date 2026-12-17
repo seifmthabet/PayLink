@@ -9,6 +9,7 @@ import {
 import {
   DATABASE_CONNECTION,
   type Database,
+  type DatabaseExecutor,
 } from '../../../database/index.js';
 import {
   ConflictDomainError,
@@ -23,6 +24,7 @@ import type {
   AccountLimitRepositoryPort,
 } from '../application/reserve-account-limit.use-case.js';
 import type {
+  AccountLimitTransactionOptions,
   FinalizeAccountLimitInput,
   ReleaseAccountLimitInput,
 } from '../application/account-limit.port.js';
@@ -48,15 +50,18 @@ export class DrizzleAccountLimitRepository
     private readonly usage: PaymentLimitUsagePort,
   ) {}
 
-  async reserve(input: {
-    readonly accountId: string;
-    readonly paymentId: string;
-    readonly requestedAmount: Money;
-    readonly maximumAmount: Money;
-    readonly accountType: AccountLimitType;
-    readonly now: Date;
-  }): Promise<AccountLimitDecision> {
-    return this.db.transaction(async (tx) => {
+  async reserve(
+    input: {
+      readonly accountId: string;
+      readonly paymentId: string;
+      readonly requestedAmount: Money;
+      readonly maximumAmount: Money;
+      readonly accountType: AccountLimitType;
+      readonly now: Date;
+    },
+    options?: AccountLimitTransactionOptions,
+  ): Promise<AccountLimitDecision> {
+    return this.runInTransaction(options?.transaction, async (tx) => {
       await tx
         .insert(accountLimitAccounts)
         .values({ accountId: input.accountId, updatedAt: input.now })
@@ -236,8 +241,11 @@ export class DrizzleAccountLimitRepository
     });
   }
 
-  async finalize(input: FinalizeAccountLimitInput): Promise<void> {
-    await this.db.transaction(async (tx) => {
+  async finalize(
+    input: FinalizeAccountLimitInput,
+    options?: AccountLimitTransactionOptions,
+  ): Promise<void> {
+    await this.runInTransaction(options?.transaction, async (tx) => {
       const [reservation] = await tx
         .select()
         .from(accountLimitReservations)
@@ -246,6 +254,9 @@ export class DrizzleAccountLimitRepository
         .for('update');
 
       if (!reservation) {
+        if (options?.ignoreMissing) {
+          return;
+        }
         throw new EntityNotFoundError(
           'Account limit reservation not found.',
           'ACCOUNT_LIMIT_RESERVATION_NOT_FOUND',
@@ -289,8 +300,11 @@ export class DrizzleAccountLimitRepository
     });
   }
 
-  async release(input: ReleaseAccountLimitInput): Promise<void> {
-    await this.db.transaction(async (tx) => {
+  async release(
+    input: ReleaseAccountLimitInput,
+    options?: AccountLimitTransactionOptions,
+  ): Promise<void> {
+    await this.runInTransaction(options?.transaction, async (tx) => {
       const [reservation] = await tx
         .select()
         .from(accountLimitReservations)
@@ -299,6 +313,9 @@ export class DrizzleAccountLimitRepository
         .for('update');
 
       if (!reservation) {
+        if (options?.ignoreMissing) {
+          return;
+        }
         throw new EntityNotFoundError(
           'Account limit reservation not found.',
           'ACCOUNT_LIMIT_RESERVATION_NOT_FOUND',
@@ -340,6 +357,16 @@ export class DrizzleAccountLimitRepository
         },
       });
     });
+  }
+
+  private async runInTransaction<T>(
+    transaction: unknown,
+    work: (tx: DatabaseExecutor) => Promise<T>,
+  ): Promise<T> {
+    if (transaction !== undefined) {
+      return work(transaction as DatabaseExecutor);
+    }
+    return this.db.transaction((tx) => work(tx));
   }
 }
 

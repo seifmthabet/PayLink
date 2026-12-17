@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { DomainValidationError } from '../../../common/errors/domain.error.js';
 import {
   evaluateAccountLimit,
+  evaluateSinglePaymentLimit,
   parsePositiveLimit,
 } from './account-limit.js';
 
@@ -67,5 +68,20 @@ describe('account limit evaluation', () => {
         maximumAmount: new Money('5000.00', 'EGP'),
       }),
     ).toThrow(DomainValidationError);
+  });
+
+  it('allows single payment equal to singlePaymentLimit and rejects above it', () => {
+    const allowed = evaluateSinglePaymentLimit({
+      requestedAmount: new Money('5000.00', 'EGP'),
+      singlePaymentLimit: parsePositiveLimit('5000.00'),
+    });
+    expect(allowed.allowed).toBe(true);
+
+    const rejected = evaluateSinglePaymentLimit({
+      requestedAmount: new Money('5000.01', 'EGP'),
+      singlePaymentLimit: parsePositiveLimit('5000.00'),
+    });
+    expect(rejected.allowed).toBe(false);
+    expect(rejected.reason).toBe('SINGLE_PAYMENT_LIMIT_EXCEEDED');
   });
 });

@@ -23,6 +23,7 @@ import type {
   BillerTimeoutRecorder,
   BillerCallbackEvent,
   BillerOutcomeSettlement,
+  PaymentLimitSettlementPort,
   PaymentOutcomeTransactionContext,
   PaymentOutcomeTransactionPort,
   PaymentTimeoutInput,
@@ -52,6 +53,7 @@ export class BillerOutcomeHandler
     private readonly settlement: BillerOutcomeSettlement,
     private readonly logger: BillerOutcomeLogger,
     private readonly clock: Clock,
+    private readonly limitSettlement?: PaymentLimitSettlementPort,
   ) {}
 
   async handleOutcome(outcome: PaymentOutcome): Promise<void> {
@@ -345,6 +347,14 @@ export class BillerOutcomeHandler
       await this.settlement.captureHold(this.captureInput(payment, outcome), {
         transaction: tx.transaction,
       });
+      await this.limitSettlement?.finalize(
+        {
+          accountId: payment.payingAccountId,
+          paymentId: payment.id,
+          amount: payment.amount.toFixed(2),
+        },
+        { transaction: tx.transaction, ignoreMissing: true },
+      );
       await tx.outbox.enqueue(this.completedEnvelope(payment), tx.transaction);
     } else {
       await this.settlement.releaseHold(
@@ -356,6 +366,15 @@ export class BillerOutcomeHandler
           correlationId: payment.id,
         },
         { transaction: tx.transaction },
+      );
+      await this.limitSettlement?.release(
+        {
+          accountId: payment.payingAccountId,
+          paymentId: payment.id,
+          amount: payment.amount.toFixed(2),
+          reason: outcome.reason?.trim() || 'Biller outcome failed',
+        },
+        { transaction: tx.transaction, ignoreMissing: true },
       );
       await tx.outbox.enqueue(
         this.failedEnvelope(payment, outcome),
