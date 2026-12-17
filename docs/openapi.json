@@ -1112,7 +1112,117 @@
             "description": "Inactive customer, idempotency conflict, or paying-account daily limit exceeded"
           },
           "422": {
-            "description": "Non-AGENT wallet, single-payment limit exceeded, invalid inputs, amount outside catalog limits, insufficient funds, or biller refusal"
+            "description": "Non-AGENT wallet, single-payment limit exceeded, invalid inputs, amount outside catalog limits, insufficient funds, or a confirmed biller refusal (payment REFUNDED, hold released; code from PaymentFailureCode)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "timestamp",
+                    "payment"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "BILLER_REFUSED",
+                        "BILLER_ACCOUNT_NOT_FOUND",
+                        "BILLER_AMOUNT_REJECTED",
+                        "BILLER_ACCOUNT_SUSPENDED",
+                        "NOT_FOUND_AT_BILLER"
+                      ],
+                      "description": "Safe mapped failure code (OpenAPI PaymentFailureCode)."
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Fixed customer-facing reason for the refusal."
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "payment": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "reference",
+                        "billerCode",
+                        "serviceCode",
+                        "amount",
+                        "fee",
+                        "commission",
+                        "total",
+                        "currency",
+                        "status",
+                        "failureCode",
+                        "failureReason",
+                        "billerReference"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "reference": {
+                          "type": "string"
+                        },
+                        "billerCode": {
+                          "type": "string"
+                        },
+                        "serviceCode": {
+                          "type": "string"
+                        },
+                        "amount": {
+                          "type": "string",
+                          "example": "60.00"
+                        },
+                        "fee": {
+                          "type": "string",
+                          "example": "2.50"
+                        },
+                        "commission": {
+                          "type": "string",
+                          "example": "0.00"
+                        },
+                        "total": {
+                          "type": "string",
+                          "example": "62.50"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "example": "EGP"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "REFUNDED"
+                          ]
+                        },
+                        "failureCode": {
+                          "type": "string",
+                          "enum": [
+                            "BILLER_REFUSED",
+                            "BILLER_ACCOUNT_NOT_FOUND",
+                            "BILLER_AMOUNT_REJECTED",
+                            "BILLER_ACCOUNT_SUSPENDED",
+                            "NOT_FOUND_AT_BILLER"
+                          ]
+                        },
+                        "failureReason": {
+                          "type": "string"
+                        },
+                        "billerReference": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1616,7 +1726,112 @@
             "description": "Idempotency key reused with a different request or in progress"
           },
           "422": {
-            "description": "Invalid customer input fields, amount outside catalog limits, or unsupported biller capability"
+            "description": "Invalid customer input fields, amount outside catalog limits, unsupported biller capability, or a confirmed biller refusal (payment REFUNDED, hold released; code from PaymentFailureCode)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "timestamp",
+                    "payment"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "BILLER_REFUSED",
+                        "BILLER_ACCOUNT_NOT_FOUND",
+                        "BILLER_AMOUNT_REJECTED",
+                        "BILLER_ACCOUNT_SUSPENDED",
+                        "NOT_FOUND_AT_BILLER"
+                      ],
+                      "description": "Safe mapped failure code (OpenAPI PaymentFailureCode)."
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Fixed customer-facing reason for the refusal."
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "payment": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "reference",
+                        "billerCode",
+                        "serviceCode",
+                        "amount",
+                        "fee",
+                        "total",
+                        "currency",
+                        "status",
+                        "failureCode",
+                        "failureReason",
+                        "billerReference"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "reference": {
+                          "type": "string"
+                        },
+                        "billerCode": {
+                          "type": "string"
+                        },
+                        "serviceCode": {
+                          "type": "string"
+                        },
+                        "amount": {
+                          "type": "string",
+                          "example": "60.00"
+                        },
+                        "fee": {
+                          "type": "string",
+                          "example": "2.50"
+                        },
+                        "total": {
+                          "type": "string",
+                          "example": "62.50"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "example": "EGP"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "REFUNDED"
+                          ]
+                        },
+                        "failureCode": {
+                          "type": "string",
+                          "enum": [
+                            "BILLER_REFUSED",
+                            "BILLER_ACCOUNT_NOT_FOUND",
+                            "BILLER_AMOUNT_REJECTED",
+                            "BILLER_ACCOUNT_SUSPENDED",
+                            "NOT_FOUND_AT_BILLER"
+                          ]
+                        },
+                        "failureReason": {
+                          "type": "string"
+                        },
+                        "billerReference": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "security": [

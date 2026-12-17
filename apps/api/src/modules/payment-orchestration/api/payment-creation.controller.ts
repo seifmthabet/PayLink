@@ -34,6 +34,7 @@ import type {
   PaymentRefusalErrorBody,
 } from '../application/payment-creation.types.js';
 import { requireIdempotencyKeyHeader } from './idempotency-header.js';
+import { paymentRefusalResponseSchema } from './payment-creation.openapi.js';
 import {
   createPaymentSchema,
   type CreatePaymentBody,
@@ -138,7 +139,8 @@ export class PaymentCreationController {
   })
   @ApiUnprocessableEntityResponse({
     description:
-      'Invalid customer input fields, amount outside catalog limits, or unsupported biller capability',
+      'Invalid customer input fields, amount outside catalog limits, unsupported biller capability, or a confirmed biller refusal (payment REFUNDED, hold released; code from PaymentFailureCode)',
+    schema: paymentRefusalResponseSchema({ includeCommission: false }),
   })
   @Post()
   @HttpCode(200)
