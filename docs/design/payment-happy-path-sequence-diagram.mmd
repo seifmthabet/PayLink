@@ -1,0 +1,72 @@
+sequenceDiagram
+    autonumber
+    participant C as Customer
+    participant H as PaymentCreationController
+    participant S as CreatePaymentService
+    participant I as IdempotencyService
+    participant Cat as CatalogInputValidator
+    participant Ad as BillerAdapter
+    participant Fee as FeeCalculationService
+    participant TxA as PaymentCreationTransaction (PostgreSQL)
+    participant W as WalletHoldPort
+    participant Out as BillerOutcomeHandler
+    participant TxB as PaymentOutcomeTransaction (PostgreSQL)
+    participant MQ as Transactional Outbox
+
+    C->>H: POST /v1/payments + Idempotency-Key (billerCode, serviceCode, customerInputs, inquiryId?)
+    H->>H: strict body + required key validation
+    H->>S: createPayment(actorId, input, key)
+    S->>I: run(userId, key, hash(billerCode, serviceCode, canonicalInputs))
+    alt Completed duplicate with same hash
+        I-->>S: stored { status: 200, body }
+        S-->>C: replay completed response (no new work)
+    else First request
+        S->>Cat: validateInputsByCode(billerCode, serviceCode, customerInputs)
+        Cat-->>S: PayableServiceView
+        S->>Ad: inquire({ inputs })
+        Ad-->>S: FOUND(amountDue, billRef?) | NOT_FOUND | NOT_SUPPORTED | UNAVAILABLE
+        S->>S: enforce catalog min/max with Money
+        S->>Fee: calculate({ billerId, category, amountDue })
+        Fee-->>S: FeeQuote
+        S->>S: commission = 0.00, total = amountDue + effectiveFee
+        S->>S: resolve customer wallet
+
+        rect rgb(235, 245, 255)
+        Note over S,TxA: Transaction A - commit before any biller pay call
+            S->>TxA: run(work)
+            TxA->>TxA: INSERT payment INITIATED v0
+            TxA->>W: holdFunds(paymentId, walletId, total, { transaction })
+            W->>W: lock wallet row, check available funds
+            W->>W: INSERT ACTIVE hold + zero-sum hold ledger pair
+            W->>W: INSERT wallet.hold.succeeded audit
+            TxA->>TxA: apply INITIATED -> FUNDS_HELD, save v1 + history 1
+            TxA->>TxA: apply FUNDS_HELD -> SENT_TO_BILLER, save v2 + history 2
+            TxA->>TxA: COMMIT (payment, history, hold, ledger, audit)
+        end
+
+        Note over S,Ad: Outside any DB transaction and with no row locks held
+        S->>Ad: pay({ reference, inputs, amount: bill amount, billRef? })
+        Ad-->>S: PAID(billerReference) | REFUSED | TIMEOUT | ACCEPTED_PENDING
+
+        alt PAID
+            S->>Out: applyBillerOutcome(COMPLETED, source SYNC, billerReference)
+            rect rgb(235, 255, 240)
+            Note over Out,TxB: Transaction B - existing sole outcome/capture path
+                Out->>TxB: run(work)
+                TxB->>TxB: lock payment SENT_TO_BILLER v2
+                TxB->>TxB: apply BILLER_CONFIRMED, save COMPLETED v3 + history 3
+                TxB->>W: captureHold(paymentId, { transaction })
+                W->>W: charge HELD total; credit biller clearing + platform fee
+                W->>W: INSERT wallet.hold.captured audit
+                TxB->>TxB: INSERT payment.outcome.applied audit
+                TxB->>MQ: enqueue payment.completed (payment-completed:<id>)
+                TxB->>TxB: COMMIT
+            end
+            S-->>I: { status: 200, body without commission }
+            I->>I: store completed response for key
+            S-->>C: 200 COMPLETED with billerReference
+        else REFUSED / TIMEOUT / ACCEPTED_PENDING
+            S-->>C: 502 PAYMENT_RESULT_UNSUPPORTED (no capture/completion; out of scope)
+            Note over TxA: SENT_TO_BILLER payment + ACTIVE hold remain committed
+        end
+    end

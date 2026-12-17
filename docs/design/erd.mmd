@@ -99,6 +99,7 @@ erDiagram
         varchar reference UK
         text customer_id FK "logical"
         text biller_id FK "logical"
+        uuid service_id FK "logical to catalog.biller_services, nullable for history"
         text agent_id FK "logical, optional"
         uuid agent_wallet_id FK "logical, optional"
         varchar bill_account_ref "meter or phone number"

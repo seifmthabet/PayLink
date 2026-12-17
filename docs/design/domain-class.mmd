@@ -160,6 +160,7 @@ class Payment {
   +String reference
   +String customerId
   +String billerId
+  +String serviceId
   +String agentId
   +UUID agentWalletId
   +String billAccountRef
@@ -212,6 +213,14 @@ class InquiryRateLimiter {
 class PaymentQueryPort {
   <<interface>>
   +findByReference(String reference, PaymentAccessScope scope) PaymentCoreView
+}
+class CreatePaymentService {
+  <<ApplicationService>>
+  +createPayment(String actorId, CreatePaymentInput input, String idempotencyKey) PaymentCreationResult
+}
+class PaymentCreationTransactionPort {
+  <<interface>>
+  +run(work) T
 }
 class BillerOutcomeHandler {
   +handleOutcome(PaymentOutcome) void
@@ -420,6 +429,9 @@ Payment "1" --> "0..*" Refund
 Payment ..> FeeQuote : priced by
 Payment --> PaymentStatus
 Payment ..> Money
+CreatePaymentService ..> PaymentCreationTransactionPort : creates and holds atomically
+CreatePaymentService ..> Payment : creates and advances to SENT_TO_BILLER
+CreatePaymentService ..> BillerOutcomeHandler : completes PAID outcomes
 BillerOutcomeHandler ..> Payment : locks and applies
 BillerOutcomeHandler ..> PaymentOutcome : converges
 BillerOutcomeHandler ..> PaymentOutcomeResult : returns

@@ -14,6 +14,7 @@ import {
   ApiBearerAuth,
   ApiConflictResponse,
   ApiForbiddenResponse,
+  ApiHeader,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -78,6 +79,12 @@ export class PaymentCreationController {
         billerReference: { type: 'string' },
       },
     },
+  })
+  @ApiHeader({
+    name: 'Idempotency-Key',
+    required: true,
+    description:
+      'Unique key scoped to the authenticated customer. Replaying the same semantic request returns the stored response without a second charge.',
   })
   @ApiBadRequestResponse({ description: 'Malformed payment request body' })
   @ApiUnauthorizedResponse({ description: 'Missing or invalid bearer token' })
