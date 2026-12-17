@@ -6,23 +6,9 @@ export interface ReserveAccountLimitInput {
   readonly accountId: string;
   readonly paymentId: string;
   readonly amount: string;
-}
-
-export interface FinalizeAccountLimitInput {
-  readonly accountId: string;
-  readonly paymentId: string;
-  readonly amount: string;
-}
-
-export interface ReleaseAccountLimitInput {
-  readonly accountId: string;
-  readonly paymentId: string;
-  readonly amount: string;
-  readonly reason?: string;
+  readonly transaction?: unknown;
 }
 
 export interface FraudAccountLimitPort {
   reserve(input: ReserveAccountLimitInput): Promise<AccountLimitDecision>;
-  finalize(input: FinalizeAccountLimitInput): Promise<void>;
-  release(input: ReleaseAccountLimitInput): Promise<void>;
 }

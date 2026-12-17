@@ -31,6 +31,8 @@ import {
   type StartedRabbitMqTestBroker,
 } from './helpers/rabbitmq-testcontainer.js';
 
+const TEST_QUEUE = 'payment.requery.e2e-test';
+
 describe('RabbitMQ Messaging (e2e)', () => {
   let app: INestApplication<App> | undefined;
   let testDb: StartedPostgresTestDatabase | undefined;
@@ -69,6 +71,14 @@ describe('RabbitMQ Messaging (e2e)', () => {
 
     verifierConnection = await connect(testBroker.amqpUrl);
     verifierChannel = await verifierConnection.createChannel();
+    await verifierChannel.assertQueue(TEST_QUEUE, {
+      durable: true,
+      arguments: {
+        'x-dead-letter-exchange': DEAD_LETTER_EXCHANGE,
+        'x-dead-letter-routing-key': DEAD_LETTER_QUEUES.requery,
+      },
+    });
+    await verifierChannel.bindQueue(TEST_QUEUE, EXCHANGES.jobs, TEST_QUEUE);
   });
 
   afterAll(async () => {
@@ -186,7 +196,7 @@ describe('RabbitMQ Messaging (e2e)', () => {
     const scheduler = app!.get<JobScheduler>(JOB_SCHEDULER);
     expect(scheduler).toBeInstanceOf(RabbitMqJobScheduler);
 
-    await verifierChannel!.purgeQueue(QUEUES.requery);
+    await verifierChannel!.purgeQueue(TEST_QUEUE);
 
     const job: Envelope<{ paymentId: string }> = {
       messageId: 'job-2s-ttl-1',
@@ -203,7 +213,7 @@ describe('RabbitMQ Messaging (e2e)', () => {
       idempotencyKey: unknown;
     }>((resolve, reject) => {
       void verifierChannel!
-        .consume(QUEUES.requery, (msg) => {
+        .consume(TEST_QUEUE, (msg) => {
           if (!msg) {
             return;
           }
@@ -224,7 +234,7 @@ describe('RabbitMQ Messaging (e2e)', () => {
     });
 
     const sentAt = Date.now();
-    await scheduler.schedule(QUEUES.requery, job, {
+    await scheduler.schedule(TEST_QUEUE, job, {
       delayMs: 2000,
       idempotencyKey: 'requery-2s-key',
     });
@@ -243,7 +253,7 @@ describe('RabbitMQ Messaging (e2e)', () => {
   it('routes rejected messages to the Dead Letter Queue (DLQ)', async () => {
     const scheduler = app!.get<JobScheduler>(JOB_SCHEDULER);
 
-    await verifierChannel!.purgeQueue(QUEUES.requery);
+    await verifierChannel!.purgeQueue(TEST_QUEUE);
     await verifierChannel!.purgeQueue(DEAD_LETTER_QUEUES.requery);
 
     const job: Envelope<{ paymentId: string }> = {
@@ -271,7 +281,7 @@ describe('RabbitMQ Messaging (e2e)', () => {
     );
 
     const { consumerTag } = await verifierChannel!.consume(
-      QUEUES.requery,
+      TEST_QUEUE,
       (msg) => {
         if (!msg) {
           return;
@@ -281,7 +291,7 @@ describe('RabbitMQ Messaging (e2e)', () => {
       },
     );
 
-    await scheduler.schedule(QUEUES.requery, job);
+    await scheduler.schedule(TEST_QUEUE, job);
     await expect(dlqPromise).resolves.toEqual(job);
     await verifierChannel!.cancel(consumerTag);
   });

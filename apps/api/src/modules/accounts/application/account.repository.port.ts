@@ -1,4 +1,8 @@
-import type { Account, VerificationLevel } from '../domain/index.js';
+import type {
+  Account,
+  AccountStatus,
+  VerificationLevel,
+} from '../domain/index.js';
 
 export const ACCOUNT_REPOSITORY_PORT = Symbol('ACCOUNT_REPOSITORY_PORT');
 
@@ -17,4 +21,5 @@ export interface AccountRepositoryPort {
     id: string,
     level: VerificationLevel,
   ): Promise<Account>;
+  updateStatus(id: string, status: AccountStatus): Promise<Account>;
 }

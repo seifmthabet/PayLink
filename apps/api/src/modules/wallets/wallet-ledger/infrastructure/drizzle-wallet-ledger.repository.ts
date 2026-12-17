@@ -1,5 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  lt,
+  sql,
+} from 'drizzle-orm';
 import type { AuditTransactionFactory } from '../../../audit/index.js';
 import { AUDIT_TRANSACTION_FACTORY } from '../../../audit/index.js';
 import {
@@ -35,6 +45,10 @@ import type {
   WalletHoldTransaction,
 } from '../application/wallet-hold.port.js';
 import type {
+  WalletLimitUsagePort,
+  WalletLimitUsageTransaction,
+} from '../application/wallet-limit-usage.port.js';
+import type {
   CaptureHoldInput,
   HoldFundsInput,
   HoldView,
@@ -66,7 +80,8 @@ export class DrizzleWalletLedgerRepository
     WalletLedgerPort,
     WalletProvisioningPort,
     WalletHoldPort,
-    PaymentLedgerReadPort
+    PaymentLedgerReadPort,
+    WalletLimitUsagePort
 {
   private readonly systemWallets = new DrizzleSystemWalletRepository();
 
@@ -75,6 +90,32 @@ export class DrizzleWalletLedgerRepository
     @Inject(AUDIT_TRANSACTION_FACTORY)
     private readonly auditFactory?: AuditTransactionFactory,
   ) {}
+
+  async getActiveUsage(
+    accountId: string,
+    periodStart: Date,
+    periodEnd: Date,
+    transaction?: WalletLimitUsageTransaction,
+  ): Promise<string> {
+    const db: DatabaseExecutor =
+      (transaction?.transaction as DatabaseExecutor | undefined) ?? this.db;
+    const [row] = await db
+      .select({
+        amount: sql<string>`coalesce(sum(${walletHolds.amount}), 0)::numeric(19, 2)`,
+      })
+      .from(walletHolds)
+      .innerJoin(wallets, eq(walletHolds.walletId, wallets.id))
+      .where(
+        and(
+          eq(wallets.accountId, accountId),
+          eq(walletHolds.status, 'ACTIVE'),
+          gte(walletHolds.createdAt, periodStart),
+          lt(walletHolds.createdAt, periodEnd),
+        ),
+      );
+
+    return row?.amount ?? '0.00';
+  }
 
   /**
    * Creates the account's wallet. The caller must already have inserted the

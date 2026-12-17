@@ -7,6 +7,11 @@ export {
   type WalletHoldPort,
   type WalletHoldTransaction,
 } from './application/wallet-hold.port.js';
+export {
+  WALLET_LIMIT_USAGE_PORT,
+  type WalletLimitUsagePort,
+  type WalletLimitUsageTransaction,
+} from './application/wallet-limit-usage.port.js';
 export type { CaptureHoldInput, HoldFundsInput, HoldView, HoldStatus, ReleaseHoldInput, WalletActorType } from './domain/index.js';
 export {
   WALLET_PROVISIONING_PORT,
