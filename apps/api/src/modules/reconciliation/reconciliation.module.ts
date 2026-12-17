@@ -37,6 +37,7 @@ import {
   SETTLEMENT_INGESTION_CONFIG,
   type SettlementIngestionConfig,
 } from './infrastructure/settlement-ingestion.config.js';
+import { ReconciliationNightlyWorker } from './infrastructure/reconciliation-nightly.worker.js';
 import { SettlementIngestionWorker } from './infrastructure/settlement-ingestion.worker.js';
 
 @Module({
@@ -105,6 +106,7 @@ import { SettlementIngestionWorker } from './infrastructure/settlement-ingestion
       ],
     },
     SettlementIngestionWorker,
+    ReconciliationNightlyWorker,
   ],
   exports: [ReconciliationReportService, RECONCILIATION_DIFFERENCE_STORE],
 })
