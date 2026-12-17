@@ -41,6 +41,8 @@ function makePayment(
       status,
       version: 0,
       failureReason: null,
+      failureCode: null,
+      billerFailureCode: null,
       createdAt: CREATED_AT,
       updatedAt: CREATED_AT,
       history: [],
@@ -346,6 +348,41 @@ describe('Payment outcome details', () => {
     expect(payment.failureReason).toBe('not found yet');
   });
 
+  it('keeps failure code and raw biller code through release and clears them on completion', () => {
+    const payment = makePayment('SENT_TO_BILLER');
+
+    payment.apply(PaymentTrigger.BILLER_REFUSED, {
+      failureReason: 'That account is suspended at the biller.',
+      failureCode: 'BILLER_ACCOUNT_SUSPENDED',
+      billerFailureCode: 'AQ-106',
+    });
+    payment.apply(PaymentTrigger.HOLD_RELEASED);
+
+    expect(payment.status).toBe('REFUNDED');
+    expect(payment.failureCode).toBe('BILLER_ACCOUNT_SUSPENDED');
+    expect(payment.billerFailureCode).toBe('AQ-106');
+    expect(payment.toSnapshot()).toMatchObject({
+      failureReason: 'That account is suspended at the biller.',
+      failureCode: 'BILLER_ACCOUNT_SUSPENDED',
+      billerFailureCode: 'AQ-106',
+    });
+
+    const recovered = Payment.rehydrate(
+      {
+        ...makePayment('UNKNOWN').toSnapshot(),
+        failureReason: 'stale reason',
+        failureCode: 'BILLER_REFUSED',
+        billerFailureCode: 'AQ-199',
+      },
+      new FixedClock(FIXED_NOW),
+    );
+    recovered.apply(PaymentTrigger.BILLER_LATER_CONFIRMED);
+
+    expect(recovered.failureReason).toBeNull();
+    expect(recovered.failureCode).toBeNull();
+    expect(recovered.billerFailureCode).toBeNull();
+  });
+
   it('round-trips settlement metadata through a snapshot', () => {
     const payment = Payment.create(
       {
@@ -369,6 +406,8 @@ describe('Payment outcome details', () => {
       billerReference: 'biller-ref-1',
       version: 0,
       failureReason: null,
+      failureCode: null,
+      billerFailureCode: null,
     });
   });
 });

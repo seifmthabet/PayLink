@@ -21,7 +21,8 @@ function view(): PaymentDetailView {
     total: '102.50',
     currency: 'EGP',
     status: 'COMPLETED',
-    failureReason: null,
+    failureReason: 'That account is suspended at the biller.',
+    failureCode: 'BILLER_ACCOUNT_SUSPENDED',
     createdAt: NOW,
     updatedAt: NOW,
     biller: { id: 'biller-1', code: 'ELECTRO', name: 'ElectroCo', isActive: true },
@@ -97,6 +98,8 @@ describe('toPaymentDetail', () => {
     expect(response).not.toHaveProperty('commission');
     expect(response).not.toHaveProperty('agentWalletId');
     expect(response.initiatedBy).toBe('agent');
+    expect(response.failureCode).toBe('BILLER_ACCOUNT_SUSPENDED');
+    expect(response.failureReason).toBe('That account is suspended at the biller.');
     expect(response.eventPublications[0]?.lastPublishError).toBeNull();
     expect(response.ledgerEntries[0]).not.toHaveProperty('accountId');
     expect(response.ledgerEntries[0]).not.toHaveProperty('systemKey');
