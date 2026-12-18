@@ -7,11 +7,14 @@ PayLink is a TypeScript monorepo application containing a backend API service bu
 
 ## Quick Start
 
-Start the full demo stack with migrations, idempotent demo seed, API, worker, mock billers, RabbitMQ, PostgreSQL and web:
+From a fresh checkout, install dependencies and start the full demo stack with these commands:
 
 ```bash
+pnpm install --frozen-lockfile
 ./scripts/demo-up.sh
 ```
+
+The second command builds and starts PostgreSQL, RabbitMQ, mock billers, migrations, idempotent seed data, the API, notifications worker, and web client. Docker and Docker Compose, Node.js 24+, and pnpm 12.25.1+ must already be installed.
 
 The script creates `apps/api/.env` from `.env.example` when it is missing, builds and starts Docker Compose, waits for health, and prints the demo logins. It is safe to rerun; migrations and seed data are idempotent and do not reset existing data.
 
@@ -60,7 +63,7 @@ PayLink/
 │   │   │   ├── config/       # Env validation and typed configuration
 │   │   │   ├── database/     # Compatibility re-exports over @repo/database
 │   │   │   ├── messaging/    # Compatibility re-exports over @repo/messaging
-│   │   │   ├── modules/      # Hexagonal feature modules (accounts-wallet, biller-catalog, outbox, payments)
+│   │   │   ├── modules/      # Hexagonal feature modules (accounts, wallets, payments, billers, reconciliation)
 │   │   │   ├── app.module.ts # Composition root
 │   │   │   └── main.ts
 │   │   ├── test/             # Architecture and end-to-end test suites
@@ -80,7 +83,7 @@ PayLink/
 │   ├── messaging/            # Shared RabbitMQ client, topology, consumers, and in-memory ports
 │   ├── notifications/        # Shared notification domain, templates, retries, persistence, and stubs
 │   └── shared-kernel/        # Framework-agnostic Money, Clock, and domain error primitives
-├── docs/                     # Requirements, ADRs, design diagrams, OpenAPI spec, prompt log
+├── docs/                     # Requirements, ADRs, reports, design diagrams, OpenAPI spec, prompt log
 ├── .env.example              # Template for environment configuration
 ├── docker-compose.yaml       # Container definitions for api, notifications-worker, db, rabbitmq, migrate, mock-billers, and web
 ├── package.json              # Root workspace package configuration
@@ -90,28 +93,23 @@ PayLink/
 
 ## Environment Setup
 
-The application relies on configuration values defined in an environment file.
-
-1. Create a local `.env` file in the project root by copying the provided template:
-   ```bash
-   cp .env.example .env
-   ```
-2. If running or developing the API service directly on the host machine outside Docker, also copy the template into the `apps/api` directory:
-   ```bash
-   cp .env.example apps/api/.env
-   ```
-
-> Please refer to `.env.example` for the full list of required and optional environment variables and their recommended configurations.
+The demo helper creates `apps/api/.env` from `.env.example` when needed. For
+manual/API development, copy the template to `apps/api/.env`; Compose reads the
+API environment from that location. Keep local secrets out of version control.
+See `.env.example` for the supported variables and safe development defaults.
 
 ## Installation and Startup Instructions
 
-### Running with Docker Compose (Recommended)
+### Running with Docker Compose
 
 To build the images and start all containerized services together:
 
 ```bash
 docker compose up --build
 ```
+
+This runs the same full stack without the helper's bounded health wait and demo
+login summary. For the stranger-friendly path, use the two-command Quick Start.
 
 ### Running Locally with pnpm
 
@@ -219,3 +217,19 @@ To stop containers and also remove the persistent database volume:
 ```bash
 docker compose down -v
 ```
+
+## CI and Deployment
+
+GitHub Actions runs lint, API coverage tests, notifications-worker unit tests,
+type checks, OpenAPI checks, the workspace build, and API/worker image builds on
+push and pull request. The API E2E suite is not currently part of that workflow.
+
+The Compose deployment helper builds the stack, waits for API health (including
+database and RabbitMQ checks), and rolls back to the previous image tag if the
+deployment fails. To deploy from a persistent team machine, run
+`bash scripts/deploy.sh` there; run `bash scripts/deploy.sh rollback` to restore
+the previous recorded release. The GitHub deployment workflow is manually
+triggered and runs on a temporary hosted runner, so it is not an automatic
+persistent deployment from `main`.
+
+For the Vercel multi-service draft, see [Vercel deployment notes](docs/vercel-deployment.md).

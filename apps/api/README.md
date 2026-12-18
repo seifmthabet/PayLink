@@ -5,13 +5,13 @@ and the append-only ledger, biller catalog, biller integration adapters,
 payments and biller outcomes, fees and promotions, notifications, audit,
 outbox and settlement-file ingestion.
 
-## Baseline (from a fresh checkout)
+## Checks (from a fresh checkout)
 
 Workspace packages are built automatically before lint, tests and type checks;
 no manual build step is required.
 
 ```sh
-pnpm install
+pnpm install --frozen-lockfile
 pnpm --filter api lint             # oxlint --type-aware; 0 warnings
 pnpm --filter api test             # vitest unit/integration suite
 pnpm --filter api check-types      # tsc --noEmit
@@ -77,9 +77,10 @@ formats and provider URLs) belong in `biller-integration`.
 ## Documentation
 
 - [OpenAPI specification (generated)](../../docs/openapi.json) — implemented routes & schemas
-- [Planned OpenAPI roadmap](../../docs/roadmap/openapi.planned.yaml) — deferred routes (out of scope for current baseline)
-- [API gap report](../../docs/api-gap-report.md) — contract coverage vs OpenAPI 1.1.0
-- [Module and boundary review](../../docs/api-modules-report.md)
-- [Refactor and hardening plan](../../docs/refactor-plan.md)
+- [Requirements](../../docs/requirements.md) — project scope and functional requirements
+- [Architecture quality analysis](../../docs/architecture-quality-analysis.md)
+- [Design pattern catalogue](../../docs/design-pattern-catalogue.md)
+- [Final project report](../../docs/final-report.md)
+- [ElectroCo v2 change report](../../docs/electroco-v2-change-report.md)
 - [Architecture decisions](../../docs/adr)
 - Swagger UI: `/docs`, JSON: `/docs-json`

@@ -146,8 +146,13 @@ export class ElectroCoV2Adapter implements BillerAdapter {
     path: string,
     body?: Readonly<Record<string, string | number>>,
   ): Promise<HttpOutcome> {
-    const target = new URL(path, `${this.config.baseUrl.replace(/\/+$/, '')}/`);
-    const requestTarget = `${target.pathname}${target.search}`;
+    const target = new URL(
+      path.replace(/^\/+/, ''),
+      `${this.config.baseUrl.replace(/\/+$/, '')}/`,
+    );
+    // The gateway removes its routing prefix before forwarding, so sign the
+    // provider-visible request target rather than the private binding path.
+    const requestTarget = path;
     const bodyText = body === undefined ? '' : JSON.stringify(body);
     const timestamp = Math.floor(Date.now() / 1000).toString();
     const nonce = randomUUID();

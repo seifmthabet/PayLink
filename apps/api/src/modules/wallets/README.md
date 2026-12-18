@@ -19,3 +19,16 @@ imports `AccountsModule`.
   top-ups to suspended accounts is required later, introduce a decoupled
   `ACCOUNT_STATUS_PORT` outside `wallets -> accounts` rather than importing
   `AccountsModule`.
+
+## Safe wallet changes
+
+Wallet balances are derived from immutable ledger entries; holds reserve value
+without deleting or editing prior entries. Balance-changing writes lock wallet
+rows and commit ledger entries, hold state, and audit records in one database
+transaction. Keep payment settlement on the `BillerOutcomeHandler` path
+documented in the [API guide](../../../README.md#money-path) so payment status
+and wallet settlement cannot diverge.
+
+Relevant implementation checks are `pnpm --filter api test` and the wallet or
+payment end-to-end specs under `apps/api/test/` (the e2e configuration requires
+Docker for PostgreSQL and RabbitMQ test containers).

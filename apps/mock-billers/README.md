@@ -4,7 +4,9 @@ This independent Express service simulates ElectroCo, AquaCo, TopUpNet, and the 
 
 ## Run
 
-From the repository root:
+Install workspace dependencies once from the repository root with
+`pnpm install --frozen-lockfile`. Then build and start the independent mock
+processes from that same root:
 
 ```sh
 pnpm --filter mock-billers build
@@ -75,4 +77,8 @@ curl -X POST localhost:4000/__control/reset -H "content-type: application/json" 
 
 ## Docker Compose
 
-`docker compose up --build` runs the mock listeners alongside the API. SQLite state is stored in the `mockdata` volume. The ElectroCo v2 contract and the remaining biller scenarios are exercised by the package's Vitest contract tests.
+`docker compose up --build` runs the mock listeners alongside the API. Compose
+stores SQLite state in the persistent `mockdata` volume at `/data/mock-billers.sqlite`;
+outside Compose, `DB_PATH` defaults to `./data/mock-billers.sqlite`. The ElectroCo
+v2 contract and other biller scenarios are exercised by this package's Vitest
+tests. The control API is loopback-bound by Compose and should stay private.

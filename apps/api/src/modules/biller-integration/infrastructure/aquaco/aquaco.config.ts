@@ -1,3 +1,5 @@
+import { mockBillerServiceUrl } from '../biller-service-url.js';
+
 export interface AquaCoConfig {
   readonly baseUrl: string;
   readonly timeoutMs: number;
@@ -12,7 +14,10 @@ export function readAquaCoConfig(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): AquaCoConfig {
   return {
-    baseUrl: readBaseUrl(env.AQUACO_BASE_URL),
+    baseUrl: readBaseUrl(
+      env.AQUACO_BASE_URL?.trim() ||
+        mockBillerServiceUrl(env.MOCK_BILLERS_URL, 'aquaco'),
+    ),
     timeoutMs: readTimeoutMs(env.AQUACO_TIMEOUT_MS),
   };
 }

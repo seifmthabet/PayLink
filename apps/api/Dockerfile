@@ -2,7 +2,7 @@ FROM node:24-slim
 
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable && corepack prepare pnpm@11.25.0 --activate
+RUN corepack enable && corepack prepare pnpm@12.26.0 --activate
 
 WORKDIR /app
 
@@ -28,5 +28,5 @@ RUN pnpm --filter @repo/shared-kernel build \
   && pnpm --filter api build
 
 WORKDIR /app/apps/api
-EXPOSE 3000
+EXPOSE 3000 8080
 CMD ["node", "dist/main"]

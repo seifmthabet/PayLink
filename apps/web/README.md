@@ -47,9 +47,13 @@ VITE_USE_MOCKS=false
 Then run the API and the web app:
 
 ```sh
-pnpm --filter @paylink/api dev
+pnpm --filter api dev
 pnpm --filter @paylink/web dev
 ```
+
+For a complete real-service demo with the database, broker, mock billers,
+migrations and worker, use the root README's `./scripts/demo-up.sh` path and
+open `http://localhost:8080` instead.
 
 `VITE_API_URL` must be the URL the **browser** can reach, not a container
 hostname. The API must allow the web origin (`http://localhost:5173` in dev,
@@ -170,12 +174,16 @@ locale can be added later.
 ```sh
 pnpm --filter @paylink/web lint
 pnpm --filter @paylink/web test
+pnpm --filter @paylink/web test:e2e
 pnpm --filter @paylink/web build
 ```
 
 Tests use MSW's Node server, one reset per test, and cover auth guards, money
 parsing, wallet, the full pay flow (including idempotency and a 202 payment),
-history/detail polling, support and admin screens.
+history/detail polling, support and admin screens. Playwright browser tests live
+in `e2e/`; by default they run the built web app with MSW enabled. Set
+`VITE_USE_MOCKS=false` and `VITE_API_URL` to exercise the UI against a running
+API.
 
 ## Known gaps
 
@@ -187,10 +195,11 @@ history/detail polling, support and admin screens.
 - Fee rules can edit fixed amounts and percentage rates; tiered rules are
   read-only in the UI.
 - Daily totals use a plain `<input type="date">`.
-- Payment history and detail rely on mock data for their richest states
-  (a 202 payment completing, refunds, the support ledger). The real API has no
-  inquiry/payment-creation controller yet, so the pay flow is demoed with MSW.
-- There is no automated browser E2E suite or visual-regression suite; the
-  manual script is in `docs/web-demo.md`.
+- The Playwright browser suite is present, but the default setup uses MSW and
+  does not verify every real-service integration path. Run it with
+  `VITE_USE_MOCKS=false` against the local stack for backend-connected browser
+  coverage.
+- There is no visual-regression suite. The root README documents the local demo
+  startup; no separate `docs/web-demo.md` guide is maintained.
 - Production has no runtime configuration: changing the API URL needs a
   rebuild because Vite inlines `VITE_API_URL`.

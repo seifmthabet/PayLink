@@ -1,3 +1,5 @@
+import { mockBillerServiceUrl } from '../biller-service-url.js';
+
 export interface NetCoConfig {
   readonly baseUrl: string;
   readonly timeoutMs: number;
@@ -22,7 +24,10 @@ export const DEFAULT_NETCO_TIME_ZONE = 'Africa/Cairo';
 export function readNetCoConfig(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): NetCoConfig {
-  const baseUrl = env.NETCO_BASE_URL?.trim() || DEFAULT_NETCO_BASE_URL;
+  const baseUrl =
+    env.NETCO_BASE_URL?.trim() ||
+    mockBillerServiceUrl(env.MOCK_BILLERS_URL, 'netco') ||
+    DEFAULT_NETCO_BASE_URL;
   let url: URL;
   try {
     url = new URL(baseUrl);
