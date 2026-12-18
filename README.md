@@ -37,27 +37,36 @@ Ensure the following tools are installed on your system:
 ```text
 PayLink/
 ├── apps/
-│   └── api/                  # NestJS backend application
-│       ├── drizzle/          # Drizzle SQL migrations and snapshots
-│       ├── src/              # Application source code
-│       │   ├── common/       # Auth, error filters, health check, pipes, swagger
-│       │   ├── config/       # Env validation and typed configuration
-│       │   ├── database/     # Shared database connection, lifecycle, and health port
-│       │   ├── messaging/    # Shared RabbitMQ / in-memory messaging ports & adapters
-│       │   ├── modules/      # Hexagonal feature modules (accounts-wallet, biller-catalog, outbox, payments)
-│       │   ├── app.module.ts # Composition root
-│       │   └── main.ts
-│       ├── test/             # Architecture and end-to-end test suites
-│       ├── Dockerfile        # Container build definition for API service
-│       ├── drizzle.config.ts # Drizzle ORM configuration
-│       └── package.json
+│   ├── api/                  # NestJS backend application
+│   │   ├── drizzle/          # Drizzle SQL migrations and snapshots
+│   │   ├── src/              # Application source code
+│   │   │   ├── common/       # Auth, error filters, health check, pipes, swagger
+│   │   │   ├── config/       # Env validation and typed configuration
+│   │   │   ├── database/     # Compatibility re-exports over @repo/database
+│   │   │   ├── messaging/    # Compatibility re-exports over @repo/messaging
+│   │   │   ├── modules/      # Hexagonal feature modules (accounts-wallet, biller-catalog, outbox, payments)
+│   │   │   ├── app.module.ts # Composition root
+│   │   │   └── main.ts
+│   │   ├── test/             # Architecture and end-to-end test suites
+│   │   ├── Dockerfile        # Container build definition for API service
+│   │   ├── drizzle.config.ts # Drizzle ORM configuration
+│   │   └── package.json
+│   ├── notifications-worker/ # Dedicated asynchronous SMS/push delivery worker
+│   │   ├── src/              # Worker composition root, consumer, retry publisher, health controller
+│   │   ├── test/             # Real PostgreSQL/RabbitMQ worker integration tests
+│   │   ├── Dockerfile        # Container build definition for the worker service
+│   │   └── package.json
+│   └── mock-billers/         # Local ElectroCo/AquaCo/TopUpNet/NetCo mock services
 ├── packages/
 │   ├── config/               # Shared TypeScript configuration
 │   ├── contracts/            # Shared payment, event, and adapter contracts
+│   ├── database/             # Shared PostgreSQL module, health checks, and config
+│   ├── messaging/            # Shared RabbitMQ client, topology, consumers, and in-memory ports
+│   ├── notifications/        # Shared notification domain, templates, retries, persistence, and stubs
 │   └── shared-kernel/        # Framework-agnostic Money, Clock, and domain error primitives
 ├── docs/                     # Requirements, ADRs, design diagrams, OpenAPI spec, prompt log
 ├── .env.example              # Template for environment configuration
-├── docker-compose.yaml       # Container definitions for api, db, and rabbitmq services
+├── docker-compose.yaml       # Container definitions for api, notifications-worker, db, rabbitmq, migrate, mock-billers, and web
 ├── package.json              # Root workspace package configuration
 ├── pnpm-workspace.yaml       # pnpm workspace definition
 └── turbo.json                # Turborepo task pipeline configuration
@@ -111,13 +120,36 @@ If you prefer to run services natively on the host:
 
 ## Docker Compose Services and Ports
 
-The `docker-compose.yaml` file configures three services:
+The `docker-compose.yaml` file configures these services:
 
-| Service    | Image / Build Context              | Port (Host:Container)          | Description                                                        |
-| ---------- | ---------------------------------- | ------------------------------ | ------------------------------------------------------------------ |
-| `api`      | Built from `./apps/api/Dockerfile` | `3000:3000`                    | NestJS application service (depends on `db` and `rabbitmq` health) |
-| `db`       | `postgres:18-alpine`               | `5432:5432`                    | PostgreSQL database with persistent volume and health check        |
-| `rabbitmq` | `rabbitmq:4-management-alpine`     | `5672:5672`, `15672:15672`     | RabbitMQ broker + management UI with persistent volume/healthcheck |
+| Service                | Image / Build Context                             | Port (Host:Container)      | Description                                                                                                  |
+| ---------------------- | ------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `api`                  | Built from `./apps/api/Dockerfile`                | `3000:3000`                | NestJS API (payments, outbox relay, auth, health); does not consume `notification.payment`                    |
+| `notifications-worker` | Built from `./apps/notifications-worker/Dockerfile` | Internal `3001` health only | Sole consumer of `notification.payment`; sends SMS/push stubs, routes retryable failures through TTL wait queues |
+| `migrate`              | Built from `./apps/api/Dockerfile`                | —                          | One-shot `pnpm db:migrate`; worker and API wait for successful completion                                     |
+| `db`                   | `postgres:18-alpine`                              | `5432:5432`                | PostgreSQL database with persistent volume and health check                                                   |
+| `rabbitmq`             | `rabbitmq:4-management-alpine`                     | `5672:5672`, `15672:15672` | RabbitMQ broker + management UI with persistent volume/healthcheck                                            |
+| `mock-billers`         | Built from `./apps/mock-billers/Dockerfile`       | `4000-4004`                | Local biller mock services and control API                                                                    |
+| `web`                  | Built from `./apps/web/Dockerfile`                 | `8080:80`                  | Static web frontend                                                                                           |
+
+## Notifications Worker
+
+`apps/notifications-worker` is a dedicated NestJS process extracted from the API so notification delivery failures can never affect payment or wallet state. It imports shared code from `@repo/notifications`, `@repo/messaging`, `@repo/database`, and `@repo/contracts`; it does not import runtime code from `apps/api`.
+
+- **Queue:** Consumes `notification.payment` (bound to `paylink.events` with `#`) as consumer `notifications-worker`, with manual ACK and configurable prefetch (`NOTIFICATIONS_PREFETCH`, default `5`).
+- **Retry policy:** Initial attempt plus `NOTIFICATIONS_MAX_RETRIES` retries (default `3`, so `4` total attempts). Retryable failures are persisted as `failed` and published with publisher confirms to stage wait queues `notification.payment.wait.<stage>.<delayMs>` (defaults `60000,300000,900000` ms via `NOTIFICATIONS_RETRY_DELAYS_MS`). Queue-level `x-message-ttl` dead-letters expired messages back to `notification.payment` with `x-notification-retry-count` set to the retry stage.
+- **Failure classification:** The failed `NotificationDeliveryResult` carries `retryable: boolean`. Permanent failures bypass wait queues and mark the notification `undelivered` immediately. Retryable failures are marked `undelivered` after attempt 4; the final message is ACKed with no new wait-queue message. Invalid messages or retry headers route to `notification.payment.dlq`.
+- **Idempotency:** Notification rows and append-only `notification_attempts` are the authority. Row locks (`SELECT ... FOR UPDATE`) serialize concurrent delivery for the same notification, and terminal `sent`/`undelivered` rows are never overwritten. The worker deliberately does not use `messaging.processed_messages` because retries reuse the same `messageId`; at-least-once delivery is preserved and exactly-once is not claimed.
+- **Health:** `GET /health` on the worker's internal port (`NOTIFICATIONS_WORKER_PORT`, default `3001`) reports PostgreSQL and RabbitMQ status with `200`/`503`. Compose healthchecks the worker internally; no host port is published.
+- **Environment:** `DATABASE_URL` and `RABBITMQ_URL` are required in production (Compose supplies `db`/`rabbitmq` service hostnames), with `NOTIFICATIONS_WORKER_PORT`, `NOTIFICATIONS_PREFETCH`, `NOTIFICATIONS_MAX_RETRIES`, `NOTIFICATIONS_RETRY_DELAYS_MS`, `NOTIFICATIONS_SMS_ALWAYS_FAIL`, and `NOTIFICATIONS_SMS_FAILURE_MODE=retryable|permanent`. See `.env.example`.
+
+## Troubleshooting and Verification
+
+- **Worker health (Compose internal):** `docker compose exec notifications-worker node -e "fetch('http://127.0.0.1:3001/health').then((r)=>r.text()).then(console.log)"`
+- **RabbitMQ topology/queues:** `docker compose exec rabbitmq rabbitmqctl list_queues name messages consumers` should show `notification.payment` with one consumer and the declared `notification.payment.wait.<stage>.<delayMs>` queues.
+- **Notification state:** query `notifications.notifications` (`status`, `attempts`, `sent_at`) and `notifications.notification_attempts` (`attempt_number`, `status`, `error_code`, `provider_message_id`) in PostgreSQL.
+- **Tests:** `pnpm --filter api test`, `pnpm --filter notifications-worker test`, `pnpm --filter notifications-worker test:e2e` (requires Docker for Testcontainers), `pnpm check-types`, `pnpm lint`, and `pnpm build`.
+- **Deterministic failure checks:** set `NOTIFICATIONS_SMS_ALWAYS_FAIL=true` and `NOTIFICATIONS_SMS_FAILURE_MODE=retryable` (or `permanent`) and restart the worker to observe retry exhaustion or immediate `undelivered` without changing payment state.
 
 ## Available API Endpoints
 
@@ -141,7 +173,7 @@ The database configuration in this project consists of:
 
 ## Messaging Configuration (RabbitMQ)
 
-The RabbitMQ integration in `apps/api/src/messaging` consists of:
+The shared RabbitMQ integration in `packages/messaging` (with API compatibility re-exports in `apps/api/src/messaging`) consists of:
 
 - **Broker:** RabbitMQ 4 (`rabbitmq:4-management-alpine`)
 - **Host Ports:** `5672` (AMQP) and `15672` (Management UI)
@@ -149,11 +181,12 @@ The RabbitMQ integration in `apps/api/src/messaging` consists of:
 - **Health Check:** Monitored using `rabbitmq-diagnostics -q ping` in Compose and checked via AMQP in `GET /health`
 - **Topology (declared automatically at startup):**
   - Exchanges: `paylink.events` (`topic`), `paylink.jobs` (`direct`), and `paylink.dlx` (`direct`)
-  - Queues: `notification.payment` (bound to `paylink.events`) and `payment.requery` (bound to `paylink.jobs`)
+  - Queues: `notification.payment` (bound to `paylink.events` with `#`) and `payment.requery` (bound to `paylink.jobs`)
   - Dead Letter Queues: `notification.payment.dlq` and `payment.requery.dlq` (bound to `paylink.dlx`)
+  - Notification Retry Wait Queues: durable `notification.payment.wait.<stage>.<delayMs>` queues with `x-message-ttl` and default-exchange dead-lettering back to `notification.payment`
   - Delayed Jobs: `RabbitMqJobScheduler` routes delayed jobs through per-delay TTL queues (`<queue>.delay.<delayMs>`) that dead-letter into `paylink.jobs` upon TTL expiration
-- **Driver Selection:** Uses `RabbitMqEventPublisher`, `RabbitMqJobScheduler`, and `RabbitMqMessageConsumer` when `RABBITMQ_URL` is set, and falls back to in-memory implementations when `RABBITMQ_URL` is omitted
-- **Transactional Outbox & Idempotent Consumers:** `src/modules/outbox` persists domain events in `messaging.outbox_messages` inside the caller's database transaction (`OUTBOX_WRITER`) and relays committed rows through `EVENT_PUBLISHER` using `FOR UPDATE SKIP LOCKED` when RabbitMQ is enabled. Consumers subscribe via `MESSAGE_CONSUMER` on dedicated consumer channels with `prefetch` (`RABBITMQ_PREFETCH`, default `10`) and manual ACKs, validate incoming `Envelope` payloads, atomically record `(consumer_name, message_id)` in `messaging.processed_messages` (`PROCESSED_MESSAGE_STORE`) within the same PostgreSQL transaction, apply bounded delayed retries (`<queue>.retry.delay.<ms>`), and route malformed or exhausted messages (`requeue=false`) to `.dlq` queues.
+- **Driver Selection:** Uses `RabbitMqEventPublisher`, `RabbitMqJobScheduler`, and `RabbitMqMessageConsumer` when `RABBITMQ_URL` is set, and falls back to in-memory implementations in the API when `RABBITMQ_URL` is omitted (the dedicated worker requires `RABBITMQ_URL`)
+- **Transactional Outbox & Idempotent Consumers:** `src/modules/outbox` persists domain events in `messaging.outbox_messages` inside the caller's database transaction (`OUTBOX_WRITER`) and relays committed rows through `EVENT_PUBLISHER` using `FOR UPDATE SKIP LOCKED` when RabbitMQ is enabled. Consumers subscribe via `MESSAGE_CONSUMER` on dedicated consumer channels with `prefetch` (`RABBITMQ_PREFETCH`, default `10`) and manual ACKs, validate incoming `Envelope` payloads, atomically record `(consumer_name, message_id)` in `messaging.processed_messages` (`PROCESSED_MESSAGE_STORE`) within the same PostgreSQL transaction, apply bounded delayed retries (`<queue>.retry.delay.<ms>`), and route malformed or exhausted messages (`requeue=false`) to `.dlq` queues. The notifications worker intentionally uses notification/attempt table state instead of `processed_messages` for idempotency because retry messages keep the original `messageId`.
 
 ## How to Stop the Application
 

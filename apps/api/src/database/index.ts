@@ -1,12 +1,13 @@
-export { DatabaseModule } from './database.module.js';
 export {
+  DatabaseModule,
   DATABASE_CONNECTION,
   DATABASE_POOL,
-  type Database,
-  type DatabaseExecutor,
-} from './database-connection.js';
-export {
   DATABASE_HEALTH,
   PostgresDatabaseHealth,
+  databaseConfig,
+  type Database,
+  type DatabaseExecutor,
   type DatabaseHealth,
-} from './database.health.js';
+  type DatabaseConfig,
+  type HealthCheckStatus,
+} from '@repo/database';

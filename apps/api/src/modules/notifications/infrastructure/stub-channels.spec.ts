@@ -72,6 +72,7 @@ describe('notification channel stubs', () => {
         errorCode: 'SMS_STUB_ALWAYS_FAIL',
         errorMessage: 'SMS stub is configured to always fail',
         failedAt: new Date('2026-12-09T12:00:00.000Z'),
+        retryable: true,
       },
       {
         status: 'failed',
@@ -79,10 +80,32 @@ describe('notification channel stubs', () => {
         errorCode: 'SMS_STUB_ALWAYS_FAIL',
         errorMessage: 'SMS stub is configured to always fail',
         failedAt: new Date('2026-12-09T12:00:00.000Z'),
+        retryable: true,
       },
     ]);
     expect(adapter.getRecordedDeliveries()).toEqual([]);
     expect(adapter.getRecordedAttempts()).toHaveLength(2);
+  });
+
+  it('can return a permanent SMS failure when smsFailureMode is permanent', async () => {
+    const adapter = new StubSmsChannelAdapter(
+      { smsAlwaysFail: true, smsFailureMode: 'permanent' },
+      fixedClock(),
+    );
+
+    const result = await adapter.send({
+      recipientId: 'cust-1',
+      message: 'First message',
+    });
+
+    expect(result).toEqual({
+      status: 'failed',
+      channel: 'sms',
+      errorCode: 'SMS_INVALID_RECIPIENT',
+      errorMessage: 'SMS recipient is invalid or unreachable',
+      failedAt: new Date('2026-12-09T12:00:00.000Z'),
+      retryable: false,
+    });
   });
 
   it('sends email notifications deterministically via StubEmailChannelAdapter', async () => {

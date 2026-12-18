@@ -24,3 +24,4 @@
 | [0020](./0020-payment-timeout-unknown-and-provisional-idempotency.md) | Payment timeout as UNKNOWN with held funds and provisional idempotency | Accepted |
 | [0021](./0021-agent-payment-on-behalf-of-customer.md) | Agent pays on behalf of a customer | Accepted |
 | [0022](./0022-safe-biller-refusal-refunded-outcome.md) | Safe biller refusal mapping and atomic REFUNDED outcome | Accepted |
+| [0023](./0023-notifications-worker-extraction-and-retries.md) | Dedicated notifications-worker, wait-queue retries, error classification, and idempotency | Accepted |

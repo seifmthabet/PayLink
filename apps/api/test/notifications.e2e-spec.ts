@@ -6,23 +6,25 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { eq } from 'drizzle-orm';
 import type { App } from 'supertest/types.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { databaseConfig } from '../src/config/index.js';
-import { DATABASE_CONNECTION, DatabaseModule, type Database } from '../src/database/index.js';
+import {
+  DATABASE_CONNECTION,
+  DatabaseModule,
+  databaseConfig,
+  type Database,
+} from '@repo/database';
 import {
   EMAIL_NOTIFICATION_CHANNEL,
   NOTIFICATION_REPOSITORY,
-  NotificationsModule,
   PUSH_NOTIFICATION_CHANNEL,
   SMS_NOTIFICATION_CHANNEL,
+  notificationAttempts,
+  notifications,
   type EmailNotificationChannel,
   type NotificationRepository,
   type PushNotificationChannel,
   type SmsNotificationChannel,
-} from '../src/modules/notifications/index.js';
-import {
-  notificationAttempts,
-  notifications,
-} from '../src/modules/notifications/infrastructure/notifications.schema.js';
+} from '@repo/notifications';
+import { NotificationsModule } from '../src/modules/notifications/index.js';
 import {
   startPostgresTestDatabase,
   type StartedPostgresTestDatabase,
@@ -271,6 +273,7 @@ describe('Notifications infrastructure (PostgreSQL)', () => {
         status: 'failed',
         channel: 'sms',
         errorCode: 'SMS_STUB_ALWAYS_FAIL',
+        retryable: true,
       });
     } finally {
       await failingApp.close();

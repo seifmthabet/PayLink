@@ -3,7 +3,18 @@ export { Money } from './money/money';
 export type { Clock } from './clock/clock';
 export { SystemClock } from './clock/system-clock';
 
-export { DomainError } from './errors/domain-error';
+export {
+  ConflictDomainError,
+  DomainError,
+  type DomainErrorOptions,
+  DomainValidationError,
+  EntityNotFoundError,
+  ExternalGatewayError,
+  ForbiddenDomainError,
+  RateLimitExceededError,
+  UnauthorizedDomainError,
+  type DomainErrorKind,
+} from './errors/domain-errors';
 export {
   CurrencyMismatchError,
   InvalidCurrencyError,
