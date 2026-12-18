@@ -1,0 +1,34 @@
+flowchart TD
+    A["Message consumed from notification.payment<br/>x-notification-retry-count absent/blank/0"] --> B["Validate envelope, payload, and retry header"]
+    B -->|invalid| DLQ["nack(requeue=false) -> notification.payment.dlq"]
+    B --> C["Create or load notification row per channel<br/>attempts = 0, status = pending"]
+    C --> D["Lock row FOR UPDATE; attempt = attempts + 1"]
+    D --> E["Initial SMS attempt (attempt 1)"]
+    E -->|success| SENT["status = sent, sent_at + providerMessageId<br/>ACK message"]
+    E -->|permanent failure| UND["status = undelivered<br/>failed attempt recorded<br/>no wait queue, ACK message"]
+    E -->|retryable failure| F1["attempts = 1, status = failed<br/>publish stage 1 wait queue (confirm)"]
+    F1 --> W1["notification.payment.wait.1.delay1<br/>TTL expires -> DLX default exchange -> notification.payment"]
+    W1 --> R1["Retry 1 consumed: header = 1, attempt 2"]
+    R1 --> E1["SMS attempt 2"]
+    E1 -->|success| SENT
+    E1 -->|permanent failure| UND
+    E1 -->|retryable failure| F2["attempts = 2, status = failed<br/>publish stage 2 wait queue (confirm)"]
+    F2 --> W2["notification.payment.wait.2.delay2<br/>TTL expires -> notification.payment"]
+    W2 --> R2["Retry 2 consumed: header = 2, attempt 3"]
+    R2 --> E2["SMS attempt 3"]
+    E2 -->|success| SENT
+    E2 -->|permanent failure| UND
+    E2 -->|retryable failure| F3["attempts = 3, status = failed<br/>publish stage 3 wait queue (confirm)"]
+    F3 --> W3["notification.payment.wait.3.delay3<br/>TTL expires -> notification.payment"]
+    W3 --> R3["Retry 3 consumed: header = 3, attempt 4"]
+    R3 --> E3["SMS attempt 4"]
+    E3 -->|success| SENT
+    E3 -->|permanent failure| UND
+    E3 -->|retryable failure| EX["attempts = 4, status = undelivered<br/>retry exhausted, no wait message<br/>ACK message"]
+    SENT --> ACK["ACK original message after DB commit / publish confirm"]
+    UND --> ACK
+    EX --> ACK
+
+    DUP["Duplicate/stale redelivery<br/>attempts already persisted or terminal"] --> CHECK{"Terminal or attempts >= header + 1?"}
+    CHECK -->|terminal| SKIP["Do not call provider or overwrite<br/>ACK message"]
+    CHECK -->|non-terminal failed| RECON["Reconcile latest failed attempt<br/>publish missing wait stage (confirm), ACK"]

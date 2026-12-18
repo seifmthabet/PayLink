@@ -1,0 +1,35 @@
+sequenceDiagram
+    autonumber
+    participant Client
+    participant API as API Payment Flow
+    participant DB as PostgreSQL
+    participant Relay as OutboxRelay (API process)
+    participant MQ as RabbitMQ
+    participant Worker as notifications-worker
+    participant SMS as SMS/Push channel stubs
+
+    Client->>API: Payment request (normal flow)
+    API->>DB: Payment outcome transaction: payment COMPLETED + settlement + audit + outbox payment.completed
+    DB-->>API: COMMIT (outbox row durable)
+    API-->>Client: COMPLETED response
+
+    loop Outbox polling (FOR UPDATE SKIP LOCKED)
+        Relay->>DB: claim pending outbox row
+        Relay->>MQ: publish envelope to paylink.events (routing key payment.completed, confirm)
+        MQ->>MQ: persist in durable notification.payment
+        Relay->>DB: mark outbox published
+    end
+
+    MQ-->>Worker: deliver message from notification.payment
+    Worker->>Worker: validate envelope, payload schema, x-notification-retry-count
+    Worker->>DB: create/load notification row(s) per (messageId, channel) as pending
+    Worker->>DB: lock row FOR UPDATE and read attempts
+    Worker->>SMS: send(notificationId, attemptNumber, idempotencyKey)
+    SMS-->>Worker: sent or failed(retryable, errorCode)
+    Worker->>DB: persist attempt + status atomically
+    alt retryable failure before attempt 4
+        Worker->>MQ: publish to notification.payment.wait.<stage>.<delayMs> (confirm)
+        Worker->>MQ: ACK original message after confirm
+    else success, permanent failure, or exhausted attempt 4
+        Worker->>MQ: ACK original message after DB commit (no wait message)
+    end

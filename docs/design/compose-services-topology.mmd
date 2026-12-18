@@ -1,0 +1,26 @@
+flowchart LR
+    subgraph Compose["docker-compose.yaml (default network)"]
+        migrate["migrate<br/>apps/api/Dockerfile<br/>pnpm db:migrate"]
+        api["api<br/>apps/api/Dockerfile<br/>port 3000<br/>HTTP + payment/orchestration + outbox relay"]
+        worker["notifications-worker<br/>apps/notifications-worker/Dockerfile<br/>port 3001 internal health<br/>notification consumer + retry publisher"]
+        db[("db: postgres:18-alpine<br/>volume db-data<br/>healthcheck pg_isready")]
+        rabbit[("rabbitmq: rabbitmq:4-management-alpine<br/>5672 / 15672<br/>volume rabbitmq-data<br/>healthcheck diagnostics ping")]
+        mock["mock-billers<br/>apps/mock-billers/Dockerfile<br/>4000-4004"]
+        web["web<br/>apps/web/Dockerfile<br/>port 8080"]
+    end
+
+    migrate -->|depends_on healthy| db
+    migrate -->|depends_on healthy| rabbit
+    api -->|depends_on healthy| db
+    api -->|depends_on healthy| rabbit
+    api -->|depends_on completed| migrate
+    api -->|depends_on healthy| mock
+    worker -->|depends_on healthy| db
+    worker -->|depends_on healthy| rabbit
+    worker -->|depends_on completed| migrate
+    web -->|depends_on| api
+    api -->|publishes payment events| rabbit
+    api -->|SQL| db
+    worker -->|consumes notification.payment / wait queues| rabbit
+    worker -->|notifications schema SQL| db
+    api -->|HTTP biller calls| mock
