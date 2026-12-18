@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import type { UserEvent } from '@testing-library/user-event'
 import type { Payment } from '../api/types'
 import { en } from '../i18n/en'
-import { db, walletFor } from '../mocks/db'
+import { db } from '../mocks/db'
 import { ok } from '../mocks/http'
 import { server } from '../test/server'
 import { authenticateAs } from '../test/auth'
@@ -14,8 +14,6 @@ import { renderApp } from '../test/render'
 
 const strings = en.pages.pay
 const outcome = strings.outcome
-const CUSTOMER_ID = '11111111-1111-4111-8111-111111111111'
-const AGENT_ID = '22222222-2222-4222-8222-222222222222'
 
 function paymentRequests(spy: MockInstance<typeof fetch>): Request[] {
   return spy.mock.calls
@@ -700,10 +698,7 @@ describe('PayPage', () => {
     ).toBeInTheDocument()
   })
 
-  it('requires customer lookup before agent pay-on-behalf, calls /v1/agent/payments with customerId & Idempotency-Key, and displays commission', async () => {
-    const user = userEvent.setup()
-    const fetchSpy = vi.spyOn(globalThis, 'fetch')
-
+  it('shows customer lookup as under development for agent pay-on-behalf and hides payment steps', async () => {
     await authenticateAs('agent@example.com')
     renderApp(['/pay'])
 
@@ -714,90 +709,16 @@ describe('PayPage', () => {
       screen.getByText(en.pages.agent.noCustomerSelectedTitle),
     ).toBeInTheDocument()
     expect(
+      screen.getByRole('heading', { name: en.pages.agent.lookupTitle }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(en.common.underDevelopment.badge),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByLabelText(en.pages.agent.identifierLabel),
+    ).not.toBeInTheDocument()
+    expect(
       screen.queryByRole('radio', { name: /ElectroCo/ }),
     ).not.toBeInTheDocument()
-
-    // Look up customer by phone number
-    await user.type(
-      screen.getByLabelText(en.pages.agent.identifierLabel),
-      '+201012345678',
-    )
-    await user.click(
-      screen.getByRole('button', { name: en.pages.agent.search }),
-    )
-
-    expect(await screen.findByText('Mona Hassan')).toBeInTheDocument()
-    expect(screen.getByText('•••••678')).toBeInTheDocument()
-    // Ensure input cleared / masked result only in customer card
-    await user.click(
-      screen.getByRole('button', { name: en.pages.agent.selectCustomer }),
-    )
-
-    // Complete biller + details
-    await reachReview(user)
-
-    expect(screen.queryByText('+201012345678')).not.toBeInTheDocument()
-    const review = screen.getByRole('heading', { name: strings.reviewTitle })
-      .closest('section')!
-    expect(within(review).getByText('Mona Hassan')).toBeInTheDocument()
-    expect(within(review).getByText(/\(•••••678\)/)).toBeInTheDocument()
-    // Does not leak agent wallet balance (EGP 1,250.00) as customer's balance
-    expect(screen.queryByText('EGP 1,250.00')).not.toBeInTheDocument()
-    expect(screen.getByText(strings.agentWalletDebitNote)).toBeInTheDocument()
-
-    await payAndWait(user, outcome.completedTitle)
-
-    expect(screen.getByText(strings.commission)).toBeInTheDocument()
-    expect(screen.getByText('EGP 2.50')).toBeInTheDocument()
-    expect(screen.getByText(/\(•••••678\)/)).toBeInTheDocument()
-
-    const requests = paymentRequests(fetchSpy)
-    expect(requests).toHaveLength(1)
-    expect(new URL(requests[0].url).pathname).toBe('/v1/agent/payments')
-    expect(requests[0].headers.get('idempotency-key')).toBeTruthy()
-    expect(db.payments[0]).toMatchObject({
-      customerId: CUSTOMER_ID,
-      agentId: AGENT_ID,
-      commission: '2.50',
-      status: 'COMPLETED',
-    })
-
-    // Customer wallet debited 185.00 (350.00 -> 165.00); Agent wallet credited commission 2.50 (1250.00 -> 1252.50)
-    expect(walletFor(CUSTOMER_ID)?.availableBalance).toBe('165.00')
-    expect(walletFor(AGENT_ID)?.availableBalance).toBe('1252.50')
-  })
-
-  it('rejects agent pay-on-behalf when customer account is blocked without charging', async () => {
-    const user = userEvent.setup()
-    const customerAccount = db.accounts.find(
-      (entry) => entry.user.id === CUSTOMER_ID,
-    )
-    if (customerAccount) {
-      customerAccount.user.status = 'blocked'
-    }
-
-    await authenticateAs('agent@example.com')
-    renderApp(['/pay'])
-
-    await user.type(
-      await screen.findByLabelText(en.pages.agent.identifierLabel),
-      'CUST-1001',
-    )
-    await user.click(
-      screen.getByRole('button', { name: en.pages.agent.search }),
-    )
-    expect(
-      await screen.findByText(en.pages.agent.blockedWarningTitle),
-    ).toBeInTheDocument()
-
-    await user.click(
-      screen.getByRole('button', { name: en.pages.agent.selectCustomer }),
-    )
-    await reachReview(user)
-    await payAndWait(user, outcome.rejectedTitle)
-
-    expect(screen.getByText(en.errors.paymentBlocked)).toBeInTheDocument()
-    expect(walletFor(CUSTOMER_ID)?.availableBalance).toBe('350.00')
-    expect(walletFor(AGENT_ID)?.availableBalance).toBe('1250.00')
   })
 })

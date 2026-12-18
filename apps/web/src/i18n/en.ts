@@ -110,6 +110,12 @@ export const en = {
     requestIdLabel: 'Request ID',
   },
   common: {
+    underDevelopment: {
+      badge: 'Under development',
+      title: 'Under development',
+      description:
+        'This feature is not available yet. It needs backend endpoints that do not exist.',
+    },
     loading: 'Loading',
     retry: 'Try again',
     dismiss: 'Dismiss',
@@ -433,6 +439,8 @@ export const en = {
       notificationsTitle: 'Notifications',
       refund: {
         action: 'Request refund',
+        underDevelopment:
+          'Refund requests are under development. You cannot request a refund yet.',
         dialogTitle: 'Request a refund',
         dialogDescription:
           'Submit a refund request for this completed payment. Support reviews each request.',

@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { HttpResponse, http } from 'msw'
+import { http } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import { en } from '../i18n/en'
 import { db } from '../mocks/db'
@@ -216,95 +216,33 @@ describe('PaymentDetailPage', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('allows a customer to request a refund for a COMPLETED payment with 3-500 char validation and confirmation', async () => {
-    const user = userEvent.setup()
+  it('shows refund request as under development for a completed customer payment without calling refund APIs', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
     await authenticateAs('customer@example.com')
     renderApp(['/payments/PL-2026-00000042'])
 
-    const requestBtn = await screen.findByRole('button', {
-      name: strings.refund.action,
-    })
-    await user.click(requestBtn)
-
-    const dialog = await screen.findByRole('dialog', {
-      name: strings.refund.dialogTitle,
-    })
-    const reasonInput = within(dialog).getByLabelText(
-      strings.refund.reasonLabel,
-    )
-
-    // Too short (< 3 chars)
-    await user.type(reasonInput, 'ab')
-    await user.click(
-      within(dialog).getByRole('button', {
-        name: strings.refund.continueButton,
-      }),
-    )
     expect(
-      within(dialog).getByText(strings.refund.reasonLengthError),
-    ).toBeInTheDocument()
-
-    // Too long (> 500 chars)
-    await user.clear(reasonInput)
-    await user.type(reasonInput, 'x'.repeat(501))
-    await user.click(
-      within(dialog).getByRole('button', {
-        name: strings.refund.continueButton,
-      }),
-    )
-    expect(
-      within(dialog).getByText(strings.refund.reasonLengthError),
-    ).toBeInTheDocument()
-
-    // Valid reason -> confirmation step -> submit
-    await user.clear(reasonInput)
-    await user.type(reasonInput, 'Duplicate charge for meter')
-    expect(
-      within(dialog).getByText(strings.refund.characterCount(26)),
-    ).toBeInTheDocument()
-
-    await user.click(
-      within(dialog).getByRole('button', {
-        name: strings.refund.continueButton,
-      }),
-    )
-
-    expect(
-      within(dialog).getByRole('heading', {
-        name: strings.refund.confirmTitle,
-      }),
-    ).toBeInTheDocument()
-    expect(
-      within(dialog).getByText('Duplicate charge for meter'),
-    ).toBeInTheDocument()
-
-    await user.click(
-      within(dialog).getByRole('button', {
-        name: strings.refund.confirmButton,
-      }),
-    )
-
-    expect(
-      await screen.findByText(strings.refund.submittedToast),
-    ).toBeInTheDocument()
-    expect(
-      await screen.findByText(strings.refund.statusNote.pending),
+      await screen.findByText(strings.refund.underDevelopment),
     ).toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: strings.refund.action }),
     ).not.toBeInTheDocument()
-    expect(
-      screen.getByRole('link', { name: strings.refund.viewAll }),
-    ).toHaveAttribute('href', '/refunds')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    const refundCalls = fetchSpy.mock.calls
+      .map(([input]) => input)
+      .filter((input): input is Request => input instanceof Request)
+      .filter((request) => new URL(request.url).pathname.includes('refund'))
+    expect(refundCalls).toHaveLength(0)
   })
 
-  it('hides the refund action for non-COMPLETED payments and for agent users', async () => {
+  it('hides the refund notice for non-completed payments and for agent users', async () => {
     await authenticateAs('customer@example.com')
     const { unmount } = renderApp(['/payments/PL-2026-00000043'])
 
     await screen.findByRole('heading', { name: /Payment PL-2026-00000043/ })
     expect(
-      screen.queryByRole('button', { name: strings.refund.action }),
+      screen.queryByText(strings.refund.underDevelopment),
     ).not.toBeInTheDocument()
     unmount()
 
@@ -320,89 +258,7 @@ describe('PaymentDetailPage', () => {
     await screen.findByRole('heading', { name: /Payment PL-2026-00000042/ })
     expect(await screen.findByText('EGP 215.00')).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: strings.refund.action }),
+      screen.queryByText(strings.refund.underDevelopment),
     ).not.toBeInTheDocument()
-  })
-
-  it('handles duplicate refund 409 conflict and server 422 field validation errors', async () => {
-    const user = userEvent.setup()
-    let mode: 'validation' | 'duplicate' = 'validation'
-
-    server.use(
-      http.post('*/v1/payments/:reference/refund-requests', () => {
-        if (mode === 'validation') {
-          return HttpResponse.json(
-            {
-              code: 'VALIDATION_ERROR',
-              message: 'Validation failed',
-              requestId: 'req-rf-422',
-              errors: [
-                {
-                  field: 'reason',
-                  message: 'Provide more detail about the bill issue.',
-                },
-              ],
-            },
-            { status: 422 },
-          )
-        }
-        return HttpResponse.json(
-          {
-            code: 'REFUND_NOT_ALLOWED',
-            message: 'An open refund request already exists.',
-            requestId: 'req-rf-409',
-          },
-          { status: 409 },
-        )
-      }),
-    )
-
-    await authenticateAs('customer@example.com')
-    renderApp(['/payments/PL-2026-00000042'])
-
-    await user.click(
-      await screen.findByRole('button', { name: strings.refund.action }),
-    )
-    const dialog = await screen.findByRole('dialog', {
-      name: strings.refund.dialogTitle,
-    })
-    await user.type(
-      within(dialog).getByLabelText(strings.refund.reasonLabel),
-      'Valid reason',
-    )
-    await user.click(
-      within(dialog).getByRole('button', {
-        name: strings.refund.continueButton,
-      }),
-    )
-    await user.click(
-      within(dialog).getByRole('button', {
-        name: strings.refund.confirmButton,
-      }),
-    )
-
-    expect(
-      await within(dialog).findByText(
-        'Provide more detail about the bill issue.',
-      ),
-    ).toBeInTheDocument()
-    expect(within(dialog).getByText(/req-rf-422/)).toBeInTheDocument()
-
-    mode = 'duplicate'
-    await user.click(
-      within(dialog).getByRole('button', {
-        name: strings.refund.continueButton,
-      }),
-    )
-    await user.click(
-      within(dialog).getByRole('button', {
-        name: strings.refund.confirmButton,
-      }),
-    )
-
-    expect(
-      await within(dialog).findByText(en.errors.refundNotAllowed),
-    ).toBeInTheDocument()
-    expect(within(dialog).getByText(/req-rf-409/)).toBeInTheDocument()
   })
 })

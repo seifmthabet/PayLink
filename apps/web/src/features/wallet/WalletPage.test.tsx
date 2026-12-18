@@ -577,10 +577,9 @@ describe('WalletPage', () => {
     expect(screen.getByText(CUSTOMER_ID)).toBeInTheDocument()
   })
 
-  it('connects inline customer lookup in agent cash top-up to the selected customer', async () => {
+  it('shows inline customer lookup as under development in agent cash top-up while keeping manual customer ID entry', async () => {
     const user = userEvent.setup()
     let submittedBody: Record<string, unknown> | null = null
-    const originalFetch = globalThis.fetch
 
     server.use(
       http.post('*/v1/wallet/top-ups', async ({ request }) => {
@@ -599,7 +598,6 @@ describe('WalletPage', () => {
       }),
     )
 
-    expect(originalFetch).toBeDefined()
     await authenticateAs('agent@example.com')
     renderApp(['/wallet'])
 
@@ -609,24 +607,17 @@ describe('WalletPage', () => {
       screen.getByRole('button', { name: en.pages.agent.lookupTitle }),
     )
 
-    await user.type(
-      screen.getByLabelText(en.pages.agent.identifierLabel),
-      'CUST-1001',
-    )
-    await user.click(
-      screen.getByRole('button', { name: en.pages.agent.search }),
-    )
+    expect(
+      screen.getByRole('heading', { name: en.pages.agent.lookupTitle }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(en.common.underDevelopment.badge),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByLabelText(en.pages.agent.identifierLabel),
+    ).not.toBeInTheDocument()
 
-    expect(await screen.findByText('Mona Hassan')).toBeInTheDocument()
-    expect(screen.getByText('•••••678')).toBeInTheDocument()
-    expect(screen.queryByText('+201012345678')).not.toBeInTheDocument()
-
-    await user.click(
-      screen.getByRole('button', { name: en.pages.agent.selectCustomer }),
-    )
-
-    expect(screen.getByLabelText(strings.customerId)).toHaveValue(CUSTOMER_ID)
-
+    await user.type(screen.getByLabelText(strings.customerId), CUSTOMER_ID)
     await user.type(screen.getByLabelText(strings.amount), '80')
     await user.click(screen.getByRole('button', { name: strings.submit }))
 
