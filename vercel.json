@@ -1,0 +1,92 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "api": {
+      "root": ".",
+      "runtime": "container",
+      "entrypoint": "apps/api/Dockerfile",
+      "bindings": [
+        {
+          "type": "service",
+          "service": "mock-billers",
+          "format": "url",
+          "env": "MOCK_BILLERS_URL"
+        }
+      ]
+    },
+    "mock-billers": {
+      "root": ".",
+      "runtime": "container",
+      "entrypoint": "apps/mock-billers/Dockerfile",
+      "bindings": [
+        {
+          "type": "service",
+          "service": "api",
+          "format": "url",
+          "env": "PAYLINK_API_URL"
+        }
+      ]
+    },
+    "web": {
+      "root": "apps/web",
+      "framework": "vite"
+    }
+  },
+  "daemons": {
+    "notifications-worker": {
+      "root": ".",
+      "entrypoint": "apps/notifications-worker/Dockerfile",
+      "instances": {
+        "fra1": 1
+      },
+      "livenessProbe": {
+        "httpGet": {
+          "port": 3001,
+          "path": "/health"
+        },
+        "initialDelaySeconds": 15,
+        "periodSeconds": 30,
+        "timeoutSeconds": 5,
+        "failureThreshold": 3
+      }
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/v1/(.*)",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/health",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/docs",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/docs/(.*)",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/docs-json",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "web"
+      }
+    }
+  ]
+}

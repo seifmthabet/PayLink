@@ -1,3 +1,5 @@
+import { mockBillerServiceUrl } from '../biller-service-url.js';
+
 /** Where ElectroCo is and how long PayLink waits for it (decision D2-082). */
 export interface ElectroCoConfig {
   /** Base URL without a trailing slash, for example http://mock-billers:4001. */
@@ -37,7 +39,10 @@ export function readElectroCoConfig(
   }
 
   const base = {
-    baseUrl: readBaseUrl(env.ELECTROCO_BASE_URL),
+    baseUrl: readBaseUrl(
+      env.ELECTROCO_BASE_URL?.trim() ||
+        mockBillerServiceUrl(env.MOCK_BILLERS_URL, 'electroco'),
+    ),
     timeoutMs: readTimeoutMs(env.ELECTROCO_TIMEOUT_MS),
     apiVersion,
   } as const;

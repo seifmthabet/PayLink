@@ -231,3 +231,5 @@ deployment fails. To deploy from a persistent team machine, run
 the previous recorded release. The GitHub deployment workflow is manually
 triggered and runs on a temporary hosted runner, so it is not an automatic
 persistent deployment from `main`.
+
+For the Vercel multi-service draft, see [Vercel deployment notes](docs/vercel-deployment.md).

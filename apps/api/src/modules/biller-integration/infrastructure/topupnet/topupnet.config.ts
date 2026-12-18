@@ -1,3 +1,5 @@
+import { mockBillerServiceUrl } from '../biller-service-url.js';
+
 export interface TopUpNetConfig {
   readonly baseUrl: string;
   readonly callbackUrl: string;
@@ -23,7 +25,8 @@ export function readTopUpNetConfig(
 ): TopUpNetConfig {
   return {
     baseUrl: readHttpUrl(
-      env.TOPUPNET_BASE_URL,
+      env.TOPUPNET_BASE_URL?.trim() ||
+        mockBillerServiceUrl(env.MOCK_BILLERS_URL, 'topupnet'),
       DEFAULT_TOPUPNET_BASE_URL,
       'TOPUPNET_BASE_URL',
     ),

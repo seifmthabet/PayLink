@@ -64,6 +64,10 @@ export function createTopUpNetRouter(ctx: Context): Router {
           );
         return;
       }
+      const apiServiceUrl = process.env.PAYLINK_API_URL?.trim();
+      const deliveryCallbackUrl = apiServiceUrl
+        ? new URL('/v1/callbacks/topupnet', `${apiServiceUrl.replace(/\/+$/, '')}/`).toString()
+        : callbackUrl;
 
       const behavior = ctx.behaviors.match({
         biller: 'TOPUPNET',
@@ -126,7 +130,7 @@ export function createTopUpNetRouter(ctx: Context): Router {
           ? []
           : ctx.scheduler.scheduleInTransaction({
               paymentId: payment.id,
-              url: callbackUrl,
+              url: deliveryCallbackUrl,
               body: JSON.stringify({
                 event: 'topup.completed',
                 topup_id: payment.biller_reference,

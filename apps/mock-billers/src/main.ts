@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { ConfigError, loadConfig } from './config.js';
 import { openDatabase } from './db/connection.js';
 import { seedIfEmpty } from './seed.js';
+import { startServiceGateway } from './gateway.js';
 
 type WorkerRole = 'control' | 'electroco' | 'aquaco' | 'topupnet' | 'netco';
 
@@ -81,6 +82,8 @@ async function main(): Promise<void> {
       );
     });
   }
+
+  startServiceGateway(config);
 
   process.stdout.write(
     `${JSON.stringify({
