@@ -4,7 +4,6 @@ import {
   HttpCode,
   Inject,
   Post,
-  StandardSchemaValidationPipe,
   UsePipes,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
@@ -26,12 +25,13 @@ import { Role } from '../../../common/auth/roles.enum.js';
 import { BillInquiryService } from '../application/bill-inquiry.service.js';
 import type { BillInquiryResultView } from '../application/bill-inquiry.types.js';
 import { billInquirySchema, type BillInquiryBody } from './bill-inquiry.schemas.js';
+import { createRequestValidationPipe } from '../../../common/pipes/validation.pipe.js';
 
 @ApiTags('Payments')
 @ApiBearerAuth()
 @Roles(Role.Customer, Role.Agent)
 @Controller('v1/payments/inquiries')
-@UsePipes(new StandardSchemaValidationPipe())
+@UsePipes(createRequestValidationPipe())
 export class BillInquiryController {
   constructor(
     @Inject(BillInquiryService)
@@ -52,6 +52,7 @@ export class BillInquiryController {
         'inquiryId',
         'billerCode',
         'serviceCode',
+        'amountMode',
         'billAmount',
         'serviceFee',
         'totalAmount',
@@ -64,6 +65,7 @@ export class BillInquiryController {
         billerCode: { type: 'string' },
         serviceCode: { type: 'string' },
         billerReference: { type: 'string' },
+        amountMode: { type: 'string', enum: ['fixed', 'open'] },
         billAmount: { type: 'string', example: '450.00' },
         serviceFee: { type: 'string', example: '2.50' },
         totalAmount: { type: 'string', example: '452.50' },

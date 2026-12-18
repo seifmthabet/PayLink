@@ -78,7 +78,7 @@ sequenceDiagram
             I->>I: store completed 202 response for key
             S-->>C: 202 UNKNOWN; hold remains ACTIVE
         else REFUSED / ACCEPTED_PENDING
-            S-->>C: 502 PAYMENT_RESULT_UNSUPPORTED (no capture/completion; out of scope)
+            S-->>C: 202 SENT_TO_BILLER for ACCEPTED_PENDING (hold stays ACTIVE; callback resolves); 502 for other unsupported results
             Note over TxA: SENT_TO_BILLER payment + ACTIVE hold remain committed
         end
     end

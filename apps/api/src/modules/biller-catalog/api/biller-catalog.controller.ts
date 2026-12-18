@@ -3,7 +3,6 @@ import {
   Get,
   Inject,
   Param,
-  StandardSchemaValidationPipe,
   UsePipes,
 } from '@nestjs/common';
 import {
@@ -21,6 +20,7 @@ import {
   type CatalogQueryPort,
 } from '../application/ports/catalog-query.port.js';
 import { billerCodeSchema } from './catalog.schemas.js';
+import { createRequestValidationPipe } from '../../../common/pipes/validation.pipe.js';
 
 /**
  * Public catalog (P2-19): active billers and the fields customers must submit.
@@ -31,7 +31,7 @@ import { billerCodeSchema } from './catalog.schemas.js';
 @ApiBearerAuth()
 @Roles(Role.Customer, Role.Agent)
 @Controller('v1/billers')
-@UsePipes(new StandardSchemaValidationPipe())
+@UsePipes(createRequestValidationPipe())
 export class BillerCatalogController {
   constructor(
     @Inject(CATALOG_QUERY_PORT)

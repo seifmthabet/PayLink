@@ -67,6 +67,7 @@ export interface PaymentWorkflowStrategy {
   formatPendingBody(
     payment: Payment,
     service: PayableServiceView,
+    status: 'UNKNOWN' | 'SENT_TO_BILLER',
   ): Record<string, unknown>;
   formatRefusalBody(
     payment: Payment,
@@ -109,8 +110,11 @@ export class ExecutePaymentWorkflow {
       input.customerInputs,
     );
     const adapter = this.adapters.forCode(service.billerCode);
-    const bill = await this.requote(adapter, input.customerInputs);
-    const billAmount = bill.amountDue;
+    const { amount: billAmount, billRef } = await this.resolveAmount(
+      service,
+      adapter,
+      input,
+    );
     this.assertWithinCatalogLimits(service, billAmount);
 
     const feeQuote = await this.fees.calculate({
@@ -149,7 +153,7 @@ export class ExecutePaymentWorkflow {
       this.clock,
     );
 
-    const pendingBody = strategy.formatPendingBody(payment, service);
+    const pendingBody = strategy.formatPendingBody(payment, service, 'UNKNOWN');
 
     await this.creationTransactions.run(async (tx) => {
       await strategy.onBeforeCreateInTransaction?.(tx, payment);
@@ -199,7 +203,6 @@ export class ExecutePaymentWorkflow {
       });
     });
 
-    const billRef = bill.billRef?.trim();
     const result = await adapter.pay({
       reference: payment.reference,
       inputs: { ...input.customerInputs },
@@ -233,6 +236,13 @@ export class ExecutePaymentWorkflow {
       return {
         status: 202,
         body: pendingBody,
+      };
+    }
+
+    if (result.status === 'ACCEPTED_PENDING') {
+      return {
+        status: 202,
+        body: strategy.formatPendingBody(payment, service, 'SENT_TO_BILLER'),
       };
     }
 
@@ -336,6 +346,73 @@ export class ExecutePaymentWorkflow {
         `Payment "${payment.id}" could not be saved as ${targetStatus}.`,
       );
     }
+  }
+
+  /**
+   * Open-amount services use the customer-chosen amount (no biller inquiry).
+   * Fixed-amount services requote the biller and reject a client amount.
+   */
+  private async resolveAmount(
+    service: PayableServiceView,
+    adapter: BillerAdapter,
+    input: CreatePaymentInput,
+  ): Promise<{ amount: Money; billRef?: string }> {
+    if (service.amountMode === 'open') {
+      return { amount: this.validateOpenAmount(service, input.amount) };
+    }
+
+    if (input.amount !== undefined) {
+      throw new DomainValidationError(
+        'Amount must be omitted when the service uses a fixed amount.',
+        'PAYMENT_AMOUNT_NOT_ALLOWED',
+        { field: 'amount' },
+      );
+    }
+
+    const bill = await this.requote(adapter, input.customerInputs);
+    const billRef = bill.billRef?.trim();
+    return {
+      amount: bill.amountDue,
+      ...(billRef ? { billRef } : {}),
+    };
+  }
+
+  private validateOpenAmount(
+    service: PayableServiceView,
+    rawAmount: string | undefined,
+  ): Money {
+    if (rawAmount === undefined || rawAmount.trim() === '') {
+      throw new DomainValidationError(
+        'An amount is required for this service.',
+        'PAYMENT_AMOUNT_REQUIRED',
+        { field: 'amount' },
+      );
+    }
+
+    let amount: Money;
+    try {
+      amount = new Money(rawAmount.trim(), 'EGP');
+    } catch {
+      throw new DomainValidationError(
+        'Enter a positive amount with at most two decimal places.',
+        'PAYMENT_AMOUNT_INVALID',
+        { field: 'amount' },
+      );
+    }
+
+    if (
+      amount.isZero() ||
+      amount.isNegative() ||
+      !amount.equals(amount.round(2))
+    ) {
+      throw new DomainValidationError(
+        'Enter a positive amount with at most two decimal places.',
+        'PAYMENT_AMOUNT_INVALID',
+        { field: 'amount' },
+      );
+    }
+
+    return amount.round(2);
   }
 
   private async requote(

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  AMOUNT_MODES,
   BILLER_PROTOCOLS,
   SERVICE_CATEGORIES,
 } from '../application/catalog.types.js';
@@ -38,6 +39,7 @@ const validRegex = z
   }, 'Must be a valid regular expression');
 
 const name = z.string().trim().min(1).max(200);
+const description = z.string().trim().max(500);
 const optionalReason = z.string().trim().min(1).max(500).optional();
 
 export const idSchema = z.uuid();
@@ -63,49 +65,87 @@ export const serviceCodeSchema = z
 export const createBillerSchema = z.strictObject({
   code: billerCodeSchema,
   name,
+  description: description.default(''),
   protocol: z.enum(BILLER_PROTOCOLS),
   reason: optionalReason,
 });
 export type CreateBillerBody = z.infer<typeof createBillerSchema>;
 
 export const updateBillerSchema = z
-  .strictObject({ name, isActive: z.boolean(), reason: optionalReason })
-  .partial()
-  .refine(
-    (v) => v.name !== undefined || v.isActive !== undefined,
-    nothingToUpdate,
-  );
-export type UpdateBillerBody = z.infer<typeof updateBillerSchema>;
-
-// ---- Input fields ----
-
-export const createInputFieldSchema = z.strictObject({
-  name: z
-    .string()
-    .regex(
-      /^[a-z][a-zA-Z0-9_]{0,49}$/,
-      'Start with a lowercase letter; letters, digits and _ only (max 50)',
-    ),
-  label: z.string().trim().min(1).max(200),
-  validationRegex: validRegex,
-  isRequired: z.boolean().default(true),
-  reason: optionalReason,
-});
-export type CreateInputFieldBody = z.infer<typeof createInputFieldSchema>;
-
-export const updateInputFieldSchema = z
   .strictObject({
-    label: z.string().trim().min(1).max(200),
-    validationRegex: validRegex,
-    isRequired: z.boolean(),
+    name,
+    description,
     isActive: z.boolean(),
     reason: optionalReason,
   })
   .partial()
   .refine(
     (v) =>
+      v.name !== undefined ||
+      v.description !== undefined ||
+      v.isActive !== undefined,
+    nothingToUpdate,
+  );
+export type UpdateBillerBody = z.infer<typeof updateBillerSchema>;
+
+// ---- Input fields ----
+
+const fieldLength = z.number().int().min(1).max(200);
+
+const inputFieldShape = {
+  label: z.string().trim().min(1).max(200),
+  type: z.enum(['string', 'number']),
+  validationRegex: validRegex,
+  minLength: fieldLength.nullable().optional(),
+  maxLength: fieldLength.nullable().optional(),
+  isRequired: z.boolean(),
+};
+
+function validLengthRange(v: { minLength?: number | null; maxLength?: number | null }) {
+  return (
+    v.minLength == null ||
+    v.maxLength == null ||
+    v.minLength <= v.maxLength
+  );
+}
+
+export const createInputFieldSchema = z
+  .strictObject({
+    name: z
+      .string()
+      .regex(
+        /^[a-z][a-zA-Z0-9_]{0,49}$/,
+        'Start with a lowercase letter; letters, digits and _ only (max 50)',
+      ),
+    ...inputFieldShape,
+    type: z.enum(['string', 'number']).default('string'),
+    isRequired: z.boolean().default(true),
+    reason: optionalReason,
+  })
+  .refine(validLengthRange, {
+    message: 'minLength must not exceed maxLength',
+    path: ['minLength'],
+  });
+export type CreateInputFieldBody = z.infer<typeof createInputFieldSchema>;
+
+export const updateInputFieldSchema = z
+  .strictObject({
+    ...inputFieldShape,
+    isActive: z.boolean(),
+    reason: optionalReason,
+  })
+  .partial()
+  .refine(validLengthRange, {
+    message: 'minLength must not exceed maxLength',
+    path: ['minLength'],
+  })
+  .refine(
+    (v) =>
       v.label !== undefined ||
+      v.type !== undefined ||
       v.validationRegex !== undefined ||
+      v.minLength !== undefined ||
+      v.maxLength !== undefined ||
       v.isRequired !== undefined ||
       v.isActive !== undefined,
     nothingToUpdate,
@@ -117,6 +157,7 @@ export type UpdateInputFieldBody = z.infer<typeof updateInputFieldSchema>;
 const serviceShape = {
   name,
   category: z.enum(SERVICE_CATEGORIES),
+  amountMode: z.enum(AMOUNT_MODES),
   minAmount: amount,
   maxAmount: amount,
 };
@@ -125,6 +166,7 @@ export const createServiceSchema = z
   .strictObject({
     code: serviceCodeSchema,
     ...serviceShape,
+    amountMode: z.enum(AMOUNT_MODES).default('fixed'),
     inputFields: z.array(createInputFieldSchema).max(20).default([]),
     reason: optionalReason,
   })
@@ -151,6 +193,7 @@ export const updateServiceSchema = z
     (v) =>
       v.name !== undefined ||
       v.category !== undefined ||
+      v.amountMode !== undefined ||
       v.minAmount !== undefined ||
       v.maxAmount !== undefined ||
       v.isActive !== undefined,

@@ -1,3 +1,4 @@
+import type { AmountMode } from '../../domain/amount-mode.js';
 import type { ServiceCategory } from '../../domain/service-category.js';
 
 export const CATALOG_QUERY_PORT = Symbol('CATALOG_QUERY_PORT');
@@ -7,6 +8,7 @@ export interface BillerListItem {
   id: string;
   code: string;
   name: string;
+  description: string;
   isActive: boolean;
 }
 
@@ -27,9 +29,13 @@ export interface BillerIdentityView {
 export interface BillerInputFieldView {
   name: string;
   label: string;
-  type: 'string';
+  type: 'string' | 'number';
   required: boolean;
-  validation: { pattern: string };
+  validation: {
+    pattern: string;
+    minLength?: number;
+    maxLength?: number;
+  };
 }
 
 /** Read model for one service under a biller. */
@@ -37,6 +43,7 @@ export interface BillerServiceView {
   id: string;
   code: string;
   name: string;
+  amountMode: AmountMode;
   minAmount: string;
   maxAmount: string;
   isActive: boolean;
@@ -58,6 +65,7 @@ export interface PayableServiceView {
   serviceCode: string;
   serviceName: string;
   category: ServiceCategory;
+  amountMode: AmountMode;
   minAmount: string;
   maxAmount: string;
   billerId: string;

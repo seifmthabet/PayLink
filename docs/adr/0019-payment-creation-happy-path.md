@@ -88,12 +88,14 @@ the hold through `captureHold`, creates the capture ledger entries and system
 wallets, writes `wallet.hold.captured` and `payment.outcome.applied` audits,
 and enqueues `payment.completed` in the outbox atomically.
 
-### 6. Non-PAID results are explicitly unsupported
+### 6. Non-PAID results
 
-Only `PAID` maps to `COMPLETED`. `REFUSED`, `TIMEOUT` and
-`ACCEPTED_PENDING` fail with `PAYMENT_RESULT_UNSUPPORTED` (HTTP 502) before
-calling the outcome handler; they never capture, complete or silently release
-the hold. Their recovery flows are out of scope for this slice. There is no
+Only `PAID` maps to `COMPLETED`. `REFUSED` follows the refusal/refund flow,
+`TIMEOUT` records `UNKNOWN` with HTTP 202, and `ACCEPTED_PENDING` returns HTTP
+202 with status `SENT_TO_BILLER` while the payment stays `SENT_TO_BILLER` and
+the hold stays `ACTIVE` until the biller callback resolves it. None of these
+outcomes capture, complete or silently release the hold. Any other unsupported
+adapter result fails with `PAYMENT_RESULT_UNSUPPORTED` (HTTP 502). There is no
 hidden feature flag.
 
 ### 7. Persist service identity without coupling schemas

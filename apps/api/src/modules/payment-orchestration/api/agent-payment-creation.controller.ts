@@ -6,7 +6,6 @@ import {
   Inject,
   Post,
   Res,
-  StandardSchemaValidationPipe,
   UsePipes,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
@@ -40,12 +39,13 @@ import {
   createAgentPaymentSchema,
   type CreateAgentPaymentBody,
 } from './payment-creation.schemas.js';
+import { createRequestValidationPipe } from '../../../common/pipes/validation.pipe.js';
 
 @ApiTags('Payments')
 @ApiBearerAuth()
 @Roles(Role.Agent)
 @Controller('v1/agent/payments')
-@UsePipes(new StandardSchemaValidationPipe())
+@UsePipes(createRequestValidationPipe())
 export class AgentPaymentCreationController {
   constructor(
     @Inject(CreateAgentPaymentService)
@@ -118,7 +118,7 @@ export class AgentPaymentCreationController {
         commission: { type: 'string', example: '0.00' },
         total: { type: 'string', example: '352.50' },
         currency: { type: 'string', example: 'EGP' },
-        status: { type: 'string', enum: ['UNKNOWN'] },
+        status: { type: 'string', enum: ['UNKNOWN', 'SENT_TO_BILLER'] },
         billerReference: { type: 'string', nullable: true },
       },
     },
@@ -164,6 +164,7 @@ export class AgentPaymentCreationController {
         billerCode: body.billerCode,
         serviceCode: body.serviceCode,
         customerInputs: body.customerInputs,
+        ...(body.amount === undefined ? {} : { amount: body.amount }),
         ...(body.inquiryId === undefined ? {} : { inquiryId: body.inquiryId }),
       },
       key,

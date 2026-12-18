@@ -9,6 +9,8 @@ export interface InputFieldRule {
   label: string;
   validationRegex: string;
   isRequired: boolean;
+  minLength?: number | null;
+  maxLength?: number | null;
 }
 
 export type InputViolationCode =
@@ -93,6 +95,24 @@ export class SubmittedInputFields {
           field: rule.name,
           code: 'TOO_LONG',
           message: `${rule.label} must be at most ${MAX_INPUT_VALUE_LENGTH} characters`,
+        });
+        continue;
+      }
+
+      if (rule.minLength != null && value.length < rule.minLength) {
+        violations.push({
+          field: rule.name,
+          code: 'INVALID_FORMAT',
+          message: `${rule.label} must be at least ${rule.minLength} characters`,
+        });
+        continue;
+      }
+
+      if (rule.maxLength != null && value.length > rule.maxLength) {
+        violations.push({
+          field: rule.name,
+          code: 'TOO_LONG',
+          message: `${rule.label} must be at most ${rule.maxLength} characters`,
         });
         continue;
       }

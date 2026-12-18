@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Clock } from '@repo/shared-kernel';
+import { Money, type Clock } from '@repo/shared-kernel';
 
 import {
   DomainError,
@@ -61,50 +61,30 @@ export class BillInquiryService {
         input.serviceCode,
         input.customerInputs,
       );
-      const adapter = this.adapters.forCode(service.billerCode);
-      const bill = await adapter.inquire({
-        inputs: { ...input.customerInputs },
-      });
-
-      if (bill.status === 'NOT_FOUND') {
-        throw new EntityNotFoundError(
-          'No bill was found for the supplied details.',
-          'BILL_INQUIRY_BILL_NOT_FOUND',
-        );
-      }
-      if (bill.status === 'NOT_SUPPORTED') {
-        throw new DomainValidationError(
-          'This biller does not support bill inquiry.',
-          'BILL_INQUIRY_NOT_SUPPORTED',
-        );
-      }
-      if (bill.status === 'UNAVAILABLE') {
-        throw new ExternalGatewayError(
-          BILLER_UNAVAILABLE_MESSAGE,
-          'BILL_INQUIRY_BILLER_UNAVAILABLE',
-        );
-      }
+      const amountMode = service.amountMode;
+      const amountDue = await this.resolveAmountDue(input, service);
 
       const feeQuote = await this.fees.calculate({
         billerId: service.billerId,
         category: service.category,
-        amount: bill.amountDue,
+        amount: amountDue.amount,
       });
-      const totalAmount = bill.amountDue.add(feeQuote.effectiveFee).round(2);
+      const totalAmount = amountDue.amount.add(feeQuote.effectiveFee).round(2);
       const expiresAt = new Date(
         this.clock.now().getTime() + BILL_INQUIRY_TTL_MS,
       ).toISOString();
-      const billerReference = bill.billRef?.trim();
+      const billerReference = amountDue.billerReference;
 
       const result: BillInquiryResultView = {
         inquiryId,
         billerCode: service.billerCode,
         serviceCode: service.serviceCode,
         ...(billerReference ? { billerReference } : {}),
-        billAmount: bill.amountDue.toFixed(2),
+        amountMode,
+        billAmount: amountDue.amount.toFixed(2),
         serviceFee: feeQuote.effectiveFee.toFixed(2),
         totalAmount: totalAmount.toFixed(2),
-        currency: bill.amountDue.currency,
+        currency: amountDue.amount.currency,
         status: 'success',
         expiresAt,
       };
@@ -120,6 +100,7 @@ export class BillInquiryService {
             outcome: 'FOUND',
             billerCode: service.billerCode,
             serviceCode: service.serviceCode,
+            amountMode,
             currency: result.currency,
             billAmount: result.billAmount,
             serviceFee: result.serviceFee,
@@ -193,6 +174,58 @@ export class BillInquiryService {
     }
   }
 
+  /**
+   * Open-amount services let the customer choose the amount within the
+   * service min/max, so no biller inquiry is needed. Fixed-amount services
+   * ask the biller and reject a client-supplied amount.
+   */
+  private async resolveAmountDue(
+    input: BillInquiryInput,
+    service: Awaited<ReturnType<CatalogInputValidationPort['validateInputsByCode']>>,
+  ): Promise<{ amount: Money; billerReference?: string }> {
+    if (service.amountMode === 'open') {
+      return { amount: validateOpenAmount(input.amount, service) };
+    }
+
+    if (input.amount !== undefined) {
+      throw new DomainValidationError(
+        'Amount must be omitted when the service uses a fixed amount.',
+        'BILL_INQUIRY_AMOUNT_NOT_ALLOWED',
+        { field: 'amount' },
+      );
+    }
+
+    const adapter = this.adapters.forCode(service.billerCode);
+    const bill = await adapter.inquire({
+      inputs: { ...input.customerInputs },
+    });
+
+    if (bill.status === 'NOT_FOUND') {
+      throw new EntityNotFoundError(
+        'No bill was found for the supplied details.',
+        'BILL_INQUIRY_BILL_NOT_FOUND',
+      );
+    }
+    if (bill.status === 'NOT_SUPPORTED') {
+      throw new DomainValidationError(
+        'This biller does not support bill inquiry.',
+        'BILL_INQUIRY_NOT_SUPPORTED',
+      );
+    }
+    if (bill.status === 'UNAVAILABLE') {
+      throw new ExternalGatewayError(
+        BILLER_UNAVAILABLE_MESSAGE,
+        'BILL_INQUIRY_BILLER_UNAVAILABLE',
+      );
+    }
+
+    const billerReference = bill.billRef?.trim();
+    return {
+      amount: bill.amountDue,
+      ...(billerReference ? { billerReference } : {}),
+    };
+  }
+
   private async recordOutcome(
     event: Parameters<AuditPort['record']>[0],
     context: Record<string, unknown>,
@@ -207,6 +240,58 @@ export class BillInquiryService {
       });
     }
   }
+}
+
+function validateOpenAmount(
+  rawAmount: string | undefined,
+  service: { minAmount: string; maxAmount: string },
+): Money {
+  if (rawAmount === undefined || rawAmount.trim() === '') {
+    throw new DomainValidationError(
+      'An amount is required for this service.',
+      'BILL_INQUIRY_AMOUNT_REQUIRED',
+      { field: 'amount' },
+    );
+  }
+
+  let amount: Money;
+  try {
+    amount = new Money(rawAmount.trim(), 'EGP');
+  } catch {
+    throw new DomainValidationError(
+      'Enter a positive amount with at most two decimal places.',
+      'BILL_INQUIRY_AMOUNT_INVALID',
+      { field: 'amount' },
+    );
+  }
+
+  if (
+    amount.isZero() ||
+    amount.isNegative() ||
+    !amount.equals(amount.round(2))
+  ) {
+    throw new DomainValidationError(
+      'Enter a positive amount with at most two decimal places.',
+      'BILL_INQUIRY_AMOUNT_INVALID',
+      { field: 'amount' },
+    );
+  }
+
+  const minimum = new Money(service.minAmount, 'EGP');
+  const maximum = new Money(service.maxAmount, 'EGP');
+  if (amount.isLessThan(minimum) || amount.isGreaterThan(maximum)) {
+    throw new DomainValidationError(
+      'This amount is outside the allowed range for this service.',
+      'BILL_INQUIRY_AMOUNT_OUT_OF_RANGE',
+      {
+        field: 'amount',
+        minAmount: service.minAmount,
+        maxAmount: service.maxAmount,
+      },
+    );
+  }
+
+  return amount.round(2);
 }
 
 function normalizeInquiryError(

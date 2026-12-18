@@ -17,6 +17,7 @@ const payableService: PayableServiceView = {
   serviceCode: 'postpaid',
   serviceName: 'Electricity postpaid',
   category: 'ELECTRICITY',
+  amountMode: 'fixed',
   minAmount: '5.00',
   maxAmount: '500.00',
   billerId: 'biller-1',
@@ -165,8 +166,9 @@ describe('BillInquiryService', () => {
       category: 'ELECTRICITY',
       amount: new Money('450.00', 'EGP'),
     });
-    expect(result).toEqual({
-      inquiryId: expect.stringMatching(
+          expect(result).toEqual({
+        amountMode: 'fixed',
+        inquiryId: expect.stringMatching(
         /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
       ),
       billerCode: 'ELECTROCO',
