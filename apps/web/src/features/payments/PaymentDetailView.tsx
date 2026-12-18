@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { Breadcrumbs } from '../../components/Breadcrumbs'
 import { Button } from '../../components/Button'
 import { Card } from '../../components/Card'
@@ -12,11 +11,9 @@ import type { BannerTone } from '../../components/Financial'
 import { CheckIcon, CopyIcon } from '../../components/Icons'
 import { PageTitle } from '../../components/PageTitle'
 import { Spinner } from '../../components/Spinner'
-import { Tag } from '../../components/Tag'
-import { Toast } from '../../components/Toast'
-import type { PaymentDetail, RefundRequest } from '../../api/types'
+import { UnderDevelopment } from '../../components/UnderDevelopment'
+import type { PaymentDetail } from '../../api/types'
 import { en } from '../../i18n/en'
-import { refundStatusView } from '../refunds/status'
 import {
   formatCheckedTime,
   formatPaymentDateTime,
@@ -24,7 +21,6 @@ import {
 import { PaymentStatusTag } from './PaymentStatusTag'
 import { PaymentTimeline } from './PaymentTimeline'
 import { paymentStatusView } from './status'
-import '../refunds/refunds.css'
 
 const strings = en.pages.paymentDetail
 
@@ -38,11 +34,7 @@ interface PaymentDetailViewProps {
   announcement: string
   onRefresh?: () => void
   showCommission?: boolean
-  canRequestRefund?: boolean
-  existingRefund?: RefundRequest | null
-  refundToast?: string | null
-  onDismissRefundToast?: () => void
-  onRequestRefund?: () => void
+  refundUnderDevelopment?: boolean
 }
 
 function bannerToneForStatus(status: string | undefined): BannerTone {
@@ -70,22 +62,11 @@ export function PaymentDetailView({
   announcement,
   onRefresh,
   showCommission = false,
-  canRequestRefund = false,
-  existingRefund = null,
-  refundToast = null,
-  onDismissRefundToast,
-  onRequestRefund,
+  refundUnderDevelopment = false,
 }: PaymentDetailViewProps) {
   const [copied, setCopied] = useState(false)
   const view = paymentStatusView(payment.status)
   const bannerTone = bannerToneForStatus(view.apiStatus)
-  const refundStatus = existingRefund?.status
-  const canOpenRefundDialog =
-    canRequestRefund &&
-    Boolean(onRequestRefund) &&
-    refundStatus !== 'pending' &&
-    refundStatus !== 'approved'
-  const refundView = refundStatus ? refundStatusView(refundStatus) : null
 
   const copyReference = async () => {
     try {
@@ -118,16 +99,6 @@ export function PaymentDetailView({
           </Button>
         }
       />
-
-      {refundToast ? (
-        <div className="payment-detail__toast">
-          <Toast
-            tone="success"
-            message={refundToast}
-            onDismiss={onDismissRefundToast}
-          />
-        </div>
-      ) : null}
 
       <Card variant="elevated" className="payment-detail">
         <section aria-labelledby="payment-status">
@@ -280,44 +251,12 @@ export function PaymentDetailView({
             ) : null}
           </dl>
 
-          {existingRefund || canOpenRefundDialog ? (
-            <div className="payment-detail__refund">
-              {existingRefund && refundView ? (
-                <div className="payment-detail__refund-info">
-                  <div className="payment-detail__refund-meta">
-                    <span>{strings.refund.existingTitle}</span>
-                    <Tag tone={refundView.tone}>{refundView.label}</Tag>
-                    <Link to="/refunds">{strings.refund.viewAll}</Link>
-                  </div>
-                  {refundStatus && refundStatus in strings.refund.statusNote ? (
-                    <p className="payment-notifications__message">
-                      {
-                        strings.refund.statusNote[
-                          refundStatus as keyof typeof strings.refund.statusNote
-                        ]
-                      }
-                    </p>
-                  ) : null}
-                  {existingRefund.reviewNotes ? (
-                    <p className="payment-notifications__message">
-                      {`${en.pages.refunds.reviewNotesLabel}: ${existingRefund.reviewNotes}`}
-                    </p>
-                  ) : null}
-                </div>
-              ) : (
-                <div className="payment-detail__refund-info">
-                  <p className="payment-notifications__message">
-                    {strings.refund.dialogDescription}
-                  </p>
-                </div>
-              )}
-
-              {canOpenRefundDialog ? (
-                <Button variant="secondary" onClick={onRequestRefund}>
-                  {strings.refund.action}
-                </Button>
-              ) : null}
-            </div>
+          {refundUnderDevelopment ? (
+            <UnderDevelopment
+              title={strings.refund.action}
+              description={strings.refund.underDevelopment}
+              embedded
+            />
           ) : null}
         </section>
       </Card>
