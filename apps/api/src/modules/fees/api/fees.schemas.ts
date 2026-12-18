@@ -9,7 +9,14 @@ const fixedRuleSchema = z.object({
 
 const percentageRuleSchema = z.object({
   type: z.literal('percentage'),
-  percentage: z.number().min(0).max(1),
+  // Percentages are exact decimal strings (0 <= p <= 1), never JS numbers.
+  percentage: z
+    .string()
+    .trim()
+    .regex(
+      /^(?:0(?:\.\d+)?|1(?:\.0+)?)$/,
+      'Percentage must be a decimal string between 0 and 1, for example "0.015"',
+    ),
   minimumFee: z.string().regex(/^\d+(?:\.\d{1,2})?$/),
 });
 

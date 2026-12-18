@@ -25,6 +25,42 @@ describe('fee strategies', () => {
     expect(strategy.calculate(new Money('200.00', 'EGP')).toFixed(2)).toBe('3.00');
   });
 
+  it('calculates exact percentage fees on the 199.99 and 200.00 boundary', () => {
+    const strategy = new PercentageFeeStrategy(
+      '0.015',
+      new Money('1.00', 'EGP'),
+    );
+    expect(strategy.calculate(new Money('199.99', 'EGP')).toFixed(2)).toBe('3.00');
+    expect(strategy.calculate(new Money('200.00', 'EGP')).toFixed(2)).toBe('3.00');
+
+    const tiered = new TieredFeeStrategy([
+      { upTo: new Money('200.00', 'EGP'), fee: new Money('2.00', 'EGP') },
+      { upTo: null, fee: new Money('4.00', 'EGP') },
+    ]);
+    expect(tiered.calculate(new Money('199.99', 'EGP')).toFixed(2)).toBe('2.00');
+    expect(tiered.calculate(new Money('200.00', 'EGP')).toFixed(2)).toBe('2.00');
+    expect(tiered.calculate(new Money('200.01', 'EGP')).toFixed(2)).toBe('4.00');
+  });
+
+  it('rounds percentage fees half-up without binary floating-point drift', () => {
+    const strategy = new PercentageFeeStrategy(
+      '0.075',
+      new Money('0.00', 'EGP'),
+    );
+    // 199.99 * 0.075 = 14.99925 -> 15.00; 100.10 * 0.075 = 7.5075 -> 7.51.
+    expect(strategy.calculate(new Money('199.99', 'EGP')).toFixed(2)).toBe('15.00');
+    expect(strategy.calculate(new Money('100.10', 'EGP')).toFixed(2)).toBe('7.51');
+    // A value that binary floating point represents imprecisely.
+    expect(strategy.calculate(new Money('1.005', 'EGP')).toFixed(2)).toBe('0.08');
+  });
+
+  it('rejects non-decimal and out-of-range percentages', () => {
+    expect(
+      () => new PercentageFeeStrategy('1.5', new Money('1.00', 'EGP')),
+    ).toThrow();
+    expect(() => new PercentageFeeStrategy('-0.01', new Money('1.00', 'EGP'))).toThrow();
+  });
+
   it('selects internet fee tiers inclusively', () => {
     const strategy = new TieredFeeStrategy([
       { upTo: new Money('200.00', 'EGP'), fee: new Money('2.00', 'EGP') },
