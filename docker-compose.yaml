@@ -27,6 +27,39 @@ services:
       mock-billers:
         condition: service_healthy
 
+  notifications-worker:
+    build:
+      context: .
+      dockerfile: apps/notifications-worker/Dockerfile
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://postgres:dev@db:5432/paylink
+      RABBITMQ_URL: amqp://paylink:dev@rabbitmq:5672
+      NOTIFICATIONS_WORKER_PORT: "3001"
+      NOTIFICATIONS_PREFETCH: ${NOTIFICATIONS_PREFETCH:-5}
+      NOTIFICATIONS_MAX_RETRIES: ${NOTIFICATIONS_MAX_RETRIES:-3}
+      NOTIFICATIONS_RETRY_DELAYS_MS: ${NOTIFICATIONS_RETRY_DELAYS_MS:-60000,300000,900000}
+      NOTIFICATIONS_SMS_ALWAYS_FAIL: ${NOTIFICATIONS_SMS_ALWAYS_FAIL:-false}
+      NOTIFICATIONS_SMS_FAILURE_MODE: ${NOTIFICATIONS_SMS_FAILURE_MODE:-retryable}
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3001/health').then((r)=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
   migrate:
     build:
       context: .

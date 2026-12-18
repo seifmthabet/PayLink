@@ -58,6 +58,9 @@ jobs:
       - name: Run automated tests
         run: pnpm --filter api test
 
+      - name: Run notifications-worker unit tests
+        run: pnpm --filter notifications-worker test
+
       - name: Type-check
         run: pnpm check-types
 
@@ -89,5 +92,8 @@ jobs:
       - name: Build project
         run: pnpm build
 
-      - name: Build Docker image
+      - name: Build Docker image (API)
         run: docker build -f apps/api/Dockerfile -t paylink-api .
+
+      - name: Build Docker image (notifications-worker)
+        run: docker build -f apps/notifications-worker/Dockerfile -t paylink-notifications-worker .
