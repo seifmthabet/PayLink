@@ -4,7 +4,7 @@ One adapter class per biller. Each adapter hides its biller's protocol (REST,
 XML, async callbacks, batch files) behind the `BillerAdapter` port, and the
 `BillerAdapterFactory` finds the right adapter by biller code.
 
-See [ADR 0017](../../../../docs/adr/0017-biller-integration-owns-provider-protocols.md)
+See [ADR 0017](../../../../../docs/adr/0017-biller-integration-owns-provider-protocols.md)
 for the boundary rule: `biller-integration` owns all outbound adapters, inbound
 callback protocols, settlement sources, and provider credentials/config.
 
@@ -14,7 +14,7 @@ callback protocols, settlement sources, and provider credentials/config.
 | --- | --- | --- | --- |
 | `POST /v1/callbacks/topupnet` | `TopUpNetCallbackController` | Public + `x-topupnet-signature` (`sha256=<hex>` over raw body) + replay window | `200` (`{ applied, duplicate, reason }`), `400` (malformed/stale), `401` (bad signature), `404` (unknown ref/biller), `409` (conflict, retryable), `422` (illegal transition/amount mismatch) |
 
-Full generated contract: [docs/openapi.json](../../../../docs/openapi.json).
+Full generated contract: [docs/openapi.json](../../../../../docs/openapi.json).
 
 ```text
 payment flow ──> BILLER_ADAPTER_FACTORY.forCode('ELECTROCO') ──> BillerAdapter
@@ -76,20 +76,28 @@ is a complete example in one small class.
 
 | Biller       | Class                                              | Protocol          | Status       |
 | ------------ | -------------------------------------------------- | ----------------- | ------------ |
-| ElectroCo v1 | `infrastructure/electroco/electroco-v1.adapter.ts` | REST, JSON        | done (P2-30) |
+| ElectroCo v1/v2 | `infrastructure/electroco/electroco-v1.adapter.ts` and `electroco-v2.adapter.ts` | REST, JSON; v2 signed | done |
 | AquaCo       | `infrastructure/aquaco/aquaco.adapter.ts`          | SOAP-style XML    | done (P2-31) |
 | TopUpNet     | `infrastructure/topupnet/topupnet.adapter.ts`       | REST, JSON, async | done (P2-32) |
 | NetCo        | `infrastructure/netco/netco.adapter.ts`            | daily CSV batch   | done (P2-34) |
 
-### ElectroCo v1
+### ElectroCo v1 and v2
 
-The wire contract is in `docs/design/electroco-v1-contract.md`. Settings come from
-the environment and are checked at startup:
+The v1 wire contract is in `docs/design/electroco-v1-contract.md`. Select the
+wire protocol at startup; v1 remains the default. The canonical adapter port is
+unchanged by the v2 signing, field mapping, and piaster conversion. Settings
+come from the environment and are checked at startup:
 
 | Variable               | Default                 | Meaning                                                      |
 | ---------------------- | ----------------------- | ------------------------------------------------------------ |
 | `ELECTROCO_BASE_URL`   | `http://localhost:4001` | Where ElectroCo is. Compose sets `http://mock-billers:4001`. |
 | `ELECTROCO_TIMEOUT_MS` | `10000`                 | How long to wait before the answer is `TIMEOUT` (FR-13).     |
+| `ELECTROCO_API_VERSION` | `v1` | Select `v1` or `v2`. |
+| `ELECTROCO_V2_KEY_ID` | `paylink-test` | Required for v2; must match the mock's configured key ID. |
+| `ELECTROCO_V2_SECRET` | example value in `.env.example` | Required for v2; signing secret must match the mock. |
+
+See the [ElectroCo v2 change report](../../../../../docs/electroco-v2-change-report.md)
+for changed-file scope and mock-level verification limits.
 
 The adapter spec runs the shared contract suite against an in-process stub on every
 test run. To run the same suite against the real mock in `apps/mock-billers`:

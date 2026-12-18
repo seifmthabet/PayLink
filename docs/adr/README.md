@@ -1,5 +1,9 @@
 # Architecture decision records
 
+This index tracks accepted architecture decisions. Each ADR records its
+context, decision, and consequences; check the implementation and current
+package README files alongside an ADR when verifying behavior.
+
 | ADR | Title | Status |
 |---|---|---|
 | [0001](./0001-money-rounding.md) | Money precision and rounding | Accepted |
@@ -25,3 +29,6 @@
 | [0021](./0021-agent-payment-on-behalf-of-customer.md) | Agent pays on behalf of a customer | Accepted |
 | [0022](./0022-safe-biller-refusal-refunded-outcome.md) | Safe biller refusal mapping and atomic REFUNDED outcome | Accepted |
 | [0023](./0023-notifications-worker-extraction-and-retries.md) | Dedicated notifications-worker, wait-queue retries, error classification, and idempotency | Accepted |
+| [0024](./0024-hexagonal-modular-monolith.md) | Hexagonal modular monolith for the PayLink API | Accepted |
+| [0025](./0025-module-communication.md) | Module communication through public ports and asynchronous messaging | Accepted |
+| [0026](./0026-module-data-ownership.md) | Feature modules own their data and persistence adapters | Accepted |

@@ -53,3 +53,17 @@ and exposed to support via:
 `ReconciliationNightlyWorker` runs on application startup and checks periodically (every minute). Once the local time in `TZ_BUSINESS` reaches **02:00**, it computes the previous business date and publishes one `reconciliation.run` message through `ReconciliationRunPublisher` and the existing `JobScheduler` (`paylink.jobs` direct exchange, routing key and durable queue `reconciliation.run`, dead-letter queue `reconciliation.run.dlq`). The worker tracks the last requested business date in memory to avoid duplicate requests for the same day.
 
 `ReconciliationRunConsumer` subscribes to `reconciliation.run` as consumer `reconciliation-run` with manual acknowledgement, bounded retries and DLQ routing from the shared RabbitMQ consumer. It calls the same `ReconciliationReportService.reconcileDate(...)` application service with actor `system:reconciliation-nightly` (or the actor in the message) and records `(consumer_name, message_id)` in `messaging.processed_messages` so duplicate deliveries are skipped. The message is acknowledged only after the report and differences are committed. Repeated runs for the same business date remain idempotent through the existing difference upsert. Reconciliation never changes payments or ledger entries.
+
+## Verification
+
+Run reconciliation unit specs with `pnpm --filter api test`. Real
+PostgreSQL/RabbitMQ integration specs use the API e2e Vitest configuration and
+require Docker:
+
+```sh
+cd apps/api
+pnpm exec vitest run --config ./vitest.config.e2e.ts test/reconciliation-report.persistence.e2e-spec.ts
+```
+
+The admin run endpoint and nightly worker enqueue reconciliation work; neither
+path performs automatic payment or ledger corrections.

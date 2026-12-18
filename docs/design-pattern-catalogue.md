@@ -169,8 +169,45 @@ await smsProvider.send(payment); // Synchronous delivery couples payment complet
 
 **Human critique.** Broker delivery is at-least-once, not exactly-once. A provider could accept a message immediately before the worker crashes; database attempt records and stable metadata reduce duplicate risk but cannot promise provider-side exactly-once delivery. Retry only classified transient failures and keep payment state outside the worker's write boundary.
 
-**Final implementation.** Payment outcome events flow through the outbox and RabbitMQ to the dedicated [NotificationDeliveryConsumer](../apps/notifications-worker/src/infrastructure/notification-delivery.consumer.ts). Its retry and ownership decisions are recorded in [ADR 0023](./adr/0023-notifications-worker-extraction-and-retries.md).
+**Final implementation (consumer excerpt):** the worker validates the retry
+stage, delegates delivery, and publishes a retry only when the delivery service
+returns one. Payment state remains outside the worker's write boundary.
+
+```ts
+// Core flow; surrounding validation and structured error logging are omitted.
+private async handleMessage(
+  envelope: Envelope<PaymentNotificationPayload>,
+  context: ConsumedMessageContext,
+): Promise<void> {
+  const retryCount = parseNotificationRetryCount(
+    context.headers,
+    this.config.maxRetries,
+  );
+
+  const outcome = await this.deliveryService.deliver(envelope, { retryCount });
+  if (outcome.retry) {
+    await this.retryPublisher.publish({
+      envelope,
+      retry: outcome.retry,
+      headers: context.headers,
+    });
+  }
+}
+```
+
+This is a shortened excerpt of the flow in the actual
+[NotificationDeliveryConsumer](../apps/notifications-worker/src/infrastructure/notification-delivery.consumer.ts);
+the implementation also logs and rethrows invalid messages or persistence
+failures so the shared consumer can apply its acknowledgement/DLQ policy. See
+[ADR 0023](./adr/0023-notifications-worker-extraction-and-retries.md).
 
 ## Evidence and follow-up
 
-The implementations are present and tested, but the prompts and “before” sketches in this file are retrospective documentation, not archived historical refactor transcripts. Before submission, attach the original AI prompts/answers or pre-refactor commit excerpts for each pattern if available. The project prompt log is [docs/prompt-log.md](./prompt-log.md).
+The code excerpts link to the current implementation. The “before” sketches
+and five review prompts in this catalogue are explicitly illustrative and
+written for this report; they are not archived historical refactor artifacts.
+The prompt log contains genuine sessions relevant to notifications and the
+Adapter/Factory documentation, but it does not provide original before/after
+AI transcripts for all five patterns. Do not treat the illustrative prompts
+or answer summaries as historical records. See the project
+[prompt log](./prompt-log.md).
