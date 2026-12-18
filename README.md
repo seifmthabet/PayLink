@@ -7,11 +7,14 @@ PayLink is a TypeScript monorepo application containing a backend API service bu
 
 ## Quick Start
 
-Start the full demo stack with migrations, idempotent demo seed, API, worker, mock billers, RabbitMQ, PostgreSQL and web:
+From a fresh checkout, install dependencies and start the full demo stack with these two commands:
 
 ```bash
+pnpm install --frozen-lockfile
 ./scripts/demo-up.sh
 ```
+
+The second command builds and starts PostgreSQL, RabbitMQ, mock billers, migrations, seed data, the API, notifications worker, and web client. Docker and Docker Compose, Node.js 24+, and pnpm 12.25.1+ must already be installed.
 
 The script creates `apps/api/.env` from `.env.example` when it is missing, builds and starts Docker Compose, waits for health, and prints the demo logins. It is safe to rerun; migrations and seed data are idempotent and do not reset existing data.
 
