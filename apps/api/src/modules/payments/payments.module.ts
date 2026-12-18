@@ -50,6 +50,7 @@ import {
   RECONCILIATION_PAYMENT_PORT,
 } from './application/payment-query.port.js';
 import { GetPaymentByReferenceService } from './application/get-payment-by-reference.service.js';
+import { ListPaymentsService } from './application/list-payments.service.js';
 import {
   SLEEPER,
   TimeoutSleeper,
@@ -113,6 +114,12 @@ const CLOCK = Symbol('CLOCK');
         OUTBOX_PAYMENT_EVENT_READ_PORT,
         CATALOG_QUERY_PORT,
       ],
+    },
+    {
+      provide: ListPaymentsService,
+      useFactory: (query: PaymentQueryPort): ListPaymentsService =>
+        new ListPaymentsService(query),
+      inject: [PAYMENT_QUERY_PORT],
     },
     {
       provide: IdempotencyService,

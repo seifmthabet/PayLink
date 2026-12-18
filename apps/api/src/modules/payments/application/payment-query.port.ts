@@ -101,11 +101,47 @@ export interface PaymentDetailView extends PaymentCoreView {
   readonly notifications: readonly NotificationView[];
 }
 
+export interface PaymentListQuery {
+  readonly page: number;
+  readonly limit: number;
+  readonly status?: PaymentStatus;
+}
+
+export interface PaymentListItemView {
+  readonly id: string;
+  readonly reference: string;
+  readonly status: PaymentStatus;
+  readonly agentId: string | null;
+  readonly amount: string;
+  readonly fee: string;
+  readonly commission: string;
+  readonly total: string;
+  readonly currency: string | null;
+  readonly failureReason: string | null;
+  readonly failureCode: PaymentFailureCode | null;
+  readonly billerCode: string | null;
+  readonly serviceCode: string | null;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
+
+export interface PaymentListPage {
+  readonly items: readonly PaymentListItemView[];
+  readonly page: number;
+  readonly limit: number;
+  readonly totalItems: number;
+  readonly totalPages: number;
+}
+
 export interface PaymentQueryPort {
   findByReference(
     reference: string,
     scope: PaymentAccessScope,
   ): Promise<PaymentCoreView | null>;
+  list(
+    query: PaymentListQuery,
+    scope: PaymentAccessScope,
+  ): Promise<PaymentListPage>;
 }
 
 export const RECONCILIATION_PAYMENT_PORT = Symbol(

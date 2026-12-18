@@ -97,15 +97,14 @@ describe('toPaymentDetail', () => {
     expect(response).not.toHaveProperty('customerId');
     expect(response).not.toHaveProperty('commission');
     expect(response).not.toHaveProperty('agentWalletId');
+    expect(response).not.toHaveProperty('ledgerEntries');
+    expect(response).not.toHaveProperty('eventPublications');
     expect(response.initiatedBy).toBe('agent');
     expect(response.failureCode).toBe('BILLER_ACCOUNT_SUSPENDED');
     expect(response.failureReason).toBe('That account is suspended at the biller.');
-    expect(response.eventPublications[0]?.lastPublishError).toBeNull();
-    expect(response.ledgerEntries[0]).not.toHaveProperty('accountId');
-    expect(response.ledgerEntries[0]).not.toHaveProperty('systemKey');
   });
 
-  it('shows an agent their commission and agent wallet, not the customer id', () => {
+  it('shows an agent their commission but no internal wallet or ledger data', () => {
     const response = toPaymentDetail(view(), {
       role: 'agent',
       agentId: 'agent-1',
@@ -113,11 +112,12 @@ describe('toPaymentDetail', () => {
 
     expect(response).not.toHaveProperty('customerId');
     expect(response.commission).toBe('1.00');
-    expect(response.agentWalletId).toBe('wallet-agent-1');
-    expect(response.eventPublications[0]?.lastPublishError).toBeNull();
+    expect(response).not.toHaveProperty('agentWalletId');
+    expect(response).not.toHaveProperty('ledgerEntries');
+    expect(response).not.toHaveProperty('eventPublications');
   });
 
-  it('shows support the full record including the publish error', () => {
+  it('shows support the full record including ledger, outbox and the publish error', () => {
     const response = toPaymentDetail(view(), { role: 'support' });
 
     expect(response).toMatchObject({
@@ -127,8 +127,8 @@ describe('toPaymentDetail', () => {
       notifications: [],
       service: null,
     });
-    expect(response.eventPublications[0]?.lastPublishError).toBe('broker offline');
-    expect(response.ledgerEntries[1]).toMatchObject({
+    expect(response.eventPublications?.[0]?.lastPublishError).toBe('broker offline');
+    expect(response.ledgerEntries?.[1]).toMatchObject({
       systemKey: 'platform:fee',
       accountId: null,
     });

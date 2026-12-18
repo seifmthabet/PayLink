@@ -73,7 +73,10 @@ describe('ApplyBillerCallbackService', () => {
       .fn<BillerOutcomeHandler['applyBillerCallback']>()
       .mockResolvedValue(appliedResult);
 
-    const payments: PaymentQueryPort = { findByReference };
+    const payments: PaymentQueryPort = {
+      findByReference,
+      list: vi.fn(),
+    };
     const catalog: CatalogQueryPort = {
       listActiveBillers: vi.fn(),
       findActiveBillerByCode: vi.fn(),

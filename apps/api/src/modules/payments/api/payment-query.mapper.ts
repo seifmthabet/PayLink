@@ -8,6 +8,8 @@ import type {
   PaymentAccessScope,
   PaymentDetailView,
   PaymentHistoryView,
+  PaymentListItemView,
+  PaymentListPage,
   PaymentServiceView,
 } from '../application/payment-query.port.js';
 
@@ -55,8 +57,10 @@ export interface PaymentDetailResponse {
   readonly createdAt: Date;
   readonly updatedAt: Date;
   readonly history: readonly PaymentHistoryResponse[];
-  readonly ledgerEntries: readonly PaymentLedgerEntryResponse[];
-  readonly eventPublications: readonly PaymentEventPublicationResponse[];
+  /** Support-only internal data; omitted from owner responses. */
+  readonly ledgerEntries?: readonly PaymentLedgerEntryResponse[];
+  /** Support-only internal data; omitted from owner responses. */
+  readonly eventPublications?: readonly PaymentEventPublicationResponse[];
   readonly notifications: readonly NotificationView[];
 }
 
@@ -64,9 +68,10 @@ export interface PaymentDetailResponse {
  * Applies the per-role visibility matrix.
  *
  * - customer: no `customerId` (it is their own), no `commission`, no
- *   `agentWalletId`, wallet-owning columns of ledger rows removed;
- * - agent: adds `commission` and `agentWalletId` (their money and wallet);
- * - support: everything, including the last outbox publish error.
+ *   internal ledger/outbox/wallet details;
+ * - agent: adds `commission`, still no customer id or internal details;
+ * - support: everything, including ledger entries, outbox publications and
+ *   the last outbox publish error.
  */
 export function toPaymentDetail(
   payment: PaymentDetailView,
@@ -89,9 +94,7 @@ export function toPaymentDetail(
     failureCode: payment.failureCode,
     ...(isSupport ? { customerId: payment.customerId } : {}),
     agentId: payment.agentId,
-    ...(isAgent || isSupport
-      ? { agentWalletId: payment.agentWalletId }
-      : {}),
+    ...(isSupport ? { agentWalletId: payment.agentWalletId } : {}),
     billAccountRef: payment.billAccountRef,
     billerReference: payment.billerReference,
     biller: payment.biller,
@@ -99,27 +102,88 @@ export function toPaymentDetail(
     createdAt: payment.createdAt,
     updatedAt: payment.updatedAt,
     history: payment.history,
-    ledgerEntries: payment.ledgerEntries.map((entry) =>
-      isSupport
-        ? entry
-        : {
-            id: entry.id,
-            reference: entry.reference,
-            walletId: entry.walletId,
-            walletType: entry.walletType,
-            entryType: entry.entryType,
-            bucket: entry.bucket,
-            amount: entry.amount,
-            direction: entry.direction,
-            currency: entry.currency,
-            description: entry.description,
-            createdAt: entry.createdAt,
-          },
-    ),
-    eventPublications: payment.eventPublications.map((event) => ({
-      ...event,
-      lastPublishError: isSupport ? event.lastPublishError : null,
-    })),
+    ...(isSupport
+      ? {
+          ledgerEntries: payment.ledgerEntries,
+          eventPublications: payment.eventPublications,
+        }
+      : {}),
     notifications: payment.notifications,
+  };
+}
+
+
+/**
+ * Owner-facing payment list item. It mirrors the fields the client needs for
+ * the list screen while keeping internal data out: no customer id, wallet ids,
+ * ledger entries or outbox rows. Commission is shown only to agents.
+ */
+export interface PaymentListItemResponse {
+  readonly id: string;
+  readonly reference: string;
+  readonly status: PaymentStatus;
+  readonly initiatedBy: 'customer' | 'agent';
+  readonly billerCode: string | null;
+  readonly serviceCode: string | null;
+  readonly amount: string;
+  readonly fee: string;
+  readonly commission?: string;
+  readonly total: string;
+  readonly currency: string | null;
+  readonly failureReason: string | null;
+  readonly failureCode: PaymentFailureCode | null;
+  readonly agentId: string | null;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
+
+export interface PaymentListPageResponse {
+  readonly data: readonly PaymentListItemResponse[];
+  readonly pagination: {
+    readonly page: number;
+    readonly limit: number;
+    readonly totalItems: number;
+    readonly totalPages: number;
+  };
+}
+
+export function toPaymentListItem(
+  item: PaymentListItemView,
+  scope: PaymentAccessScope,
+): PaymentListItemResponse {
+  const showCommission = scope.role !== 'customer';
+
+  return {
+    id: item.id,
+    reference: item.reference,
+    status: item.status,
+    initiatedBy: item.agentId === null ? 'customer' : 'agent',
+    billerCode: item.billerCode,
+    serviceCode: item.serviceCode,
+    amount: item.amount,
+    fee: item.fee,
+    ...(showCommission ? { commission: item.commission } : {}),
+    total: item.total,
+    currency: item.currency,
+    failureReason: item.failureReason,
+    failureCode: item.failureCode,
+    agentId: item.agentId,
+    createdAt: item.createdAt,
+    updatedAt: item.updatedAt,
+  };
+}
+
+export function toPaymentListPage(
+  page: PaymentListPage,
+  scope: PaymentAccessScope,
+): PaymentListPageResponse {
+  return {
+    data: page.items.map((item) => toPaymentListItem(item, scope)),
+    pagination: {
+      page: page.page,
+      limit: page.limit,
+      totalItems: page.totalItems,
+      totalPages: page.totalPages,
+    },
   };
 }

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { EntityNotFoundError } from '../../../common/errors/domain.error.js';
 import type {
   BillerIdentityView,
+  BillerListItem,
   CatalogQueryPort,
 } from '../../biller-catalog/index.js';
 import type {
@@ -36,6 +37,10 @@ class FakeQuery implements PaymentQueryPort {
   ): Promise<PaymentCoreView | null> {
     this.last = { reference, scope };
     return this.result;
+  }
+
+  async list() {
+    return { items: [], page: 1, limit: 20, totalItems: 0, totalPages: 0 };
   }
 }
 
@@ -84,7 +89,7 @@ const biller: BillerIdentityView = {
 class FakeCatalog implements CatalogQueryPort {
   readonly calls: string[] = [];
 
-  async listActiveBillers(): Promise<BillerIdentityView[]> {
+  async listActiveBillers(): Promise<BillerListItem[]> {
     return [];
   }
 

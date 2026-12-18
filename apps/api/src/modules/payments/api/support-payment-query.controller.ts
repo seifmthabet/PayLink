@@ -2,7 +2,6 @@ import {
   Controller,
   Get,
   Param,
-  StandardSchemaValidationPipe,
   UsePipes,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
@@ -14,6 +13,7 @@ import { GetPaymentByReferenceService } from '../application/get-payment-by-refe
 import type { PaymentAccessScope } from '../application/payment-query.port.js';
 import { toPaymentDetail, type PaymentDetailResponse } from './payment-query.mapper.js';
 import { paymentReferenceSchema } from './payment-query.schemas.js';
+import { createRequestValidationPipe } from '../../../common/pipes/validation.pipe.js';
 
 /**
  * Support payment lookup (FR-20): the only cross-customer read. It takes the
@@ -24,7 +24,7 @@ import { paymentReferenceSchema } from './payment-query.schemas.js';
 @ApiBearerAuth()
 @Roles(Role.Support)
 @Controller('v1/support/payments')
-@UsePipes(new StandardSchemaValidationPipe())
+@UsePipes(createRequestValidationPipe())
 export class SupportPaymentQueryController {
   constructor(
     private readonly payments: GetPaymentByReferenceService,
