@@ -4,7 +4,6 @@ import {
   HttpCode,
   Param,
   Post,
-  StandardSchemaValidationPipe,
   UsePipes,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
@@ -19,12 +18,13 @@ import {
   verificationSchema,
   type VerificationBody,
 } from './account.schemas.js';
+import { createRequestValidationPipe } from '../../../common/pipes/validation.pipe.js';
 
 @ApiTags('Admin')
 @ApiBearerAuth()
 @Roles(Role.Admin)
 @Controller('v1/admin/users')
-@UsePipes(new StandardSchemaValidationPipe())
+@UsePipes(createRequestValidationPipe())
 export class VerificationController {
   constructor(
     private readonly verifyCustomer: VerifyCustomerService,

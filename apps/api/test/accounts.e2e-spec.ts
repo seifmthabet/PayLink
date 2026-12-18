@@ -251,10 +251,10 @@ describe('Accounts and authentication (e2e)', () => {
       expect(response.body.code).toBe('ACCOUNT_PHONE_TAKEN');
     });
 
-    it('rejects an invalid body with 400', async () => {
+    it('rejects an invalid body with 422', async () => {
       const invalid = registrationPayload({ email: 'not-an-email' });
 
-      await register(invalid).expect(400);
+      await register(invalid).expect(422);
     });
 
     it('exposes the account and Basic limits on GET /v1/auth/me', async () => {
@@ -623,6 +623,60 @@ describe('Accounts and authentication (e2e)', () => {
             actor_id: 'support-e2e',
             reason: 'Review completed',
           },
+        ]);
+      });
+
+      it('exposes the support user block/unblock aliases with the same rules and audit', async () => {
+        const registration = await register(registrationPayload()).expect(201);
+        const accountId = registration.body.user.id;
+
+        await request(app.getHttpServer())
+          .post(`/v1/support/users/${accountId}/block`)
+          .set('Authorization', `Bearer ${customerToken}`)
+          .send({ reason: 'Not allowed' })
+          .expect(403);
+
+        await request(app.getHttpServer())
+          .post(`/v1/support/users/${accountId}/block`)
+          .set('Authorization', `Bearer ${supportToken}`)
+          .send({})
+          .expect(422);
+
+        await request(app.getHttpServer())
+          .post(`/v1/support/users/${randomUUID()}/block`)
+          .set('Authorization', `Bearer ${supportToken}`)
+          .send({ reason: 'Unknown account' })
+          .expect(404);
+
+        const blocked = await request(app.getHttpServer())
+          .post(`/v1/support/users/${accountId}/block`)
+          .set('Authorization', `Bearer ${supportToken}`)
+          .send({ reason: 'Alias block' })
+          .expect(200);
+        expect(blocked.body).toMatchObject({
+          id: accountId,
+          status: 'blocked',
+        });
+
+        const unblocked = await request(app.getHttpServer())
+          .post(`/v1/support/users/${accountId}/unblock`)
+          .set('Authorization', `Bearer ${supportToken}`)
+          .send({ reason: 'Alias unblock' })
+          .expect(200);
+        expect(unblocked.body).toMatchObject({
+          id: accountId,
+          status: 'active',
+        });
+
+        const audit = await testDb.pool.query<{ action: string; reason: string }>(
+          `SELECT action, reason FROM audit.audit_log
+           WHERE entity_id = $1 AND action IN ('ACCOUNT_BLOCKED', 'ACCOUNT_UNBLOCKED')
+           ORDER BY created_at ASC`,
+          [accountId],
+        );
+        expect(audit.rows).toEqual([
+          { action: 'ACCOUNT_BLOCKED', reason: 'Alias block' },
+          { action: 'ACCOUNT_UNBLOCKED', reason: 'Alias unblock' },
         ]);
       });
     });
