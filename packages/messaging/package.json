@@ -1,0 +1,33 @@
+{
+  "name": "@repo/messaging",
+  "version": "0.1.0",
+  "description": "Shared RabbitMQ client, topology, consumer runtime, and in-memory messaging ports.",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "check-types": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.0.1",
+    "@nestjs/config": "^12.1.1",
+    "@repo/contracts": "workspace:*",
+    "@repo/shared-kernel": "workspace:*",
+    "amqplib": "^2.4.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@repo/config": "workspace:*",
+    "@types/node": "^24.0.0",
+    "supports-color": "7.2.0",
+    "typescript": "^6.0.2"
+  }
+}

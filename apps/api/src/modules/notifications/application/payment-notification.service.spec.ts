@@ -15,6 +15,9 @@ import type {
 } from './notification-channel.port.js';
 import type {
   CreateNotificationInput,
+  LockedNotificationContext,
+  LockedNotificationResult,
+  NotificationAttemptDecision,
   NotificationAttemptRecord,
   NotificationRecord,
   NotificationRepository,
@@ -95,6 +98,53 @@ class FakeNotificationRepository implements NotificationRepository {
     return { notification: record, attempt };
   }
 
+  async processLockedNotification(
+    notificationId: string,
+    work: (
+      context: LockedNotificationContext,
+    ) => Promise<NotificationAttemptDecision>,
+  ): Promise<LockedNotificationResult> {
+    const record = this.records.get(notificationId);
+    if (!record) {
+      throw new Error(`Notification "${notificationId}" not found.`);
+    }
+    if (record.status === 'sent' || record.status === 'undelivered') {
+      return {
+        notification: record,
+        decision: { kind: 'skip', reason: 'TERMINAL' },
+      };
+    }
+
+    const decision = await work({
+      notification: record,
+      latestAttempt: record.attemptsList.at(-1) ?? null,
+    });
+    if (decision.kind === 'skip') {
+      return { notification: record, decision };
+    }
+
+    const attemptNumber = record.attempts + 1;
+    const attempt: NotificationAttemptRecord = {
+      id: `attempt-${attemptNumber}`,
+      notificationId: record.id,
+      attemptNumber,
+      channel: record.channel,
+      status: decision.status,
+      providerMessageId: decision.providerMessageId ?? null,
+      errorCode: decision.errorCode ?? null,
+      errorMessage: decision.errorMessage ?? null,
+      attemptedAt: decision.attemptedAt,
+    };
+    record.attemptsList.push(attempt);
+    record.attempts = attemptNumber;
+    record.status = decision.nextNotificationStatus;
+    record.lastAttemptAt = decision.attemptedAt;
+    record.sentAt =
+      decision.status === 'sent' ? decision.attemptedAt : record.sentAt;
+    record.updatedAt = decision.attemptedAt;
+    return { notification: record, attempt, decision };
+  }
+
   async findById(id: string): Promise<NotificationWithAttemptsRecord | null> {
     return this.records.get(id) ?? null;
   }
@@ -112,6 +162,8 @@ class FakeSmsChannel implements SmsNotificationChannel {
   readonly channel = 'sms' as const;
   readonly requests: SmsNotificationRequest[] = [];
   shouldFail = false;
+  retryable = true;
+  errorCode = 'SMS_STUB_ALWAYS_FAIL';
 
   async send(
     request: SmsNotificationRequest,
@@ -121,9 +173,12 @@ class FakeSmsChannel implements SmsNotificationChannel {
       return {
         status: 'failed',
         channel: 'sms',
-        errorCode: 'SMS_STUB_ALWAYS_FAIL',
-        errorMessage: 'SMS stub is configured to always fail',
+        errorCode: this.retryable ? this.errorCode : 'SMS_INVALID_RECIPIENT',
+        errorMessage: this.retryable
+          ? 'SMS stub is configured to always fail'
+          : 'SMS recipient is invalid or unreachable',
         failedAt: NOW,
+        retryable: this.retryable,
       };
     }
     return {
@@ -328,13 +383,13 @@ describe('PaymentNotificationService', () => {
     expect(records.every((record) => record.attempts === 1)).toBe(true);
   });
 
-  it('retries only failed channels and marks a notification undelivered after three attempts', async () => {
+  it('retries only failed channels and marks a notification undelivered after four total attempts', async () => {
     const { service, repository, sms, push, logger } = await loadService();
     sms.shouldFail = true;
 
-    await expect(service.notify(completedEnvelope())).rejects.toThrow(
-      /Notification delivery failed/,
-    );
+    await expect(
+      service.notify(completedEnvelope(), { retryCount: 0 }),
+    ).rejects.toThrow(/Notification delivery failed/);
     expect(sms.requests).toHaveLength(1);
     expect(push.requests).toHaveLength(1);
 
@@ -344,23 +399,39 @@ describe('PaymentNotificationService', () => {
     expect(smsRecord).toMatchObject({ status: 'failed', attempts: 1 });
     expect(pushRecord).toMatchObject({ status: 'sent', attempts: 1 });
 
-    await expect(service.notify(completedEnvelope())).rejects.toThrow(
-      /Notification delivery failed/,
-    );
-    expect(sms.requests).toHaveLength(2);
+    for (const retryCount of [1, 2]) {
+      await expect(
+        service.notify(completedEnvelope(), { retryCount }),
+      ).rejects.toThrow(/Notification delivery failed/);
+      records = await repository.findByPaymentId('pay-1');
+      smsRecord = records.find((record) => record.channel === 'sms');
+      expect(smsRecord).toMatchObject({
+        status: 'failed',
+        attempts: retryCount + 1,
+      });
+    }
+    expect(sms.requests).toHaveLength(3);
     expect(push.requests).toHaveLength(1);
 
-    await expect(service.notify(completedEnvelope())).resolves.toBeUndefined();
-    expect(sms.requests).toHaveLength(3);
+    await expect(
+      service.notify(completedEnvelope(), { retryCount: 3 }),
+    ).resolves.toBeUndefined();
+    expect(sms.requests).toHaveLength(4);
     expect(push.requests).toHaveLength(1);
 
     records = await repository.findByPaymentId('pay-1');
     smsRecord = records.find((record) => record.channel === 'sms');
-    expect(smsRecord).toMatchObject({ status: 'undelivered', attempts: 3 });
+    const afterPush = records.find((record) => record.channel === 'push');
+    expect(smsRecord).toMatchObject({ status: 'undelivered', attempts: 4 });
+    expect(afterPush).toMatchObject({ status: 'sent', attempts: 1 });
     expect(smsRecord?.attemptsList.map((attempt) => attempt.status)).toEqual([
       'failed',
       'failed',
       'failed',
+      'failed',
+    ]);
+    expect(smsRecord?.attemptsList.map((attempt) => attempt.attemptNumber)).toEqual([
+      1, 2, 3, 4,
     ]);
     expect(logger.entries).toContainEqual(
       expect.objectContaining({
@@ -368,6 +439,84 @@ describe('PaymentNotificationService', () => {
         message: 'payment.notification.undelivered',
       }),
     );
+    expect(await repository.findByPaymentId('pay-1')).toEqual(
+      expect.arrayContaining([expect.objectContaining({ channel: 'sms' })]),
+    );
+  });
+
+  it('returns the retry stage and delay for retryable failures, then reconciles redelivery without resending', async () => {
+    const { service, repository, sms, push } = await loadService();
+    sms.shouldFail = true;
+
+    const outcome = await service.deliver(completedEnvelope(), {
+      retryCount: 0,
+    });
+    expect(outcome).toEqual({ retry: { stage: 1, delayMs: 60_000 } });
+    expect(sms.requests).toHaveLength(1);
+    expect(push.requests).toHaveLength(1);
+
+    const reconciled = await service.deliver(completedEnvelope(), {
+      retryCount: 0,
+    });
+    expect(reconciled).toEqual({ retry: { stage: 1, delayMs: 60_000 } });
+    expect(sms.requests).toHaveLength(1);
+    expect(push.requests).toHaveLength(1);
+
+    const records = await repository.findByPaymentId('pay-1');
+    const smsRecord = records.find((record) => record.channel === 'sms');
+    expect(smsRecord).toMatchObject({ status: 'failed', attempts: 1 });
+  });
+
+  it('marks permanent SMS failures undelivered immediately without scheduling a retry', async () => {
+    const { service, repository, sms, push } = await loadService();
+    sms.shouldFail = true;
+    sms.retryable = false;
+
+    const outcome = await service.deliver(completedEnvelope(), {
+      retryCount: 0,
+    });
+    expect(outcome).toEqual({});
+    expect(sms.requests).toHaveLength(1);
+    expect(push.requests).toHaveLength(1);
+
+    const records = await repository.findByPaymentId('pay-1');
+    const smsRecord = records.find((record) => record.channel === 'sms');
+    expect(smsRecord).toMatchObject({
+      status: 'undelivered',
+      attempts: 1,
+    });
+    expect(smsRecord?.attemptsList[0]).toMatchObject({
+      status: 'failed',
+      errorCode: 'SMS_INVALID_RECIPIENT',
+      errorMessage: 'SMS recipient is invalid or unreachable',
+    });
+    expect(records.find((record) => record.channel === 'push')).toMatchObject({
+      status: 'sent',
+      attempts: 1,
+    });
+  });
+
+  it('validates the x-notification-retry-count header range and values', async () => {
+    const { module } = await loadService();
+    const headers = (value: unknown) =>
+      value === undefined ? {} : { 'x-notification-retry-count': value };
+
+    expect(module.parseNotificationRetryCount(undefined)).toBe(0);
+    expect(module.parseNotificationRetryCount({})).toBe(0);
+    expect(module.parseNotificationRetryCount(headers(0))).toBe(0);
+    expect(module.parseNotificationRetryCount(headers('0'))).toBe(0);
+    expect(module.parseNotificationRetryCount(headers(3))).toBe(3);
+    expect(module.parseNotificationRetryCount(headers('2'))).toBe(2);
+
+    for (const invalid of [-1, 4, 1.5, 'abc', '']) {
+      if (invalid === '') {
+        expect(module.parseNotificationRetryCount(headers(''))).toBe(0);
+        continue;
+      }
+      expect(() => module.parseNotificationRetryCount(headers(invalid))).toThrow(
+        /Invalid x-notification-retry-count/,
+      );
+    }
   });
 
   it('ignores unrelated event types without sending notifications', async () => {

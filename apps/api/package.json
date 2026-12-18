@@ -14,7 +14,7 @@
     "dev": "nest start --watch --env-file .env",
     "start:debug": "nest start --debug --watch --env-file .env",
     "start:prod": "node dist/main",
-    "build:deps": "pnpm --filter @repo/contracts build && pnpm --filter @repo/shared-kernel build",
+    "build:deps": "pnpm --filter @repo/shared-kernel build && pnpm --filter @repo/contracts build && pnpm --filter @repo/database build && pnpm --filter @repo/messaging build && pnpm --filter @repo/notifications build",
     "check-types": "tsc --noEmit -p tsconfig.json",
     "precheck-types": "pnpm run build:deps",
     "prelint": "pnpm run build:deps",
@@ -54,7 +54,10 @@
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "@repo/database": "workspace:*",
+    "@repo/messaging": "workspace:*",
+    "@repo/notifications": "workspace:*"
   },
   "devDependencies": {
     "@nestjs/cli": "^12.0.0",
