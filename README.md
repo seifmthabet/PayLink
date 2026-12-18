@@ -7,8 +7,24 @@ PayLink is a TypeScript monorepo application containing a backend API service bu
 
 ## Quick Start
 
+Start the full demo stack with migrations, idempotent demo seed, API, worker, mock billers, RabbitMQ, PostgreSQL and web:
+
 ```bash
-cp .env.example .env && docker compose up --build
+./scripts/demo-up.sh
+```
+
+The script creates `apps/api/.env` from `.env.example` when it is missing, builds and starts Docker Compose, waits for health, and prints the demo logins. It is safe to rerun; migrations and seed data are idempotent and do not reset existing data.
+
+- Web: http://localhost:8080
+- API: http://localhost:3000 (health: http://localhost:3000/health)
+- Demo logins (password `password123`): customer `CUST-1001` (wallet `5000.00 EGP`), agent `AGENT-2001` (wallet `5000.00 EGP`), support `SUPPORT-3001`, admin `ADMIN-4001`.
+- Re-run only the seed: `docker compose run --rm seed`
+- Seed data includes the demo accounts, wallets, catalog services (`ELECTROCO` prepaid/postpaid, `AQUACO` water, `TOPUPNET` airtime, `NETCO` internet) and mock billers.
+
+For a manual start without the helper script:
+
+```bash
+cp .env.example apps/api/.env && docker compose up -d --build
 ```
 ## Technology Stack
 
@@ -126,7 +142,8 @@ The `docker-compose.yaml` file configures these services:
 | ---------------------- | ------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `api`                  | Built from `./apps/api/Dockerfile`                | `3000:3000`                | NestJS API (payments, outbox relay, auth, health); does not consume `notification.payment`                    |
 | `notifications-worker` | Built from `./apps/notifications-worker/Dockerfile` | Internal `3001` health only | Sole consumer of `notification.payment`; sends SMS/push stubs, routes retryable failures through TTL wait queues |
-| `migrate`              | Built from `./apps/api/Dockerfile`                | —                          | One-shot `pnpm db:migrate`; worker and API wait for successful completion                                     |
+| `migrate`              | Built from `./apps/api/Dockerfile`                | —                          | One-shot `pnpm db:migrate`; seed, worker and API wait for successful completion                               |
+| `seed`                 | Built from `./apps/api/Dockerfile`                | —                          | One-shot idempotent demo seed (`pnpm seed`); runs after `migrate` and before API/worker                        |
 | `db`                   | `postgres:18-alpine`                              | `5432:5432`                | PostgreSQL database with persistent volume and health check                                                   |
 | `rabbitmq`             | `rabbitmq:4-management-alpine`                     | `5672:5672`, `15672:15672` | RabbitMQ broker + management UI with persistent volume/healthcheck                                            |
 | `mock-billers`         | Built from `./apps/mock-billers/Dockerfile`       | `4000-4004`                | Local biller mock services and control API                                                                    |
@@ -149,6 +166,7 @@ The `docker-compose.yaml` file configures these services:
 - **RabbitMQ topology/queues:** `docker compose exec rabbitmq rabbitmqctl list_queues name messages consumers` should show `notification.payment` with one consumer and the declared `notification.payment.wait.<stage>.<delayMs>` queues.
 - **Notification state:** query `notifications.notifications` (`status`, `attempts`, `sent_at`) and `notifications.notification_attempts` (`attempt_number`, `status`, `error_code`, `provider_message_id`) in PostgreSQL.
 - **Tests:** `pnpm --filter api test`, `pnpm --filter notifications-worker test`, `pnpm --filter notifications-worker test:e2e` (requires Docker for Testcontainers), `pnpm check-types`, `pnpm lint`, and `pnpm build`.
+- **Read-heavy load check:** with the demo stack running and k6 installed, run `k6 run scripts/k6/read-heavy.js` (defaults to `http://127.0.0.1:3000` and demo customer `CUST-1001`; override with `BASE_URL`, `IDENTIFIER`, `PASSWORD`).
 - **Deterministic failure checks:** set `NOTIFICATIONS_SMS_ALWAYS_FAIL=true` and `NOTIFICATIONS_SMS_FAILURE_MODE=retryable` (or `permanent`) and restart the worker to observe retry exhaustion or immediate `undelivered` without changing payment state.
 
 ## Available API Endpoints

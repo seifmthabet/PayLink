@@ -32,7 +32,8 @@
     "preopenapi:generate": "pnpm run build:deps",
     "openapi:generate": "pnpm run build && node scripts/openapi.mjs --write",
     "preopenapi:check": "pnpm run build:deps",
-    "openapi:check": "pnpm run build && node scripts/openapi.mjs --check"
+    "openapi:check": "pnpm run build && node scripts/openapi.mjs --check",
+    "seed": "node src/database/seed.ts"
   },
   "dependencies": {
     "@nestjs/authentication": "^0.1.8",
