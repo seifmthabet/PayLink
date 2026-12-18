@@ -104,6 +104,14 @@ export interface LockedNotificationResult {
   readonly decision: NotificationAttemptDecision;
 }
 
+export interface NotificationRecipientPage {
+  readonly items: readonly NotificationRecord[];
+  readonly page: number;
+  readonly limit: number;
+  readonly totalItems: number;
+  readonly totalPages: number;
+}
+
 export interface NotificationRepository {
   create(input: CreateNotificationInput): Promise<NotificationRecord>;
   recordAttempt(
@@ -122,4 +130,9 @@ export interface NotificationRepository {
   findByPaymentId(
     paymentId: string,
   ): Promise<readonly NotificationWithAttemptsRecord[]>;
+  listByRecipient(
+    recipientId: string,
+    page: number,
+    limit: number,
+  ): Promise<NotificationRecipientPage>;
 }

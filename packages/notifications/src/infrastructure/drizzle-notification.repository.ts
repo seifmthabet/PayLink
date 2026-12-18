@@ -4,7 +4,7 @@ import {
   DomainValidationError,
   EntityNotFoundError,
 } from '@repo/shared-kernel';
-import { asc, desc, eq, inArray } from 'drizzle-orm';
+import { asc, count, desc, eq, inArray } from 'drizzle-orm';
 import { DATABASE_CONNECTION, type Database } from '@repo/database';
 import type {
   CreateNotificationInput,
@@ -13,6 +13,7 @@ import type {
   NotificationAttemptDecision,
   NotificationAttemptRecord,
   NotificationRecord,
+  NotificationRecipientPage,
   NotificationRepository,
   NotificationWithAttemptsRecord,
   RecordNotificationAttemptInput,
@@ -320,6 +321,35 @@ export class DrizzleNotificationRepository implements NotificationRepository {
     return {
       ...toNotificationRecord(row),
       attemptsList: attemptRows.map(toAttemptRecord),
+    };
+  }
+
+  async listByRecipient(
+    recipientId: string,
+    page: number,
+    limit: number,
+  ): Promise<NotificationRecipientPage> {
+    const where = eq(notifications.recipientId, recipientId);
+    const [countRow] = await this.db
+      .select({ id: count() })
+      .from(notifications)
+      .where(where);
+    const totalItems = Number(countRow?.id ?? 0);
+
+    const rows = await this.db
+      .select()
+      .from(notifications)
+      .where(where)
+      .orderBy(desc(notifications.createdAt), desc(notifications.id))
+      .limit(limit)
+      .offset((page - 1) * limit);
+
+    return {
+      items: rows.map(toNotificationRecord),
+      page,
+      limit,
+      totalItems,
+      totalPages: totalItems === 0 ? 0 : Math.ceil(totalItems / limit),
     };
   }
 

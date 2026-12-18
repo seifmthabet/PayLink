@@ -4,7 +4,6 @@ import {
   Get,
   Param,
   Put,
-  StandardSchemaValidationPipe,
   UsePipes,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
@@ -23,12 +22,13 @@ import {
   updateSettingSchema,
   type UpdateSettingBody,
 } from './settings.schemas.js';
+import { createRequestValidationPipe } from '../../../common/pipes/validation.pipe.js';
 
 @ApiTags('Admin', 'Settings')
 @ApiBearerAuth()
 @Roles(Role.Admin)
 @Controller('v1/admin/settings')
-@UsePipes(new StandardSchemaValidationPipe())
+@UsePipes(createRequestValidationPipe())
 export class SettingsController {
   constructor(private readonly settings: SettingsService) {}
 

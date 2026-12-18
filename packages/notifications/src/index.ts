@@ -38,6 +38,7 @@ export {
   type NotificationAttemptDecision,
   type NotificationAttemptRecord,
   type NotificationRecord,
+  type NotificationRecipientPage,
   type NotificationRepository,
   type NotificationSkipReason,
   type NotificationWithAttemptsRecord,

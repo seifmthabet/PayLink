@@ -70,7 +70,10 @@ describe('TopUpNet inbound callback HTTP contract', () => {
     applyBillerCallback = vi.fn();
 
     const clock: Clock = { now: () => new Date(FIXED_NOW) };
-    const payments: PaymentQueryPort = { findByReference };
+    const payments: PaymentQueryPort = {
+      findByReference,
+      list: vi.fn(),
+    };
     const catalog: CatalogQueryPort = {
       listActiveBillers: vi.fn(),
       findActiveBillerByCode: vi.fn(),

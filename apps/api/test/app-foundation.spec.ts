@@ -187,13 +187,37 @@ describe('API Foundation (Auth, Roles, Validation, Error Filter, Swagger)', () =
       .expect(401);
 
     expect(response.headers['www-authenticate']).toContain('Bearer');
+    expect(response.headers['x-request-id']).toBe(response.body.requestId);
     expect(response.body).toEqual({
       statusCode: 401,
       code: 'MISSING_CREDENTIALS',
       message: 'Unauthorized',
       timestamp: expect.any(String),
+      requestId: expect.any(String),
       path: '/test-foundation/me',
     });
+  });
+
+  it('propagates a valid incoming X-Request-Id and generates one when it is missing or invalid', async () => {
+    const echoed = await request(app.getHttpServer())
+      .get('/health')
+      .set('X-Request-Id', 'client-request-123')
+      .expect(200);
+    expect(echoed.headers['x-request-id']).toBe('client-request-123');
+
+    const generated = await request(app.getHttpServer())
+      .get('/health')
+      .expect(200);
+    expect(generated.headers['x-request-id']).toMatch(
+      /^[0-9a-f-]{36}$/,
+    );
+
+    const badHeader = await request(app.getHttpServer())
+      .get('/test-foundation/me')
+      .set('X-Request-Id', 'bad id with spaces')
+      .expect(401);
+    expect(badHeader.headers['x-request-id']).toBe(badHeader.body.requestId);
+    expect(badHeader.body.requestId).not.toBe('bad id with spaces');
   });
 
   it('rejects invalid JWT tokens and tokens without valid role claims with 401', async () => {
@@ -207,6 +231,7 @@ describe('API Foundation (Auth, Roles, Validation, Error Filter, Swagger)', () =
       code: 'UNAUTHORIZED',
       message: 'malformed token',
       timestamp: expect.any(String),
+      requestId: expect.any(String),
       path: '/test-foundation/me',
     });
 
@@ -340,6 +365,7 @@ describe('API Foundation (Auth, Roles, Validation, Error Filter, Swagger)', () =
       code: 'FORBIDDEN',
       message: 'Forbidden',
       timestamp: expect.any(String),
+      requestId: expect.any(String),
       path: '/test-foundation/admin',
     });
 
@@ -351,7 +377,7 @@ describe('API Foundation (Auth, Roles, Validation, Error Filter, Swagger)', () =
     expect(undeclaredRes.body.code).toBe('FORBIDDEN');
   });
 
-  it('validates DTOs globally with whitelist stripping and consistent 400 error bodies', async () => {
+  it('validates DTOs globally with whitelist stripping and consistent 422 validation error bodies', async () => {
     const validRes = await request(app.getHttpServer())
       .post('/test-foundation/validate')
       .send({
@@ -380,10 +406,10 @@ describe('API Foundation (Auth, Roles, Validation, Error Filter, Swagger)', () =
         email: 'not-an-email',
         label: 'x',
       })
-      .expect(400);
+      .expect(422);
 
     expect(invalidRes.body).toEqual({
-      statusCode: 400,
+      statusCode: 422,
       code: 'VALIDATION_ERROR',
       message: 'Request validation failed',
       errors: expect.arrayContaining([
@@ -391,6 +417,7 @@ describe('API Foundation (Auth, Roles, Validation, Error Filter, Swagger)', () =
         expect.objectContaining({ field: 'label' }),
       ]),
       timestamp: expect.any(String),
+      requestId: expect.any(String),
       path: '/test-foundation/validate',
     });
 
@@ -405,6 +432,7 @@ describe('API Foundation (Auth, Roles, Validation, Error Filter, Swagger)', () =
       code: 'BAD_REQUEST',
       message: expect.any(String),
       timestamp: expect.any(String),
+      requestId: expect.any(String),
       path: '/test-foundation/validate',
     });
   });
@@ -419,6 +447,7 @@ describe('API Foundation (Auth, Roles, Validation, Error Filter, Swagger)', () =
       code: 'NOT_FOUND',
       message: expect.any(String),
       timestamp: expect.any(String),
+      requestId: expect.any(String),
       path: '/does-not-exist',
     });
 
@@ -431,6 +460,7 @@ describe('API Foundation (Auth, Roles, Validation, Error Filter, Swagger)', () =
       code: 'INTERNAL_SERVER_ERROR',
       message: 'Internal server error',
       timestamp: expect.any(String),
+      requestId: expect.any(String),
       path: '/test-foundation/crash',
     });
   });
