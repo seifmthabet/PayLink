@@ -8,7 +8,6 @@ import {
   Post,
   Query,
   UsePipes,
-  StandardSchemaValidationPipe,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -18,18 +17,20 @@ import { Role } from '../../../common/auth/roles.enum.js';
 import type { AuthenticatedUser } from '../../../common/auth/authenticated-user.js';
 import { DomainValidationError } from '../../../common/errors/domain.error.js';
 import { WalletLedgerService } from '../wallet-ledger/application/wallet-ledger.service.js';
+import { toWalletTransactionResponse } from './wallet-transaction.mapper.js';
 import {
   topUpSchema,
   walletPaginationSchema,
   type TopUpBody,
   type WalletPaginationQuery,
 } from './wallet.schemas.js';
+import { createRequestValidationPipe } from '../../../common/pipes/validation.pipe.js';
 
 @ApiTags('Wallet')
 @ApiBearerAuth()
 @Roles(Role.Customer, Role.Agent)
 @Controller('v1/wallet')
-@UsePipes(new StandardSchemaValidationPipe())
+@UsePipes(createRequestValidationPipe())
 export class WalletController {
   constructor(
     @Inject(WalletLedgerService)
@@ -69,7 +70,7 @@ export class WalletController {
       query.limit,
     );
     return {
-      data: page.items,
+      data: page.items.map(toWalletTransactionResponse),
       pagination: {
         page: page.page,
         limit: page.limit,

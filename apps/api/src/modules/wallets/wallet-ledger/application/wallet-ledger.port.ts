@@ -117,13 +117,15 @@ export interface TopUpView {
 export interface WalletHistoryItemView {
   readonly id: string;
   readonly transactionId: string;
-  readonly type: 'top_up' | 'payment' | 'refund' | 'commission' | 'fee' | 'adjustment';
+  readonly type: 'top_up' | 'payment' | 'refund' | 'commission' | 'adjustment';
   readonly amount: string;
   readonly currency: string;
   readonly direction: 'debit' | 'credit';
   readonly reference: string;
-  readonly reason: string;
-  readonly status: 'posted';
+  readonly description: string;
+  readonly paymentReference: string | null;
+  readonly paymentStatus: string | null;
+  readonly entryType: string;
   readonly createdAt: Date;
 }
 
