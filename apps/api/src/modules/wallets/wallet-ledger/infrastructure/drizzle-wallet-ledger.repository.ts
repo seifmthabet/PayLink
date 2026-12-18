@@ -520,29 +520,35 @@ export class DrizzleWalletLedgerRepository
     const [countRow] = await base;
     const totalItems = Number(countRow?.id ?? 0);
 
-    const rows = await this.db
-      .select({
-        id: ledgerEntries.id,
-        transactionId: ledgerTransactions.id,
-        entryType: ledgerEntries.entryType,
-        amount: ledgerEntries.amount,
-        currency: wallets.currency,
-        reference: ledgerTransactions.reference,
-        reason: ledgerTransactions.description,
-        createdAt: ledgerEntries.createdAt,
-      })
-      .from(ledgerEntries)
-      .innerJoin(
-        ledgerTransactions,
-        eq(ledgerEntries.ledgerTransactionId, ledgerTransactions.id),
-      )
-      .innerJoin(wallets, eq(ledgerEntries.walletId, wallets.id))
-      .where(and(...predicates))
-      .orderBy(desc(ledgerEntries.createdAt), desc(ledgerEntries.id))
-      .limit(limit)
-      .offset((page - 1) * limit);
+    // Cross-schema read-only join for the payment reference and lifecycle
+    // status. The payments module owns that schema; wallets keeps only this
+    // raw projection so no cross-module Drizzle dependency is introduced.
+    const result = await this.db.execute<HistoryRow>(sql`
+      SELECT
+        e.id::text AS id,
+        e.ledger_transaction_id::text AS "transactionId",
+        e.entry_type AS "entryType",
+        e.amount::text AS amount,
+        w.currency AS currency,
+        t.reference AS reference,
+        t.description AS description,
+        e.created_at AS "createdAt",
+        p.reference AS "paymentReference",
+        p.status AS "paymentStatus"
+      FROM wallet.ledger_entries e
+      INNER JOIN wallet.ledger_transactions t
+        ON t.id = e.ledger_transaction_id
+      INNER JOIN wallet.wallets w
+        ON w.id = e.wallet_id
+      LEFT JOIN payments.payment p
+        ON p.id = e.payment_id
+      WHERE w.account_id = ${accountId}
+      ORDER BY e.created_at DESC, e.id DESC
+      LIMIT ${limit}
+      OFFSET ${(page - 1) * limit}
+    `);
 
-    const items = rows.map((row): WalletHistoryItemView => ({
+    const items = result.rows.map((row): WalletHistoryItemView => ({
       id: row.id,
       transactionId: row.transactionId,
       type: historyType(row.entryType),
@@ -550,9 +556,11 @@ export class DrizzleWalletLedgerRepository
       currency: row.currency,
       direction: row.amount.startsWith('-') ? 'debit' : 'credit',
       reference: row.reference,
-      reason: row.reason?.trim() || historyReason(row.entryType),
-      status: 'posted',
-      createdAt: row.createdAt,
+      description: row.description?.trim() || historyReason(row.entryType),
+      paymentReference: row.paymentReference,
+      paymentStatus: row.paymentStatus,
+      entryType: row.entryType,
+      createdAt: new Date(row.createdAt),
     }));
 
     return {
@@ -1141,12 +1149,25 @@ function toEntryView(
   };
 }
 
+interface HistoryRow {
+  id: string;
+  transactionId: string;
+  entryType: string;
+  amount: string;
+  currency: string;
+  reference: string;
+  description: string | null;
+  createdAt: Date | string;
+  paymentReference: string | null;
+  paymentStatus: string | null;
+}
+
 function historyType(entryType: string): WalletHistoryItemView['type'] {
   if (entryType === 'TOPUP') return 'top_up';
   if (entryType === 'HOLD' || entryType === 'CHARGE') return 'payment';
   if (entryType === 'REFUND' || entryType === 'HOLD_RELEASE') return 'refund';
   if (entryType === 'COMMISSION') return 'commission';
-  if (entryType === 'FEE_INCOME') return 'fee';
+  // FEE_INCOME belongs to the platform wallet; never expose a `fee` type.
   return 'adjustment';
 }
 

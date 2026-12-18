@@ -207,6 +207,7 @@ describe('ElectroCo payment happy path (e2e)', () => {
     setEnv('ELECTROCO_TIMEOUT_MS', '10000');
     setEnv('AQUACO_BASE_URL', `http://127.0.0.1:${mock.ports.aquaco}`);
     setEnv('TOPUPNET_BASE_URL', `http://127.0.0.1:${mock.ports.topupnet}`);
+    setEnv('TOPUPNET_CALLBACK_URL', 'http://127.0.0.1:1/v1/callbacks/topupnet');
     setEnv('RABBITMQ_URL', '');
 
     accountId = randomUUID();
@@ -237,6 +238,39 @@ describe('ElectroCo payment happy path (e2e)', () => {
          (service_id, name, label, validation_regex, is_required, is_active)
        VALUES ($1, 'meterNumber', 'Meter number', '^\\d{8}$', true, true)`,
       [serviceId],
+    );
+
+    const openService = await testDb.pool.query<{ id: string }>(
+      `INSERT INTO catalog.biller_services
+         (biller_id, code, name, category, amount_mode, min_amount, max_amount, is_active)
+       VALUES ($1, 'custom_electricity', 'Custom electricity amount', 'ELECTRICITY', 'open', 5.00, 5000.00, true)
+       RETURNING id`,
+      [billerId],
+    );
+    await testDb.pool.query(
+      `INSERT INTO catalog.input_fields
+         (service_id, name, label, validation_regex, is_required, is_active)
+       VALUES ($1, 'meterNumber', 'Meter number', '^\\d{8}$', true, true)`,
+      [openService.rows[0]!.id],
+    );
+
+    const topupBiller = await testDb.pool.query<{ id: string }>(
+      `INSERT INTO catalog.billers (code, name, protocol, is_active)
+       VALUES ('TOPUPNET', 'TopUpNet', 'REST_JSON', true)
+       RETURNING id`,
+    );
+    const topupService = await testDb.pool.query<{ id: string }>(
+      `INSERT INTO catalog.biller_services
+         (biller_id, code, name, category, amount_mode, min_amount, max_amount, is_active)
+       VALUES ($1, 'airtime', 'Mobile top-up', 'MOBILE', 'open', 5.00, 1000.00, true)
+       RETURNING id`,
+      [topupBiller.rows[0]!.id],
+    );
+    await testDb.pool.query(
+      `INSERT INTO catalog.input_fields
+         (service_id, name, label, validation_regex, is_required, is_active)
+       VALUES ($1, 'msisdn', 'Mobile number', '^01[0125]\\d{8}$', true, true)`,
+      [topupService.rows[0]!.id],
     );
 
     await testDb.pool.query(
@@ -979,5 +1013,153 @@ describe('ElectroCo payment happy path (e2e)', () => {
     expect(conflict.headers['idempotency-replayed']).toBeUndefined();
 
     expect(await counts()).toEqual(before);
+  });
+
+  it('accepts an open-amount payment with the client amount and rejects an amount on a fixed service', async () => {
+    mock.db
+      .prepare(
+        `INSERT INTO bills (biller, account_ref, customer_name, amount_due_piasters, due_date, status)
+         VALUES ('ELECTROCO', '10000005', 'Open Amount Customer', 10000, '2026-12-15', 'OPEN')`,
+      )
+      .run();
+
+    await walletLedger.topUpWithCard({
+      accountId,
+      amount: '500.00',
+      actorId: accountId,
+      idempotencyKey: `open-amount-topup-${randomUUID()}`,
+    });
+
+    const fixedWithAmount = await postPayment(
+      {
+        billerCode: 'ELECTROCO',
+        serviceCode: 'postpaid',
+        customerInputs: { meterNumber: '10000005' },
+        amount: '100.00',
+      },
+      `pay-fixed-amount-${randomUUID()}`,
+    );
+    expect(fixedWithAmount.status).toBe(422);
+    expect(fixedWithAmount.body).toMatchObject({
+      statusCode: 422,
+      code: 'PAYMENT_AMOUNT_NOT_ALLOWED',
+    });
+
+    const openPayment = await postPayment(
+      {
+        billerCode: 'ELECTROCO',
+        serviceCode: 'custom_electricity',
+        customerInputs: { meterNumber: '10000005' },
+        amount: '100.00',
+      },
+      `pay-open-amount-${randomUUID()}`,
+    );
+    expect(openPayment.status, JSON.stringify(openPayment.body)).toBe(200);
+    expect(openPayment.body).toMatchObject({
+      billerCode: 'ELECTROCO',
+      serviceCode: 'custom_electricity',
+      amount: '100.00',
+      fee: '2.50',
+      total: '102.50',
+      currency: 'EGP',
+      status: 'COMPLETED',
+    });
+
+    const [paymentRow] = await rows<{
+      amount: string;
+      fee: string;
+      total: string;
+      status: string;
+    }>(
+      observer,
+      `SELECT amount::text, fee::text, total::text, status
+       FROM payments.payment WHERE reference = $1`,
+      [openPayment.body.reference],
+    );
+    expect(paymentRow).toEqual({
+      amount: '100.00',
+      fee: '2.50',
+      total: '102.50',
+      status: 'COMPLETED',
+    });
+
+    const mockPayment = mock.db
+      .prepare(
+        `SELECT amount_piasters, status FROM payments
+         WHERE biller = 'ELECTROCO' AND account_ref = ?`,
+      )
+      .get('10000005') as { amount_piasters: number; status: string };
+    expect(mockPayment).toEqual({ amount_piasters: 10_000, status: 'PAID' });
+  });
+
+  it('returns 202 SENT_TO_BILLER for an accepted-pending open payment and keeps the hold active', async () => {
+    const pendingAccountId = randomUUID();
+    await testDb.pool.query(
+      `INSERT INTO accounts.account (id, role, name, email)
+       VALUES ($1, 'customer', 'Pending Open Customer', $2)`,
+      [pendingAccountId, `${pendingAccountId}@example.test`],
+    );
+    const pendingToken = (
+      await tokenService.issue(pendingAccountId, {
+        claims: { role: Role.Customer },
+      })
+    ).accessToken;
+    await walletLedger.createWalletForAccount(pendingAccountId);
+    await walletLedger.topUpWithCard({
+      accountId: pendingAccountId,
+      amount: '100.00',
+      actorId: pendingAccountId,
+      idempotencyKey: `pending-open-topup-${randomUUID()}`,
+    });
+
+    const response = await request(app.getHttpServer())
+      .post('/v1/payments')
+      .set('Authorization', `Bearer ${pendingToken}`)
+      .set('Idempotency-Key', `pay-open-pending-${randomUUID()}`)
+      .send({
+        billerCode: 'TOPUPNET',
+        serviceCode: 'airtime',
+        customerInputs: { msisdn: '01012345678' },
+        amount: '50.00',
+      });
+
+    expect(response.status, JSON.stringify(response.body)).toBe(202);
+    expect(response.body).toMatchObject({
+      billerCode: 'TOPUPNET',
+      serviceCode: 'airtime',
+      amount: '50.00',
+      fee: '1.00',
+      total: '51.00',
+      currency: 'EGP',
+      status: 'SENT_TO_BILLER',
+      billerReference: null,
+    });
+
+    const [paymentRow] = await rows<{
+      status: string;
+      version: string;
+      amount: string;
+      fee: string;
+      total: string;
+    }>(
+      observer,
+      `SELECT status, version::text, amount::text, fee::text, total::text
+       FROM payments.payment WHERE reference = $1`,
+      [response.body.reference],
+    );
+    expect(paymentRow).toEqual({
+      status: 'SENT_TO_BILLER',
+      version: '2',
+      amount: '50.00',
+      fee: '1.00',
+      total: '51.00',
+    });
+
+    const [hold] = await rows<{ status: string }>(
+      observer,
+      `SELECT status FROM wallet.holds WHERE payment_id = $1`,
+      [response.body.id],
+    );
+    expect(hold).toEqual({ status: 'ACTIVE' });
   });
 });

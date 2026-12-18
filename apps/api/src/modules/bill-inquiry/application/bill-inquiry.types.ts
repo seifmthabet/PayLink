@@ -9,6 +9,8 @@ export interface BillInquiryInput {
   readonly billerCode: string;
   readonly serviceCode: string;
   readonly customerInputs: Readonly<Record<string, string>>;
+  /** Required for open-amount services; omitted for fixed-amount services. */
+  readonly amount?: string;
 }
 
 /**
@@ -21,6 +23,7 @@ export interface BillInquiryResultView {
   readonly billerCode: string;
   readonly serviceCode: string;
   readonly billerReference?: string;
+  readonly amountMode: 'fixed' | 'open';
   readonly billAmount: string;
   readonly serviceFee: string;
   readonly totalAmount: string;

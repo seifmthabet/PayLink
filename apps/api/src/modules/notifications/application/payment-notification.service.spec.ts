@@ -156,6 +156,23 @@ class FakeNotificationRepository implements NotificationRepository {
       (record) => record.paymentId === paymentId,
     );
   }
+
+  async listByRecipient(recipientId: string, page: number, limit: number) {
+    const items = [...this.records.values()]
+      .filter((record) => record.recipientId === recipientId)
+      .sort(
+        (a, b) =>
+          b.createdAt.getTime() - a.createdAt.getTime() ||
+          b.id.localeCompare(a.id),
+      );
+    return {
+      items: items.slice((page - 1) * limit, (page - 1) * limit + limit),
+      page,
+      limit,
+      totalItems: items.length,
+      totalPages: items.length === 0 ? 0 : Math.ceil(items.length / limit),
+    };
+  }
 }
 
 class FakeSmsChannel implements SmsNotificationChannel {

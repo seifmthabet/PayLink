@@ -81,5 +81,11 @@ function toRule(field: BillerInputFieldView): InputFieldRule {
     label: field.label,
     validationRegex: field.validation.pattern,
     isRequired: field.required,
+    ...(field.validation.minLength === undefined
+      ? {}
+      : { minLength: field.validation.minLength }),
+    ...(field.validation.maxLength === undefined
+      ? {}
+      : { maxLength: field.validation.maxLength }),
   };
 }

@@ -35,6 +35,7 @@ const payableService: PayableServiceView = {
   serviceCode: 'postpaid',
   serviceName: 'Electricity postpaid',
   category: 'ELECTRICITY',
+  amountMode: 'fixed',
   minAmount: '5.00',
   maxAmount: '500.00',
   billerId: 'biller-1',
@@ -218,6 +219,7 @@ function createHarness(payResult: BillerPaymentResult = PAID) {
 
   return {
     service,
+    catalog,
     adapter,
     adapters,
     fees,
@@ -425,24 +427,35 @@ describe('CreatePaymentService', () => {
     expect(harness.adapter.pay).toHaveBeenCalledTimes(1);
   });
 
-  it('does not complete or capture when the biller returns ACCEPTED_PENDING', async () => {
+  it('returns 202 SENT_TO_BILLER without completing or capturing when the biller accepts pending', async () => {
     const harness = createHarness({
       status: 'ACCEPTED_PENDING',
       billerReference: 'ELC-PENDING',
     });
 
-    const caught = await harness.service
-      .createPayment('customer-1', input, 'idem-non-paid')
-      .catch((error: unknown) => error);
+    const result = await harness.service.createPayment(
+      'customer-1',
+      input,
+      'idem-accepted-pending',
+    );
 
-    expect(caught).toBeInstanceOf(ExternalGatewayError);
-    expect(caught).toMatchObject({
-      code: 'PAYMENT_RESULT_UNSUPPORTED',
-      kind: 'BAD_GATEWAY',
+    expect(result).toMatchObject({
+      status: 202,
+      replayed: false,
+      body: {
+        billerCode: 'ELECTROCO',
+        serviceCode: 'postpaid',
+        amount: '350.00',
+        fee: '2.50',
+        total: '352.50',
+        currency: 'EGP',
+        status: 'SENT_TO_BILLER',
+        billerReference: null,
+      },
     });
 
     // Creation + hold already committed before the external call, but the
-    // non-PAID outcome never reaches the completion/capture path.
+    // accepted-pending outcome never reaches the completion/capture path.
     expect(harness.transaction.run).toHaveBeenCalledTimes(1);
     expect(harness.saved).toEqual([
       {
@@ -527,6 +540,75 @@ describe('CreatePaymentService', () => {
         response: { status: 202, body: result.body },
       }),
     ]);
+  });
+
+  it('pays an open-amount service from the customer amount without a biller inquiry', async () => {
+    const harness = createHarness();
+    vi.mocked(harness.catalog.validateInputsByCode).mockResolvedValue({
+      ...payableService,
+      serviceCode: 'airtime',
+      billerCode: 'TOPUPNET',
+      amountMode: 'open',
+    });
+    vi.mocked(harness.adapter.inquire).mockClear();
+
+    const result = await harness.service.createPayment(
+      'customer-1',
+      {
+        billerCode: 'TOPUPNET',
+        serviceCode: 'airtime',
+        customerInputs: { msisdn: '01012345678' },
+        amount: '199.99',
+      },
+      'idem-open',
+    );
+
+    expect(result.status).toBe(200);
+    expect(harness.adapter.inquire).not.toHaveBeenCalled();
+    expect(harness.getCreatedPayment()?.amount.toFixed(2)).toBe('199.99');
+    expect(harness.adapter.pay).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amount: expect.objectContaining({ amount: '199.99' }),
+      }),
+    );
+    expect(harness.holds.holdFunds).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: '202.49' }),
+      expect.anything(),
+    );
+  });
+
+  it('requires an amount for open services and rejects an amount for fixed services', async () => {
+    const openHarness = createHarness();
+    vi.mocked(openHarness.catalog.validateInputsByCode).mockResolvedValue({
+      ...payableService,
+      serviceCode: 'airtime',
+      billerCode: 'TOPUPNET',
+      amountMode: 'open',
+    });
+    await expect(
+      openHarness.service.createPayment(
+        'customer-1',
+        {
+          billerCode: 'TOPUPNET',
+          serviceCode: 'airtime',
+          customerInputs: { msisdn: '01012345678' },
+        },
+        'idem-open-missing',
+      ),
+    ).rejects.toMatchObject({
+      code: 'PAYMENT_AMOUNT_REQUIRED',
+    });
+
+    const fixedHarness = createHarness();
+    await expect(
+      fixedHarness.service.createPayment(
+        'customer-1',
+        { ...input, amount: '100.00' },
+        'idem-fixed-amount',
+      ),
+    ).rejects.toMatchObject({
+      code: 'PAYMENT_AMOUNT_NOT_ALLOWED',
+    });
   });
 
   it('does not schedule another re-query when the timeout was already recorded', async () => {

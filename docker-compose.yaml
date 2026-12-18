@@ -24,6 +24,8 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+      seed:
+        condition: service_completed_successfully
       mock-billers:
         condition: service_healthy
 
@@ -76,6 +78,24 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+    restart: "no"
+
+  seed:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    env_file:
+      - ./apps/api/.env
+    command: ["node", "src/database/seed.ts"]
+    environment:
+      DATABASE_URL: postgres://postgres:dev@db:5432/paylink
+      RABBITMQ_URL: amqp://paylink:dev@rabbitmq:5672
+      JWT_SECRET: ${JWT_SECRET:-local-dev-jwt-secret-0123456789abcdef}
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     restart: "no"
   db:
     image: postgres:18-alpine

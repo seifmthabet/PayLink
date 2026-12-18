@@ -1,3 +1,4 @@
+import type { AmountMode } from './amount-mode.js';
 import { AmountRange } from './value-objects/amount-range.js';
 import { DisplayName } from './value-objects/display-name.js';
 import { InputField } from './input-field.js';
@@ -11,6 +12,7 @@ export interface BillerServiceSnapshot {
   code: string;
   name: string;
   category: ServiceCategory;
+  amountMode: AmountMode;
   minAmount: string;
   maxAmount: string;
   isActive: boolean;
@@ -26,6 +28,7 @@ export interface NewService {
   code: string;
   name: string;
   category: ServiceCategory;
+  amountMode?: AmountMode;
   minAmount: string;
   maxAmount: string;
   inputFields: NewInputField[];
@@ -34,6 +37,7 @@ export interface NewService {
 export interface ServiceChanges {
   name?: string;
   category?: ServiceCategory;
+  amountMode?: AmountMode;
   minAmount?: string;
   maxAmount?: string;
   isActive?: boolean;
@@ -54,6 +58,7 @@ export class BillerService {
       code: ServiceCode.create(input.code).value,
       name: DisplayName.create(input.name).value,
       category: input.category,
+      amountMode: input.amountMode ?? 'fixed',
       ...range.toAmounts(),
       inputFields: fields,
     };
@@ -65,7 +70,11 @@ export class BillerService {
    */
   static validateChanges(
     changes: ServiceChanges,
-    current: { minAmount: string; maxAmount: string },
+    current: {
+      minAmount: string;
+      maxAmount: string;
+      amountMode?: AmountMode;
+    },
   ): ServiceChanges {
     const touchesAmounts =
       changes.minAmount !== undefined || changes.maxAmount !== undefined;

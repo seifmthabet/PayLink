@@ -14,13 +14,24 @@ describe('createAgentPaymentSchema', () => {
     expect(createAgentPaymentSchema.safeParse(validPayload).success).toBe(true);
   });
 
+  it('accepts a decimal-string amount for open-amount services and rejects a malformed one', () => {
+    expect(
+      createAgentPaymentSchema.safeParse({ ...validPayload, amount: '199.99' }).success,
+    ).toBe(true);
+    expect(
+      createAgentPaymentSchema.safeParse({ ...validPayload, amount: 199.99 }).success,
+    ).toBe(false);
+    expect(
+      createAgentPaymentSchema.safeParse({ ...validPayload, amount: '-5.00' }).success,
+    ).toBe(false);
+  });
+
   it.each([
     'agentId',
     'walletId',
     'payingAccountId',
     'payingWalletId',
     'agentWalletId',
-    'amount',
     'fee',
     'total',
     'commission',

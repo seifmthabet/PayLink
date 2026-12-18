@@ -1,0 +1,271 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "5bcc6fc2-5872-4d17-8714-6f3d46c1d91d",
+  "prevIds": [
+    "e50bad17-7aee-4d16-b760-a7a23db6a437"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "catalog",
+        "biller_services",
+        "amount_mode"
+      ],
+      "writes": [
+        "s|col|catalog.biller_services.amount_mode",
+        "n|col|catalog.biller_services.amount_mode",
+        "e|col|catalog.biller_services.amount_mode"
+      ],
+      "reads": [
+        "n|tbl|catalog.biller_services",
+        "n|sch|catalog"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "catalog",
+        "billers",
+        "description"
+      ],
+      "writes": [
+        "s|col|catalog.billers.description",
+        "n|col|catalog.billers.description",
+        "e|col|catalog.billers.description"
+      ],
+      "reads": [
+        "n|tbl|catalog.billers",
+        "n|sch|catalog"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "catalog",
+        "input_fields",
+        "type"
+      ],
+      "writes": [
+        "s|col|catalog.input_fields.type",
+        "n|col|catalog.input_fields.type",
+        "e|col|catalog.input_fields.type"
+      ],
+      "reads": [
+        "n|tbl|catalog.input_fields",
+        "n|sch|catalog"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "catalog",
+        "input_fields",
+        "min_length"
+      ],
+      "writes": [
+        "s|col|catalog.input_fields.min_length",
+        "n|col|catalog.input_fields.min_length",
+        "e|col|catalog.input_fields.min_length"
+      ],
+      "reads": [
+        "n|tbl|catalog.input_fields",
+        "n|sch|catalog"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "catalog",
+        "input_fields",
+        "max_length"
+      ],
+      "writes": [
+        "s|col|catalog.input_fields.max_length",
+        "n|col|catalog.input_fields.max_length",
+        "e|col|catalog.input_fields.max_length"
+      ],
+      "reads": [
+        "n|tbl|catalog.input_fields",
+        "n|sch|catalog"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "catalog",
+        "biller_services"
+      ],
+      "writes": [
+        "s|ck|catalog.biller_services.biller_services_amount_mode_check",
+        "n|ck|catalog.biller_services.biller_services_amount_mode_check",
+        "e|ck|catalog.biller_services.biller_services_amount_mode_check",
+        "n|con|catalog.biller_services.biller_services_amount_mode_check"
+      ],
+      "reads": [
+        "n|tbl|catalog.biller_services",
+        "n|sch|catalog",
+        "n|col|catalog.biller_services.amount_mode"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "catalog",
+        "input_fields"
+      ],
+      "writes": [
+        "s|ck|catalog.input_fields.input_fields_type_check",
+        "n|ck|catalog.input_fields.input_fields_type_check",
+        "e|ck|catalog.input_fields.input_fields_type_check",
+        "n|con|catalog.input_fields.input_fields_type_check"
+      ],
+      "reads": [
+        "n|tbl|catalog.input_fields",
+        "n|sch|catalog",
+        "n|col|catalog.input_fields.type"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "catalog",
+        "input_fields"
+      ],
+      "writes": [
+        "s|ck|catalog.input_fields.input_fields_length_range_check",
+        "n|ck|catalog.input_fields.input_fields_length_range_check",
+        "e|ck|catalog.input_fields.input_fields_length_range_check",
+        "n|con|catalog.input_fields.input_fields_length_range_check"
+      ],
+      "reads": [
+        "n|tbl|catalog.input_fields",
+        "n|sch|catalog",
+        "n|col|catalog.input_fields.min_length",
+        "n|col|catalog.input_fields.max_length"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "catalog",
+        "table": "biller_services",
+        "name": "amount_mode",
+        "type": "varchar(8)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'fixed'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "catalog",
+        "table": "billers",
+        "name": "description",
+        "type": "varchar(500)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "catalog",
+        "table": "input_fields",
+        "name": "type",
+        "type": "varchar(16)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'string'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "catalog",
+        "table": "input_fields",
+        "name": "min_length",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "catalog",
+        "table": "input_fields",
+        "name": "max_length",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "catalog",
+        "table": "biller_services",
+        "name": "biller_services_amount_mode_check",
+        "value": "\"amount_mode\" IN ('fixed', 'open')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "catalog",
+        "table": "input_fields",
+        "name": "input_fields_type_check",
+        "value": "\"type\" IN ('string', 'number')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "catalog",
+        "table": "input_fields",
+        "name": "input_fields_length_range_check",
+        "value": "(\"min_length\" IS NULL OR \"min_length\" > 0) AND (\"max_length\" IS NULL OR \"max_length\" > 0) AND (\"min_length\" IS NULL OR \"max_length\" IS NULL OR \"min_length\" <= \"max_length\")",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

@@ -135,12 +135,18 @@ describe('Biller catalog admin API (e2e)', () => {
     it('creates a biller (201) and audits it', async () => {
       const res = await http()
         .post('/v1/admin/billers')
-        .send({ code: 'ELECTROCO', name: 'ElectroCo', protocol: 'REST_JSON' })
+        .send({
+          code: 'ELECTROCO',
+          name: 'ElectroCo',
+          description: 'Prepaid electricity bills.',
+          protocol: 'REST_JSON',
+        })
         .expect(201);
 
       expect(res.body).toMatchObject({
         code: 'ELECTROCO',
         name: 'ElectroCo',
+        description: 'Prepaid electricity bills.',
         protocol: 'REST_JSON',
         isActive: true,
       });
@@ -171,11 +177,11 @@ describe('Biller catalog admin API (e2e)', () => {
       await http()
         .post('/v1/admin/billers')
         .send({ code: 'lowercase', name: 'X', protocol: 'REST_JSON' })
-        .expect(400);
+        .expect(422);
       await http()
         .post('/v1/admin/billers')
         .send({ code: 'OTHER', name: 'X', protocol: 'CARRIER_PIGEON' })
-        .expect(400);
+        .expect(422);
     });
 
     it('edits the name', async () => {
@@ -190,7 +196,7 @@ describe('Biller catalog admin API (e2e)', () => {
       await http()
         .patch(`/v1/admin/billers/${billerId}`)
         .send({ code: 'CHANGED' })
-        .expect(400);
+        .expect(422);
     });
 
     it('answers 404 for an unknown biller and 400 for a malformed id', async () => {
@@ -201,7 +207,7 @@ describe('Biller catalog admin API (e2e)', () => {
       await http()
         .patch('/v1/admin/billers/not-a-uuid')
         .send({ name: 'Nobody' })
-        .expect(400);
+        .expect(422);
     });
   });
 
@@ -213,13 +219,17 @@ describe('Biller catalog admin API (e2e)', () => {
           code: 'electricity',
           name: 'Electricity bill',
           category: 'ELECTRICITY',
+          amountMode: 'open',
           minAmount: '5',
           maxAmount: '10000',
           inputFields: [
             {
               name: 'meterNumber',
               label: 'Meter number',
+              type: 'number',
               validationRegex: '^\\d{8,12}$',
+              minLength: 8,
+              maxLength: 12,
             },
           ],
         })
@@ -249,7 +259,7 @@ describe('Biller catalog admin API (e2e)', () => {
           minAmount: '50',
           maxAmount: '10',
         })
-        .expect(400);
+        .expect(422);
     });
 
     it('answers 404 when the biller does not exist', async () => {
@@ -326,7 +336,7 @@ describe('Biller catalog admin API (e2e)', () => {
       await http()
         .patch(`/v1/admin/services/${serviceId}`)
         .send({ code: 'changed' })
-        .expect(400);
+        .expect(422);
     });
 
     it('answers 422 when a single changed limit breaks the range (database CHECK)', async () => {
@@ -358,7 +368,10 @@ describe('Biller catalog admin API (e2e)', () => {
         .send({
           name: 'phone',
           label: 'Phone',
+          type: 'string',
           validationRegex: '^\\+20\\d{10}$',
+          minLength: 5,
+          maxLength: 20,
           isRequired: false,
         })
         .expect(201);
@@ -391,7 +404,7 @@ describe('Biller catalog admin API (e2e)', () => {
       await http()
         .patch(`/v1/admin/input-fields/${fieldId}`)
         .send({ validationRegex: '(' })
-        .expect(400);
+        .expect(422);
     });
   });
 
@@ -417,22 +430,30 @@ describe('Biller catalog admin API (e2e)', () => {
       expect(res.body).toMatchObject({
         code: 'ELECTROCO',
         name: 'ElectroCo Egypt',
+        description: 'Prepaid electricity bills.',
         isActive: true,
       });
       expect(res.body.services).toHaveLength(1);
       expect(res.body.services[0]).toMatchObject({
         code: 'electricity',
         name: 'Electricity bill',
+        amountMode: 'open',
         minAmount: '10.50',
         maxAmount: '9000.00',
         isActive: true,
       });
       expect(res.body.services[0].inputFields).toEqual([
-        expect.objectContaining({
+        {
           name: 'phone',
+          label: 'Phone',
+          type: 'string',
           required: false,
-          validation: { pattern: '^\\+20\\d{10}$' },
-        }),
+          validation: {
+            pattern: '^\\+20\\d{10}$',
+            minLength: 5,
+            maxLength: 20,
+          },
+        },
       ]);
     });
 

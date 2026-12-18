@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, type MiddlewareConsumer, type NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { AuthenticationModule, type Duration } from '@nestjs/authentication';
@@ -6,6 +6,7 @@ import { AuthorizationModule } from '@nestjs/authorization';
 import { createObserveModule } from '@nestjs/observe';
 import { AuthModule } from './common/auth/auth.module.js';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter.js';
+import { RequestIdMiddleware } from './common/http/request-id.middleware.js';
 import { HealthController } from './common/health/health.controller.js';
 import { createGlobalValidationPipe } from './common/pipes/validation.pipe.js';
 import {
@@ -102,4 +103,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(RequestIdMiddleware).forRoutes('*');
+  }
+}

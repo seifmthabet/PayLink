@@ -24,6 +24,7 @@ import {
   PROCESSED_MESSAGE_STORE,
   type ProcessedMessageStore,
 } from '../outbox/index.js';
+import { AdminReconciliationController } from './api/admin-reconciliation.controller.js';
 import { SupportReconciliationController } from './api/support-reconciliation.controller.js';
 import {
   RECONCILIATION_DIFFERENCE_STORE,
@@ -59,7 +60,7 @@ import { SettlementIngestionWorker } from './infrastructure/settlement-ingestion
     PaymentsModule,
     OutboxModule,
   ],
-  controllers: [SupportReconciliationController],
+  controllers: [SupportReconciliationController, AdminReconciliationController],
   providers: [
     DrizzleSettlementFileStore,
     {

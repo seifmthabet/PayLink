@@ -111,6 +111,7 @@ describe('Bill inquiry (e2e)', () => {
       }),
     ],
     ['PROMOCO', adapter('PROMOCO', () => found('150.00'))],
+    ['OPENCO', adapter('OPENCO', () => found('999.00'))],
     ['BATCHCO', adapter('BATCHCO', () => ({ status: 'NOT_SUPPORTED' }))],
   ]);
 
@@ -178,6 +179,7 @@ describe('Bill inquiry (e2e)', () => {
     minAmount: string;
     maxAmount: string;
     serviceActive?: boolean;
+    amountMode?: 'fixed' | 'open';
     fieldName: string;
     fieldLabel: string;
     pattern: string;
@@ -192,14 +194,15 @@ describe('Bill inquiry (e2e)', () => {
     const billerId = biller.rows[0].id;
     const service = await testDb.pool.query<{ id: string }>(
       `INSERT INTO catalog.biller_services
-         (biller_id, code, name, category, min_amount, max_amount, is_active)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+         (biller_id, code, name, category, amount_mode, min_amount, max_amount, is_active)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING id`,
       [
         billerId,
         input.serviceCode,
         input.serviceName,
         input.category,
+        input.amountMode ?? 'fixed',
         input.minAmount,
         input.maxAmount,
         input.serviceActive ?? true,
@@ -290,6 +293,19 @@ describe('Bill inquiry (e2e)', () => {
       fieldName: 'accountNumber',
       fieldLabel: 'Account number',
       pattern: '^\\d{6}$',
+    });
+    await createCatalogService({
+      billerCode: 'OPENCO',
+      billerName: 'OpenCo',
+      serviceCode: 'topup',
+      serviceName: 'Mobile top-up',
+      category: 'MOBILE',
+      amountMode: 'open',
+      minAmount: '10.00',
+      maxAmount: '500.00',
+      fieldName: 'msisdn',
+      fieldLabel: 'Mobile number',
+      pattern: '^01\\d{9}$',
     });
     billerIds.PROMOCO = (
       await createCatalogService({
@@ -387,18 +403,18 @@ describe('Bill inquiry (e2e)', () => {
       }
     });
 
-    it('rejects malformed bodies with 400 before touching the catalog or biller', async () => {
+    it('rejects malformed bodies with 422 before touching the catalog or biller', async () => {
       const { token } = await issueToken('malformed');
       const callCount = adapterCalls.length;
 
       await postInquiry(
         { billerCode: 'ELECTROCO', serviceCode: 'postpaid' },
         token,
-      ).expect(400);
+      ).expect(422);
       await postInquiry(
         { ...validInquiry, extraField: true },
         token,
-      ).expect(400);
+      ).expect(422);
 
       expect(adapterCalls).toHaveLength(callCount);
     });
@@ -491,6 +507,7 @@ describe('Bill inquiry (e2e)', () => {
         ),
         billerCode: 'ELECTROCO',
         serviceCode: 'postpaid',
+        amountMode: 'fixed',
         billerReference: 'ELC-1',
         billAmount: '450.00',
         serviceFee: '2.50',
@@ -610,6 +627,74 @@ describe('Bill inquiry (e2e)', () => {
           totalAmount: total,
         });
       }
+    });
+
+    it('quotes open-amount services from the customer amount without calling the biller inquiry', async () => {
+      const actor = await issueToken('customer-open');
+      const callCount = adapterCalls.length;
+
+      for (const [amount, fee, total] of [
+        ['50.00', '1.00', '51.00'],
+        ['199.99', '3.00', '202.99'],
+        ['200.00', '3.00', '203.00'],
+      ] as const) {
+        const res = await postInquiry(
+          {
+            billerCode: 'OPENCO',
+            serviceCode: 'topup',
+            customerInputs: { msisdn: '01012345678' },
+            amount,
+          },
+          actor.token,
+        ).expect(200);
+        expect(res.body).toMatchObject({
+          amountMode: 'open',
+          billAmount: amount,
+          serviceFee: fee,
+          totalAmount: total,
+        });
+        expect(res.body).not.toHaveProperty('billerReference');
+      }
+      expect(adapterCalls).toHaveLength(callCount);
+    });
+
+    it('rejects a missing amount on open services and an amount on fixed services', async () => {
+      const actor = await issueToken('amount-policy');
+      const missing = await postInquiry(
+        {
+          billerCode: 'OPENCO',
+          serviceCode: 'topup',
+          customerInputs: { msisdn: '01012345678' },
+        },
+        actor.token,
+      ).expect(422);
+      expect(missing.body).toMatchObject({
+        statusCode: 422,
+        code: 'BILL_INQUIRY_AMOUNT_REQUIRED',
+      });
+
+      const outOfRange = await postInquiry(
+        {
+          billerCode: 'OPENCO',
+          serviceCode: 'topup',
+          customerInputs: { msisdn: '01012345678' },
+          amount: '9.99',
+        },
+        actor.token,
+      ).expect(422);
+      expect(outOfRange.body).toMatchObject({
+        statusCode: 422,
+        code: 'BILL_INQUIRY_AMOUNT_OUT_OF_RANGE',
+      });
+
+      const fixedWithAmount = await postInquiry(
+        { ...validInquiry, amount: '100.00' },
+        actor.token,
+      ).expect(422);
+      expect(fixedWithAmount.body).toMatchObject({
+        statusCode: 422,
+        code: 'BILL_INQUIRY_AMOUNT_NOT_ALLOWED',
+      });
     });
 
     it('uses a zero fee when an active promotion applies and audits the agent actor', async () => {

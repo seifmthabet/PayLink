@@ -1,6 +1,7 @@
 import {
-  BadRequestException,
   HttpStatus,
+  StandardSchemaValidationPipe,
+  UnprocessableEntityException,
   ValidationPipe,
   type ValidationError,
 } from '@nestjs/common';
@@ -31,13 +32,54 @@ export function flattenValidationErrors(
   return items;
 }
 
+function formatIssuePath(path: unknown): string {
+  if (!Array.isArray(path) || path.length === 0) return 'request';
+  return path
+    .map((segment: unknown) => {
+      if (
+        segment !== null &&
+        typeof segment === 'object' &&
+        'key' in segment
+      ) {
+        return String((segment as { key: unknown }).key);
+      }
+      return String(segment);
+    })
+    .join('.');
+}
+
+/**
+ * Shared request validation pipe for Standard Schema controller parameters.
+ * Validation failures use 422 with the same `VALIDATION_ERROR` envelope as the
+ * global class-validator pipe, while malformed JSON and auth errors keep their
+ * own status codes.
+ */
+export function createRequestValidationPipe(): StandardSchemaValidationPipe {
+  return new StandardSchemaValidationPipe({
+    errorHttpStatusCode: HttpStatus.UNPROCESSABLE_ENTITY,
+    exceptionFactory: (issues) =>
+      new UnprocessableEntityException({
+        statusCode: HttpStatus.UNPROCESSABLE_ENTITY,
+        code: 'VALIDATION_ERROR',
+        message: 'Request validation failed',
+        errors: issues.map((issue) => ({
+          field: formatIssuePath(issue.path),
+          message:
+            typeof issue.message === 'string' && issue.message.length > 0
+              ? issue.message
+              : 'Invalid value',
+        })),
+      }),
+  });
+}
+
 export function createGlobalValidationPipe(): ValidationPipe {
   return new ValidationPipe({
     whitelist: true,
     transform: true,
     exceptionFactory: (errors: ValidationError[]) =>
-      new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
+      new UnprocessableEntityException({
+        statusCode: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'VALIDATION_ERROR',
         message: 'Request validation failed',
         errors: flattenValidationErrors(errors),

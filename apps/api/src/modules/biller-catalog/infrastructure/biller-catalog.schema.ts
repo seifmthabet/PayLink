@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  integer,
   numeric,
   pgSchema,
   timestamp,
@@ -31,6 +32,7 @@ export const billers = catalog.table('billers', {
   id: uuid('id').primaryKey().defaultRandom(),
   code: varchar('code', { length: 50 }).notNull().unique(),
   name: varchar('name', { length: 200 }).notNull(),
+  description: varchar('description', { length: 500 }).notNull().default(''),
   protocol: billerProtocol('protocol').notNull(),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: timestamp('created_at', { withTimezone: true })
@@ -52,6 +54,7 @@ export const billerServices = catalog.table(
     code: varchar('code', { length: 50 }).notNull(),
     name: varchar('name', { length: 200 }).notNull(),
     category: serviceCategory('category').notNull(),
+    amountMode: varchar('amount_mode', { length: 8 }).notNull().default('fixed'),
     minAmount: numeric('min_amount', { precision: 19, scale: 2 }).notNull(),
     maxAmount: numeric('max_amount', { precision: 19, scale: 2 }).notNull(),
     isActive: boolean('is_active').notNull().default(true),
@@ -70,6 +73,10 @@ export const billerServices = catalog.table(
       'biller_services_amount_range',
       sql`${t.minAmount} > 0 AND ${t.minAmount} <= ${t.maxAmount}`,
     ),
+    check(
+      'biller_services_amount_mode_check',
+      sql`${t.amountMode} IN ('fixed', 'open')`,
+    ),
   ],
 );
 
@@ -82,9 +89,19 @@ export const inputFields = catalog.table(
       .references(() => billerServices.id),
     name: varchar('name', { length: 50 }).notNull(),
     label: varchar('label', { length: 200 }).notNull(),
+    type: varchar('type', { length: 16 }).notNull().default('string'),
     validationRegex: varchar('validation_regex', { length: 500 }).notNull(),
+    minLength: integer('min_length'),
+    maxLength: integer('max_length'),
     isRequired: boolean('is_required').notNull().default(true),
     isActive: boolean('is_active').notNull().default(true),
   },
-  (t) => [unique('input_fields_service_id_name_key').on(t.serviceId, t.name)],
+  (t) => [
+    unique('input_fields_service_id_name_key').on(t.serviceId, t.name),
+    check('input_fields_type_check', sql`${t.type} IN ('string', 'number')`),
+    check(
+      'input_fields_length_range_check',
+      sql`(${t.minLength} IS NULL OR ${t.minLength} > 0) AND (${t.maxLength} IS NULL OR ${t.maxLength} > 0) AND (${t.minLength} IS NULL OR ${t.maxLength} IS NULL OR ${t.minLength} <= ${t.maxLength})`,
+    ),
+  ],
 );

@@ -6,7 +6,6 @@ import {
   Param,
   Post,
   Put,
-  StandardSchemaValidationPipe,
   UsePipes,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -24,12 +23,13 @@ import {
   type CreatePromotionBody,
   type UpdateFeeRuleBody,
 } from './fees.schemas.js';
+import { createRequestValidationPipe } from '../../../common/pipes/validation.pipe.js';
 
 @ApiTags('Admin', 'Fees')
 @ApiBearerAuth()
 @Roles(Role.Admin)
 @Controller('v1/admin')
-@UsePipes(new StandardSchemaValidationPipe())
+@UsePipes(createRequestValidationPipe())
 export class FeesAdminController {
   constructor(
     @Inject(FeesAdminService)
@@ -88,7 +88,7 @@ function toPolicyConfiguration(
     return {
       type: 'PERCENTAGE',
       config: {
-        percentage: body.percentage.toString(),
+        percentage: body.percentage,
         minimumFee: body.minimumFee,
       },
     };

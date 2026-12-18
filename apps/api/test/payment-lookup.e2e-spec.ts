@@ -43,6 +43,10 @@ describe('Payment lookup (e2e)', () => {
 
   const reference = `PL-A-${randomUUID()}`;
   const otherReference = `PL-B-${randomUUID()}`;
+  const failedPaymentId = randomUUID();
+  const rejectedPaymentId = randomUUID();
+  const failedReference = `PL-LIST-FAILED-${randomUUID()}`;
+  const rejectedReference = `PL-LIST-REJECTED-${randomUUID()}`;
 
   let customerToken: string;
   let otherCustomerToken: string;
@@ -113,6 +117,18 @@ describe('Payment lookup (e2e)', () => {
         '${agentAccountId}', '${agentWalletId}', '01123456789', 'ELC-1',
         100.00, 2.50, 1.00, 102.50, 'COMPLETED', NULL, 3,
         '2026-12-07T09:00:00Z', '2026-12-07T09:10:00Z'
+      ), (
+        '${failedPaymentId}', '${failedReference}', '${customerAccountId}',
+        '${customerAccountId}', '${inactiveBillerId}', '${agentAccountId}',
+        '${agentWalletId}', '01123456789', NULL, 40.00, 0.00, 0.00, 40.00,
+        'FAILED', 'The biller rejected this payment.', 5,
+        '2026-12-07T11:00:00Z', '2026-12-07T11:05:00Z'
+      ), (
+        '${rejectedPaymentId}', '${rejectedReference}', '${customerAccountId}',
+        '${customerAccountId}', '${inactiveBillerId}', '${agentAccountId}',
+        '${agentWalletId}', '01123456789', NULL, 30.00, 0.00, 0.00, 30.00,
+        'REJECTED', 'Insufficient funds.', 1,
+        '2026-12-07T10:00:00Z', '2026-12-07T10:00:00Z'
       ), (
         '${otherPaymentId}', '${otherReference}', '${otherCustomerAccountId}',
         '${otherCustomerAccountId}', '${unknownBillerId}', NULL, NULL, NULL,
@@ -216,16 +232,16 @@ describe('Payment lookup (e2e)', () => {
       await get(`/v1/support/payments/${reference}`, agentToken).expect(403);
     });
 
-    it('rejects a malformed reference with 400', async () => {
-      await get(`/v1/payments/${'R'.repeat(101)}`, customerToken).expect(400);
+    it('rejects a malformed reference with 422', async () => {
+      await get(`/v1/payments/${'R'.repeat(101)}`, customerToken).expect(422);
       await get(`/v1/payments/${encodeURIComponent('   ')}`, customerToken).expect(
-        400,
+        422,
       );
     });
   });
 
   describe('customer lookup', () => {
-    it('returns the owned payment with history, ledger and publication state', async () => {
+    it('returns the owned payment with history and no internal ledger or outbox data', async () => {
       const res = await get(`/v1/payments/${reference}`, customerToken).expect(
         200,
       );
@@ -251,10 +267,12 @@ describe('Payment lookup (e2e)', () => {
         notifications: [],
       });
 
-      // Owner-facing fields never appear.
+      // Owner-facing fields and internal ledger/outbox data never appear.
       expect(res.body).not.toHaveProperty('customerId');
       expect(res.body).not.toHaveProperty('commission');
       expect(res.body).not.toHaveProperty('agentWalletId');
+      expect(res.body).not.toHaveProperty('ledgerEntries');
+      expect(res.body).not.toHaveProperty('eventPublications');
 
       // History starts at the synthetic INITIATED origin.
       expect(res.body.history).toHaveLength(4);
@@ -269,30 +287,6 @@ describe('Payment lookup (e2e)', () => {
         actorId: 'biller-sync',
         metadata: { source: 'SYNC', billerReference: 'ELC-1' },
         persisted: true,
-      });
-
-      // Only entries on the customer's own wallet.
-      expect(res.body.ledgerEntries).toHaveLength(3);
-      for (const entry of res.body.ledgerEntries) {
-        expect(entry.walletId).toBe(customerWalletId);
-        expect(entry).not.toHaveProperty('accountId');
-        expect(entry).not.toHaveProperty('systemKey');
-        expect(entry.currency).toBe('EGP');
-      }
-
-      const publications = Object.fromEntries(
-        (res.body.eventPublications as Array<{ eventType: string }>).map(
-          (event) => [event.eventType, event],
-        ),
-      );
-      expect(publications['payment.completed']).toMatchObject({
-        status: 'published',
-        lastPublishError: null,
-      });
-      expect(publications['payment.failed']).toMatchObject({
-        status: 'pending',
-        attempts: 3,
-        lastPublishError: null,
       });
     });
 
@@ -330,9 +324,10 @@ describe('Payment lookup (e2e)', () => {
         initiatedBy: 'customer',
         currency: null,
         biller: null,
-        ledgerEntries: [],
         notifications: [],
       });
+      expect(res.body).not.toHaveProperty('ledgerEntries');
+      expect(res.body).not.toHaveProperty('eventPublications');
       expect(res.body.history).toHaveLength(1);
       expect(res.body.history[0]).toMatchObject({
         event: 'PAYMENT_CREATED',
@@ -343,7 +338,7 @@ describe('Payment lookup (e2e)', () => {
   });
 
   describe('agent lookup', () => {
-    it('returns the payment the agent initiated with their own wallet entries', async () => {
+    it('returns the payment the agent initiated with commission but no internal ledger data', async () => {
       const res = await get(`/v1/payments/${reference}`, agentToken).expect(
         200,
       );
@@ -353,21 +348,162 @@ describe('Payment lookup (e2e)', () => {
         status: 'COMPLETED',
         initiatedBy: 'agent',
         commission: '1.00',
-        agentWalletId,
         agentId: agentAccountId,
       });
       expect(res.body).not.toHaveProperty('customerId');
-      expect(res.body.ledgerEntries).toHaveLength(1);
-      expect(res.body.ledgerEntries[0]).toMatchObject({
-        walletId: agentWalletId,
-        entryType: 'COMMISSION',
-        amount: '1.00',
-        direction: 'credit',
-      });
+      expect(res.body).not.toHaveProperty('agentWalletId');
+      expect(res.body).not.toHaveProperty('ledgerEntries');
+      expect(res.body).not.toHaveProperty('eventPublications');
     });
 
     it('hides a payment initiated by another agent', async () => {
       await get(`/v1/payments/${reference}`, otherAgentToken).expect(404);
+    });
+  });
+
+  describe('list payments', () => {
+    it('rejects anonymous callers with 401 and support with 403', async () => {
+      await get('/v1/payments').expect(401);
+      await get('/v1/payments', supportToken).expect(403);
+    });
+
+    it('scopes customer and agent lists to owned payments newest first without internal fields', async () => {
+      const customerList = await get('/v1/payments', customerToken).expect(200);
+      expect(customerList.body.pagination).toEqual({
+        page: 1,
+        limit: 20,
+        totalItems: 3,
+        totalPages: 1,
+      });
+      expect(
+        (customerList.body.data as Array<{ reference: string }>).map(
+          (item) => item.reference,
+        ),
+      ).toEqual([failedReference, rejectedReference, reference]);
+      expect(customerList.body.data[0]).toMatchObject({
+        reference: failedReference,
+        status: 'FAILED',
+        initiatedBy: 'agent',
+        billerCode: 'RETIREDCO',
+        serviceCode: null,
+        amount: '40.00',
+        fee: '0.00',
+        total: '40.00',
+        currency: null,
+        failureReason: 'The biller rejected this payment.',
+      });
+      for (const item of customerList.body.data as Record<string, unknown>[]) {
+        expect(item).not.toHaveProperty('customerId');
+        expect(item).not.toHaveProperty('commission');
+        expect(item).not.toHaveProperty('agentWalletId');
+        expect(item).not.toHaveProperty('ledgerEntries');
+        expect(item).not.toHaveProperty('eventPublications');
+        expect(item).not.toHaveProperty('billAccountRef');
+      }
+
+      const agentList = await get('/v1/payments', agentToken).expect(200);
+      expect(
+        (agentList.body.data as Array<{ reference: string }>).map(
+          (item) => item.reference,
+        ),
+      ).toEqual([failedReference, rejectedReference, reference]);
+      expect(agentList.body.data[2]).toMatchObject({
+        reference,
+        status: 'COMPLETED',
+        commission: '1.00',
+        currency: 'EGP',
+      });
+      expect(agentList.body.data[2]).not.toHaveProperty('customerId');
+      expect(agentList.body.data[2]).not.toHaveProperty('ledgerEntries');
+
+      const otherCustomerList = await get(
+        '/v1/payments',
+        otherCustomerToken,
+      ).expect(200);
+      expect(otherCustomerList.body.data).toHaveLength(1);
+      expect(otherCustomerList.body.data[0]).toMatchObject({
+        reference: otherReference,
+        status: 'INITIATED',
+        initiatedBy: 'customer',
+        billerCode: null,
+        currency: null,
+      });
+
+      const otherAgentList = await get(
+        '/v1/payments',
+        otherAgentToken,
+      ).expect(200);
+      expect(otherAgentList.body.data).toEqual([]);
+      expect(otherAgentList.body.pagination).toEqual({
+        page: 1,
+        limit: 20,
+        totalItems: 0,
+        totalPages: 0,
+      });
+    });
+
+    it('filters by status and paginates deterministically', async () => {
+      const firstPage = await get(
+        '/v1/payments?page=1&limit=2',
+        customerToken,
+      ).expect(200);
+      expect(
+        (firstPage.body.data as Array<{ reference: string }>).map(
+          (item) => item.reference,
+        ),
+      ).toEqual([failedReference, rejectedReference]);
+      expect(firstPage.body.pagination).toEqual({
+        page: 1,
+        limit: 2,
+        totalItems: 3,
+        totalPages: 2,
+      });
+
+      const secondPage = await get(
+        '/v1/payments?page=2&limit=2',
+        customerToken,
+      ).expect(200);
+      expect(secondPage.body.data).toHaveLength(1);
+      expect(secondPage.body.data[0].reference).toBe(reference);
+      expect(secondPage.body.pagination).toEqual({
+        page: 2,
+        limit: 2,
+        totalItems: 3,
+        totalPages: 2,
+      });
+
+      const beyond = await get(
+        '/v1/payments?page=3&limit=2',
+        customerToken,
+      ).expect(200);
+      expect(beyond.body.data).toEqual([]);
+      expect(beyond.body.pagination.totalItems).toBe(3);
+
+      const failedOnly = await get(
+        '/v1/payments?status=FAILED',
+        customerToken,
+      ).expect(200);
+      expect(failedOnly.body.data).toHaveLength(1);
+      expect(failedOnly.body.data[0].reference).toBe(failedReference);
+
+      const completedOnly = await get(
+        '/v1/payments?status=COMPLETED',
+        agentToken,
+      ).expect(200);
+      expect(completedOnly.body.data).toHaveLength(1);
+      expect(completedOnly.body.data[0].reference).toBe(reference);
+    });
+
+    it('rejects invalid list query parameters with 422', async () => {
+      for (const query of [
+        'page=0',
+        'limit=0',
+        'limit=101',
+        'page=abc',
+        'status=BOGUS',
+      ]) {
+        await get(`/v1/payments?${query}`, customerToken).expect(422);
+      }
     });
   });
 

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   Catch,
   HttpException,
@@ -84,10 +85,17 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     const response = ctx.getResponse<unknown>();
     const path = String(httpAdapter.getRequestUrl(request) ?? '');
     const timestamp = new Date().toISOString();
+    const requestId = this.requestIdOf(request, response);
 
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
-      const body = this.formatHttpException(exception, status, timestamp, path);
+      const body = this.formatHttpException(
+        exception,
+        status,
+        timestamp,
+        path,
+        requestId,
+      );
       httpAdapter.reply(response, body, status);
       return;
     }
@@ -100,6 +108,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         message: exception.message,
         timestamp,
         path,
+        requestId,
         ...(exception.details ? { details: exception.details } : {}),
       };
       httpAdapter.reply(response, body, status);
@@ -117,9 +126,30 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       message: 'Internal server error',
       timestamp,
       path,
+      requestId,
     };
 
     httpAdapter.reply(response, body, HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  private requestIdOf(request: unknown, response: unknown): string {
+    const record = request as {
+      requestId?: unknown;
+      headers?: Record<string, unknown>;
+    };
+    const incoming = record.headers?.['x-request-id'];
+    const requestId =
+      typeof record.requestId === 'string' && record.requestId.length > 0
+        ? record.requestId
+        : typeof incoming === 'string' && incoming.trim().length > 0
+          ? incoming.trim()
+          : randomUUID();
+
+    const res = response as { setHeader?: (name: string, value: string) => void };
+    if (typeof res?.setHeader === 'function') {
+      res.setHeader('X-Request-Id', requestId);
+    }
+    return requestId;
   }
 
   private formatHttpException(
@@ -127,6 +157,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     status: number,
     timestamp: string,
     path: string,
+    requestId: string,
   ): ApiErrorResponse {
     const rawResponse = exception.getResponse();
 
@@ -137,6 +168,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         message: rawResponse,
         timestamp,
         path,
+        requestId,
       };
     }
 
@@ -147,6 +179,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         message: exception.message || 'Request failed',
         timestamp,
         path,
+        requestId,
       };
     }
 
@@ -192,6 +225,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       message,
       timestamp,
       path,
+      requestId,
       ...(errors ? { errors } : {}),
       ...(details ? { details } : {}),
     };

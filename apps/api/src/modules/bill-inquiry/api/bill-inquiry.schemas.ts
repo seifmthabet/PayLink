@@ -26,5 +26,13 @@ export const billInquirySchema = z.strictObject({
       (value) => Object.keys(value).length <= 50,
       'At most 50 input fields are allowed',
     ),
+  amount: z
+    .string()
+    .trim()
+    .regex(
+      /^(?:\d{1,17}(?:\.\d{1,2})?)$/,
+      'Amount must be a positive decimal string with at most 2 decimal places',
+    )
+    .optional(),
 });
 export type BillInquiryBody = z.infer<typeof billInquirySchema>;

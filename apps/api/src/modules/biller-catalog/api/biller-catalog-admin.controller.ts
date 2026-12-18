@@ -6,7 +6,6 @@ import {
   Param,
   Patch,
   Post,
-  StandardSchemaValidationPipe,
   UsePipes,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
@@ -36,6 +35,7 @@ import {
   type UpdateInputFieldBody,
   type UpdateServiceBody,
 } from './catalog.schemas.js';
+import { createRequestValidationPipe } from '../../../common/pipes/validation.pipe.js';
 
 /**
  * Admin endpoints for the biller catalog (FR-6). HTTP only: validate, call the
@@ -47,7 +47,7 @@ import {
 @ApiBearerAuth()
 @Roles(Role.Admin)
 @Controller('v1/admin')
-@UsePipes(new StandardSchemaValidationPipe())
+@UsePipes(createRequestValidationPipe())
 export class BillerCatalogAdminController {
   // Explicit @Inject: it does not depend on emitted decorator metadata, which Vitest may not produce.
   constructor(

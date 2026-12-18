@@ -36,6 +36,7 @@ const payableService: PayableServiceView = {
   serviceCode: 'postpaid',
   serviceName: 'Electricity postpaid',
   category: 'ELECTRICITY',
+  amountMode: 'fixed',
   minAmount: '5.00',
   maxAmount: '500.00',
   billerId: 'biller-1',

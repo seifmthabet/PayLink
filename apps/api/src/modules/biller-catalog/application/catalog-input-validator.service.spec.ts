@@ -16,6 +16,7 @@ const service: PayableServiceView = {
   serviceCode: 'electricity',
   serviceName: 'Electricity bill',
   category: 'ELECTRICITY',
+  amountMode: 'fixed',
   minAmount: '5.00',
   maxAmount: '10000.00',
   billerId: 'biller-1',

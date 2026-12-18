@@ -81,6 +81,7 @@ export class CreateAgentPaymentService {
         billerCode: input.billerCode,
         serviceCode: input.serviceCode,
         customerInputs: input.customerInputs,
+        ...(input.amount === undefined ? {} : { amount: input.amount }),
       },
     });
 
@@ -148,7 +149,7 @@ export class CreateAgentPaymentService {
             status: 'COMPLETED',
             billerReference,
           }),
-          formatPendingBody: (payment, service) => ({
+          formatPendingBody: (payment, service, status) => ({
             id: payment.id,
             reference: payment.reference,
             billerCode: service.billerCode,
@@ -158,7 +159,7 @@ export class CreateAgentPaymentService {
             commission: '0.00',
             total: payment.total.toFixed(2),
             currency: payment.amount.currency,
-            status: 'UNKNOWN',
+            status,
             billerReference: null,
           }),
           formatRefusalBody: (payment, service, refusal) => ({

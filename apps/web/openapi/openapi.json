@@ -3386,13 +3386,36 @@
       "PaymentRequest": {
         "type": "object",
         "required": [
-          "inquiryId"
+          "billerCode",
+          "serviceCode",
+          "customerInputs"
         ],
         "properties": {
+          "billerCode": {
+            "type": "string"
+          },
+          "serviceCode": {
+            "type": "string"
+          },
+          "customerInputs": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Values for the service's inputFields, keyed by field name."
+          },
+          "amount": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              }
+            ],
+            "description": "Required when amountMode is open; must be omitted for fixed services."
+          },
           "inquiryId": {
             "type": "string",
             "format": "uuid",
-            "description": "Reference to a successful bill inquiry"
+            "description": "Optional correlation id from a successful inquiry; the payment requotes/validates fresh."
           }
         }
       },

@@ -13,6 +13,7 @@ import { LoginController } from './api/login.controller.js';
 import { RegistrationController } from './api/registration.controller.js';
 import { VerificationController } from './api/verification.controller.js';
 import { SupportAccountStatusController } from './api/support-account-status.controller.js';
+import { SupportUserStatusController } from './api/support-user-status.controller.js';
 import { GetCurrentAccountService } from './application/get-current-account.service.js';
 import { LoginService } from './application/login.service.js';
 import { RegisterCustomerService } from './application/register-customer.service.js';
@@ -48,6 +49,7 @@ import { DrizzleAgentCustomerAuthorizationRepository } from './infrastructure/dr
     CurrentAccountController,
     VerificationController,
     SupportAccountStatusController,
+    SupportUserStatusController,
   ],
   providers: [
     {

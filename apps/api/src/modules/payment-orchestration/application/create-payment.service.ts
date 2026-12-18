@@ -72,6 +72,7 @@ export class CreatePaymentService {
         billerCode: input.billerCode,
         serviceCode: input.serviceCode,
         customerInputs: input.customerInputs,
+        ...(input.amount === undefined ? {} : { amount: input.amount }),
       },
     });
     const { response, replayed } = await this.idempotency.runTracked({
@@ -116,7 +117,7 @@ export class CreatePaymentService {
             status: 'COMPLETED',
             billerReference,
           }),
-          formatPendingBody: (payment, service) => ({
+          formatPendingBody: (payment, service, status) => ({
             id: payment.id,
             reference: payment.reference,
             billerCode: service.billerCode,
@@ -125,7 +126,7 @@ export class CreatePaymentService {
             fee: payment.fee.toFixed(2),
             total: payment.total.toFixed(2),
             currency: payment.amount.currency,
-            status: 'UNKNOWN',
+            status,
             billerReference: null,
           }),
           formatRefusalBody: (payment, service, refusal) => ({

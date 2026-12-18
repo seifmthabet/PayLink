@@ -6,6 +6,7 @@ export interface BillerSnapshot {
   id: string;
   code: string;
   name: string;
+  description: string;
   protocol: BillerProtocol;
   isActive: boolean;
   createdAt: Date;
@@ -15,12 +16,14 @@ export interface BillerSnapshot {
 export interface NewBiller {
   code: string;
   name: string;
+  description?: string;
   protocol: BillerProtocol;
 }
 
 /** The code and protocol are identity: they never change after creation. */
 export interface BillerChanges {
   name?: string;
+  description?: string;
   isActive?: boolean;
 }
 
@@ -41,6 +44,7 @@ export class Biller {
     return {
       code: BillerCode.create(input.code).value,
       name: DisplayName.create(input.name).value,
+      description: input.description?.trim() ?? '',
       protocol: input.protocol,
     };
   }
@@ -51,6 +55,9 @@ export class Biller {
       ...(changes.name === undefined
         ? {}
         : { name: DisplayName.create(changes.name).value }),
+      ...(changes.description === undefined
+        ? {}
+        : { description: changes.description.trim() }),
     };
   }
 

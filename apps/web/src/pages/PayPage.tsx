@@ -109,14 +109,22 @@ export function PayPage() {
       inquiryId: string
       key: string
       customerId?: string
-    }) =>
-      isAgent && input.customerId
-        ? createAgentPaymentWithMeta(
-            input.inquiryId,
-            input.customerId,
-            input.key,
-          )
-        : createPaymentWithMeta(input.inquiryId, input.key),
+      billerCode: string
+      serviceCode: string
+      customerInputs: Record<string, string>
+      amount?: string
+    }) => {
+      const payload = {
+        billerCode: input.billerCode,
+        serviceCode: input.serviceCode,
+        customerInputs: input.customerInputs,
+        inquiryId: input.inquiryId,
+        ...(input.amount === undefined ? {} : { amount: input.amount }),
+      }
+      return isAgent && input.customerId
+        ? createAgentPaymentWithMeta(payload, input.customerId, input.key)
+        : createPaymentWithMeta(payload, input.key)
+    },
     onSuccess: (result) => {
       setOutcome(
         outcomeForPayment(result.data, { replayed: result.replayed }),
@@ -344,6 +352,12 @@ export function PayPage() {
     paymentMutation.mutate({
       inquiryId: inquiry.inquiryId,
       key: idempotencyKey,
+      billerCode,
+      serviceCode,
+      customerInputs: confirmed?.inputs ?? buildCustomerInputs(service, values),
+      ...(openAmount && confirmed?.amount
+        ? { amount: confirmed.amount }
+        : {}),
       ...(isAgent && selectedCustomer?.id
         ? { customerId: selectedCustomer.id }
         : {}),

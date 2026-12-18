@@ -7,7 +7,12 @@ import type {
   InquiryRequest,
   InquiryResponse,
   Payment,
+  PaymentRequest,
 } from '../../api/types'
+
+export type CreatePaymentPayload = Omit<PaymentRequest, 'amount'> & {
+  amount?: string
+}
 
 export function getBillers(): Promise<Biller[]> {
   return callApi<{ data?: Biller[] }>(() =>
@@ -30,35 +35,33 @@ export function createInquiry(
 }
 
 export function createPaymentWithMeta(
-  inquiryId: string,
+  input: CreatePaymentPayload,
   idempotencyKey: string,
 ): Promise<ApiCallResult<Payment>> {
   return callApiWithMeta<Payment>(() =>
     apiClient.POST('/v1/payments', {
-      body: { inquiryId },
+      body: input,
       params: { header: { 'Idempotency-Key': idempotencyKey } },
     }),
   )
 }
 
 export function createAgentPaymentWithMeta(
-  inquiryId: string,
+  input: CreatePaymentPayload,
   customerId: string,
   idempotencyKey: string,
 ): Promise<ApiCallResult<Payment>> {
   return callApiWithMeta<Payment>(() =>
     apiClient.POST('/v1/agent/payments', {
-      body: { inquiryId, customerId },
+      body: { ...input, customerId },
       params: { header: { 'Idempotency-Key': idempotencyKey } },
     }),
   )
 }
 
 export function createPayment(
-  inquiryId: string,
+  input: CreatePaymentPayload,
   idempotencyKey: string,
 ): Promise<Payment> {
-  return createPaymentWithMeta(inquiryId, idempotencyKey).then(
-    (res) => res.data,
-  )
+  return createPaymentWithMeta(input, idempotencyKey).then((res) => res.data)
 }

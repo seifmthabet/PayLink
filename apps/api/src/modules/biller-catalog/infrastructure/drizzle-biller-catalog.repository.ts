@@ -5,6 +5,7 @@ import {
 } from '../../../common/errors/domain.error.js';
 import type { DatabaseExecutor } from '../../../database/index.js';
 import type {
+  AmountMode,
   Biller,
   BillerChanges,
   BillerServiceItem,
@@ -16,6 +17,7 @@ import type {
   NewService,
   ServiceChanges,
 } from '../application/catalog.types.js';
+import type { InputFieldType } from '../domain/input-field.js';
 import type { BillerCatalogRepositoryPort } from '../application/ports/biller-catalog.repository.port.js';
 import {
   billers,
@@ -97,7 +99,7 @@ export class DrizzleBillerCatalogRepository implements BillerCatalogRepositoryPo
       .select()
       .from(billerServices)
       .where(eq(billerServices.id, id));
-    return row ?? null;
+    return row ? toServiceSnapshot(row) : null;
   }
 
   async insertService(
@@ -121,7 +123,10 @@ export class DrizzleBillerCatalogRepository implements BillerCatalogRepositoryPo
               )
               .returning()
           : [];
-      return { ...created, inputFields: createdFields };
+      return {
+        ...toServiceSnapshot(created),
+        inputFields: createdFields.map(toInputFieldSnapshot),
+      };
     } catch (error) {
       // Insert first, then react to the failure: no "check then insert" race.
       if (violationOf(error) === 'foreign_key') return null; // the biller does not exist
@@ -142,7 +147,7 @@ export class DrizzleBillerCatalogRepository implements BillerCatalogRepositoryPo
         .set(changes)
         .where(eq(billerServices.id, id))
         .returning();
-      return row ?? null;
+      return row ? toServiceSnapshot(row) : null;
     } catch (error) {
       throw toDomainError(
         error,
@@ -160,7 +165,7 @@ export class DrizzleBillerCatalogRepository implements BillerCatalogRepositoryPo
         .insert(inputFields)
         .values({ ...input, serviceId })
         .returning();
-      return row;
+      return row ? toInputFieldSnapshot(row) : null;
     } catch (error) {
       if (violationOf(error) === 'foreign_key') return null; // the service does not exist
       throw toDomainError(
@@ -179,6 +184,25 @@ export class DrizzleBillerCatalogRepository implements BillerCatalogRepositoryPo
       .set(changes)
       .where(eq(inputFields.id, id))
       .returning();
-    return row ?? null;
+    return row ? toInputFieldSnapshot(row) : null;
   }
+}
+
+function toServiceSnapshot(
+  row: typeof billerServices.$inferSelect,
+): BillerServiceItem {
+  return { ...row, amountMode: asAmountMode(row.amountMode) };
+}
+
+function toInputFieldSnapshot(
+  row: typeof inputFields.$inferSelect,
+): InputField {
+  return {
+    ...row,
+    type: (row.type === 'number' ? 'number' : 'string') satisfies InputFieldType,
+  };
+}
+
+function asAmountMode(value: string): AmountMode {
+  return value === 'open' ? 'open' : 'fixed';
 }

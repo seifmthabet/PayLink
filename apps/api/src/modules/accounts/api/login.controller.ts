@@ -3,7 +3,6 @@ import {
   Controller,
   HttpCode,
   Post,
-  StandardSchemaValidationPipe,
   UsePipes,
 } from '@nestjs/common';
 import { Public } from '@nestjs/authentication';
@@ -11,11 +10,12 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { LoginService } from '../application/login.service.js';
 import type { AuthResult } from '../application/auth-result.js';
 import { loginSchema, type LoginBody } from './account.schemas.js';
+import { createRequestValidationPipe } from '../../../common/pipes/validation.pipe.js';
 
 @ApiTags('Authentication')
 @Public()
 @Controller('v1/auth')
-@UsePipes(new StandardSchemaValidationPipe())
+@UsePipes(createRequestValidationPipe())
 export class LoginController {
   constructor(private readonly loginService: LoginService) {}
 

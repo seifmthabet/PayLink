@@ -30,6 +30,7 @@ export class DrizzleCatalogQuery implements CatalogQueryPort {
         id: billers.id,
         code: billers.code,
         name: billers.name,
+        description: billers.description,
         isActive: billers.isActive,
       })
       .from(billers)
@@ -45,6 +46,7 @@ export class DrizzleCatalogQuery implements CatalogQueryPort {
         id: billers.id,
         code: billers.code,
         name: billers.name,
+        description: billers.description,
         isActive: billers.isActive,
       })
       .from(billers)
@@ -94,6 +96,7 @@ export class DrizzleCatalogQuery implements CatalogQueryPort {
       id: service.id,
       code: service.code,
       name: service.name,
+      amountMode: service.amountMode === 'open' ? 'open' : 'fixed',
       minAmount: service.minAmount,
       maxAmount: service.maxAmount,
       isActive: service.isActive,
@@ -153,7 +156,12 @@ export class DrizzleCatalogQuery implements CatalogQueryPort {
         ),
       );
 
-    return row ? this.withActiveFields(row) : null;
+    return row
+      ? this.withActiveFields({
+          ...row,
+          amountMode: row.amountMode === 'open' ? 'open' : 'fixed',
+        })
+      : null;
   }
 
   async findActivePayableServiceByCode(
@@ -173,7 +181,12 @@ export class DrizzleCatalogQuery implements CatalogQueryPort {
         ),
       );
 
-    return row ? this.withActiveFields(row) : null;
+    return row
+      ? this.withActiveFields({
+          ...row,
+          amountMode: row.amountMode === 'open' ? 'open' : 'fixed',
+        })
+      : null;
   }
 
   private async withActiveFields(
@@ -199,6 +212,7 @@ const PAYABLE_SERVICE_COLUMNS = {
   serviceCode: billerServices.code,
   serviceName: billerServices.name,
   category: billerServices.category,
+  amountMode: billerServices.amountMode,
   minAmount: billerServices.minAmount,
   maxAmount: billerServices.maxAmount,
   billerId: billers.id,
@@ -217,8 +231,12 @@ function toInputFieldView(
   return {
     name: field.name,
     label: field.label,
-    type: 'string',
+    type: field.type === 'number' ? 'number' : 'string',
     required: field.isRequired,
-    validation: { pattern: field.validationRegex },
+    validation: {
+      pattern: field.validationRegex,
+      ...(field.minLength === null ? {} : { minLength: field.minLength }),
+      ...(field.maxLength === null ? {} : { maxLength: field.maxLength }),
+    },
   };
 }

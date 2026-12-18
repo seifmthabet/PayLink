@@ -13,6 +13,8 @@ export interface CreatePaymentInput {
   readonly billerCode: string;
   readonly serviceCode: string;
   readonly customerInputs: Readonly<Record<string, string>>;
+  /** Required for open-amount services; omitted for fixed-amount services. */
+  readonly amount?: string;
   /** Correlation only; never changes the request hash or payment intent. */
   readonly inquiryId?: string;
 }

@@ -4,7 +4,6 @@ import {
   HttpCode,
   Param,
   Post,
-  StandardSchemaValidationPipe,
   UsePipes,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
@@ -22,12 +21,13 @@ import {
   type BlockAccountBody,
   type UnblockAccountBody,
 } from './account-status.schemas.js';
+import { createRequestValidationPipe } from '../../../common/pipes/validation.pipe.js';
 
 @ApiTags('Support')
 @ApiBearerAuth()
 @Roles(Role.Support)
 @Controller('v1/support/accounts')
-@UsePipes(new StandardSchemaValidationPipe())
+@UsePipes(createRequestValidationPipe())
 export class SupportAccountStatusController {
   constructor(private readonly statuses: UpdateAccountStatusService) {}
 
