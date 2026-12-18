@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { EXCHANGES, QUEUES, type Envelope, type PaymentCompleted } from '@repo/contracts';
-import { DATABASE_CONNECTION, type Database } from '@repo/database';
+import { type Database } from '@repo/database';
 import {
   SMS_NOTIFICATION_CHANNEL,
   StubSmsChannelAdapter,
