@@ -17,6 +17,9 @@ coverage
 playwright-report
 test-results
 
+# Deployment state
+.deploy
+
 # Turbo
 .turbo
 

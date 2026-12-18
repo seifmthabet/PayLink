@@ -136,7 +136,7 @@ describe('fraud daily limits (PostgreSQL)', () => {
   it('counts an active wallet hold in daily usage', async () => {
     const accountId = await createAccount();
     const walletId = await createWallet(accountId);
-    await holds.holdFunds({
+    const hold = await holds.holdFunds({
       paymentId: randomUUID(),
       walletId,
       amount: '2000.00',
@@ -144,6 +144,11 @@ describe('fraud daily limits (PostgreSQL)', () => {
       actorType: 'USER',
       correlationId: 'active-hold',
     });
+    // Align the hold timestamp with the fixed test clock.
+    await testDb.pool.query(
+      `UPDATE wallet.holds SET created_at = $1 WHERE id = $2`,
+      [NOW, hold.id],
+    );
 
     await expect(
       useCase.reserve({

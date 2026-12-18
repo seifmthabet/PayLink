@@ -7,12 +7,18 @@ import type {
 } from './biller-adapter.contract.js';
 
 export interface ElectroCoSubjectOptions {
-  /** Where the ElectroCo v1 server (the stub, or the real mock) listens. */
+  /** Where the ElectroCo server (the stub, or the real mock) listens. */
   readonly baseUrl: string;
   /** A short read timeout, so the NO_ANSWER checks stay fast. */
   readonly timeoutMs: number;
   /** An address nothing listens on, for the UNREACHABLE checks. */
   readonly deadBaseUrl: string;
+  /** Wire protocol selected by ELECTROCO_API_VERSION. Defaults to v1. */
+  readonly apiVersion?: 'v1' | 'v2';
+  /** Key id used to sign v2 requests. */
+  readonly keyId?: string;
+  /** HMAC secret used to sign v2 requests. */
+  readonly signingSecret?: string;
   /** Puts the server into ACCEPT, REFUSE or NO_ANSWER. UNREACHABLE is handled here. */
   arrange(
     scenario: Exclude<BillerScenario, 'UNREACHABLE'>,
@@ -31,13 +37,23 @@ export interface ElectroCoSubjectOptions {
 export function createElectroCoContractSubject(
   options: ElectroCoSubjectOptions,
 ): BillerContractSubject {
+  const config = {
+    timeoutMs: options.timeoutMs,
+    ...(options.apiVersion === undefined
+      ? {}
+      : { apiVersion: options.apiVersion }),
+    ...(options.keyId === undefined ? {} : { keyId: options.keyId }),
+    ...(options.signingSecret === undefined
+      ? {}
+      : { signingSecret: options.signingSecret }),
+  };
   const live = new ElectroCoV1Adapter({
     baseUrl: options.baseUrl,
-    timeoutMs: options.timeoutMs,
+    ...config,
   });
   const dead = new ElectroCoV1Adapter({
     baseUrl: options.deadBaseUrl,
-    timeoutMs: options.timeoutMs,
+    ...config,
   });
   let unreachable = false;
 

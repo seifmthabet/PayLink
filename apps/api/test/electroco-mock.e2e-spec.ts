@@ -92,6 +92,27 @@ afterAll(async () => {
   localMock = undefined;
 });
 
+function arrangeElectroCoMock() {
+  return async (scenario: 'ACCEPT' | 'REFUSE' | 'NO_ANSWER') => {
+    if (scenario === 'REFUSE') {
+      await control('/__control/behaviors', {
+        biller: 'ELECTROCO',
+        operation: 'pay',
+        fail_with: 'REFUSED_BY_TEST',
+        remaining: 1,
+      });
+    } else if (scenario === 'NO_ANSWER') {
+      await control('/__control/behaviors', {
+        biller: 'ELECTROCO',
+        delay_ms: SLOW_MS,
+        delay_mode: 'after',
+      });
+    } else {
+      await control('/__control/reset', { scope: 'behaviors' });
+    }
+  };
+}
+
 describe('ElectroCoV1Adapter against the real ElectroCo mock', () => {
   describeBillerAdapterContract(
     'ElectroCoV1Adapter against the ElectroCo mock (apps/mock-billers)',
@@ -107,24 +128,35 @@ describe('ElectroCoV1Adapter against the real ElectroCo mock', () => {
         baseUrl: mockUrl,
         timeoutMs: ADAPTER_TIMEOUT_MS,
         deadBaseUrl: `http://127.0.0.1:${deadPort}`,
-        arrange: async (scenario) => {
-          if (scenario === 'REFUSE') {
-            await control('/__control/behaviors', {
-              biller: 'ELECTROCO',
-              operation: 'pay',
-              fail_with: 'REFUSED_BY_TEST',
-              remaining: 1,
-            });
-          } else if (scenario === 'NO_ANSWER') {
-            await control('/__control/behaviors', {
-              biller: 'ELECTROCO',
-              delay_ms: SLOW_MS,
-              delay_mode: 'after',
-            });
-          } else {
-            await control('/__control/reset', { scope: 'behaviors' });
-          }
+        arrange: arrangeElectroCoMock(),
+        dispose: async () => {
+          await control('/__control/reset');
         },
+      });
+    },
+    { liveInquiry: true, asyncPayments: false },
+  );
+});
+
+describe('ElectroCoV2Adapter against the real ElectroCo mock', () => {
+  describeBillerAdapterContract(
+    'ElectroCoV2Adapter against the ElectroCo mock (apps/mock-billers)',
+    async () => {
+      if (mockUrl === undefined) {
+        throw new Error('The ElectroCo mock URL is not configured');
+      }
+
+      await control('/__control/reset');
+      const deadPort = await findClosedPort();
+
+      return createElectroCoContractSubject({
+        baseUrl: mockUrl,
+        timeoutMs: ADAPTER_TIMEOUT_MS,
+        deadBaseUrl: `http://127.0.0.1:${deadPort}`,
+        apiVersion: 'v2',
+        keyId: 'paylink-test',
+        signingSecret: 'test-secret-electroco-v2',
+        arrange: arrangeElectroCoMock(),
         dispose: async () => {
           await control('/__control/reset');
         },

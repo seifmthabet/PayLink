@@ -66,6 +66,11 @@ export interface PaymentCreationHttpResponse {
   readonly body: PaymentCreationResult | PaymentRefusalErrorBody;
 }
 
+export interface PaymentCreationOutcome extends PaymentCreationHttpResponse {
+  /** True when this response replayed an earlier or in-flight request. */
+  readonly replayed: boolean;
+}
+
 export interface AgentPaymentErrorBody {
   readonly code: PaymentFailureCode;
   readonly message: string;
@@ -76,6 +81,11 @@ export interface AgentPaymentErrorBody {
 export interface AgentPaymentCreationHttpResponse {
   readonly status: 200 | 202 | 422;
   readonly body: AgentPaymentCreationResult | AgentPaymentErrorBody;
+}
+
+export interface AgentPaymentCreationOutcome
+  extends AgentPaymentCreationHttpResponse {
+  readonly replayed: boolean;
 }
 
 export interface PaymentOutcomeApplier {

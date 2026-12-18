@@ -203,6 +203,10 @@ function createHarness(options?: {
       idempotencyCalls.push(input);
       return input.handler();
     }),
+    runTracked: vi.fn(async (input: RunIdempotentInput) => {
+      idempotencyCalls.push(input);
+      return { response: await input.handler(), replayed: false };
+    }),
   } as unknown as IdempotencyService;
 
   const requery = {
@@ -261,6 +265,7 @@ describe('CreateAgentPaymentService', () => {
 
     expect(result).toEqual({
       status: 200,
+      replayed: false,
       body: {
         id: expect.any(String),
         reference: expect.any(String),
@@ -414,6 +419,7 @@ describe('CreateAgentPaymentService', () => {
 
     expect(result).toEqual({
       status: 202,
+      replayed: false,
       body: {
         id: expect.any(String),
         reference: expect.any(String),
@@ -457,6 +463,7 @@ describe('CreateAgentPaymentService', () => {
     });
     expect(result).toEqual({
       status: 422,
+      replayed: false,
       body: {
         code: 'BILLER_REFUSED',
         message: 'The biller refused this payment.',

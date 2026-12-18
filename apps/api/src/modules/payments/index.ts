@@ -61,6 +61,7 @@ export {
 } from './application/biller-outcome.port.js';
 export { IdempotencyService } from './application/idempotency.service.js';
 export type {
+  IdempotentRunResult,
   IdempotencyServiceOptions,
   RunIdempotentInput,
 } from './application/idempotency.service.js';

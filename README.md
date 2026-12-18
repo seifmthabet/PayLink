@@ -181,8 +181,8 @@ The shared RabbitMQ integration in `packages/messaging` (with API compatibility 
 - **Health Check:** Monitored using `rabbitmq-diagnostics -q ping` in Compose and checked via AMQP in `GET /health`
 - **Topology (declared automatically at startup):**
   - Exchanges: `paylink.events` (`topic`), `paylink.jobs` (`direct`), and `paylink.dlx` (`direct`)
-  - Queues: `notification.payment` (bound to `paylink.events` with `#`) and `payment.requery` (bound to `paylink.jobs`)
-  - Dead Letter Queues: `notification.payment.dlq` and `payment.requery.dlq` (bound to `paylink.dlx`)
+  - Queues: `notification.payment` (bound to `paylink.events` with `#`), `payment.requery` (bound to `paylink.jobs`), and `reconciliation.run` (bound to `paylink.jobs` with routing key `reconciliation.run`)
+  - Dead Letter Queues: `notification.payment.dlq`, `payment.requery.dlq`, and `reconciliation.run.dlq` (bound to `paylink.dlx`)
   - Notification Retry Wait Queues: durable `notification.payment.wait.<stage>.<delayMs>` queues with `x-message-ttl` and default-exchange dead-lettering back to `notification.payment`
   - Delayed Jobs: `RabbitMqJobScheduler` routes delayed jobs through per-delay TTL queues (`<queue>.delay.<delayMs>`) that dead-letter into `paylink.jobs` upon TTL expiration
 - **Driver Selection:** Uses `RabbitMqEventPublisher`, `RabbitMqJobScheduler`, and `RabbitMqMessageConsumer` when `RABBITMQ_URL` is set, and falls back to in-memory implementations in the API when `RABBITMQ_URL` is omitted (the dedicated worker requires `RABBITMQ_URL`)

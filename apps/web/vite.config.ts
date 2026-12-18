@@ -8,5 +8,8 @@ export default defineConfig({
     setupFiles: './src/test/setup.ts',
     restoreMocks: true,
     exclude: ['e2e/**', 'node_modules/**', 'dist/**'],
+    // Bound jsdom worker contention so async UI queries finish within their
+    // default 1 s wait under a loaded machine.
+    maxWorkers: 2,
   },
 })

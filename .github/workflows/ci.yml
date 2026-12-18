@@ -52,11 +52,18 @@ jobs:
       - name: Install project dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build shared contracts
-        run: pnpm --filter @repo/contracts build
+      - name: Build API dependencies
+        run: pnpm --filter api build:deps
 
-      - name: Run automated tests
-        run: pnpm --filter api test
+      - name: Run automated tests with domain coverage
+        run: pnpm --filter api test:cov
+
+      - name: Upload API coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-coverage
+          path: apps/api/coverage
 
       - name: Run notifications-worker unit tests
         run: pnpm --filter notifications-worker test

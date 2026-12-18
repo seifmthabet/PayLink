@@ -20,6 +20,7 @@ import type {
 import type {
   CreatePaymentInput,
   PaymentCreationHttpResponse,
+  PaymentCreationOutcome,
   PaymentOutcomeApplier,
 } from './payment-creation.types.js';
 import { ExecutePaymentWorkflow } from './payment-workflow.js';
@@ -63,7 +64,7 @@ export class CreatePaymentService {
     actorId: string,
     input: CreatePaymentInput,
     idempotencyKey: string,
-  ): Promise<PaymentCreationHttpResponse> {
+  ): Promise<PaymentCreationOutcome> {
     const requestHash = computeRequestHash({
       method: 'POST',
       path: PAYMENT_CREATE_PATH,
@@ -73,7 +74,7 @@ export class CreatePaymentService {
         customerInputs: input.customerInputs,
       },
     });
-    const stored = await this.idempotency.run({
+    const { response, replayed } = await this.idempotency.runTracked({
       userId: actorId,
       key: idempotencyKey,
       requestHash,
@@ -145,6 +146,9 @@ export class CreatePaymentService {
       },
     });
 
-    return stored as PaymentCreationHttpResponse;
+    return {
+      ...(response as PaymentCreationHttpResponse),
+      replayed,
+    };
   }
 }

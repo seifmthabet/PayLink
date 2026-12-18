@@ -30,6 +30,7 @@ export const EXCHANGES = {
 export const QUEUES = {
   requery: "payment.requery",
   notification: "notification.payment",
+  reconciliation: "reconciliation.run",
 } as const;
 
 export interface Envelope<T> {
@@ -64,6 +65,13 @@ export interface PaymentUnknown {
   customerId: string;
   total: string;
   reason?: string;
+}
+
+export interface ReconciliationRunJob {
+  /** Business date (YYYY-MM-DD) to reconcile. */
+  businessDate: string;
+  /** Optional actor recorded in the reconciliation audit row. */
+  actorId?: string;
 }
 
 export interface EventPublisher {

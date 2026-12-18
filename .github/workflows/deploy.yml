@@ -1,0 +1,59 @@
+name: Deploy (staging)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Image tag for this deployment (defaults to the commit SHA)"
+        required: false
+        type: string
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: deploy-staging
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Deploy with health check and rollback
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag || github.sha }}
+          HEALTH_URL: http://127.0.0.1:3000/health
+          HEALTH_TIMEOUT_SECONDS: "180"
+          HEALTH_INTERVAL_SECONDS: "5"
+          DEPLOY_STATE_DIR: ${{ runner.temp }}/paylink-deploy-state
+        run: bash scripts/deploy.sh
+
+      - name: Capture deployment diagnostics
+        if: always()
+        run: |
+          mkdir -p deploy-diagnostics
+          docker compose -p paylink-deploy -f docker-compose.yaml -f deploy/compose.images.yaml ps \
+            > deploy-diagnostics/compose-ps.txt 2>&1 || true
+          docker compose -p paylink-deploy -f docker-compose.yaml -f deploy/compose.images.yaml \
+            logs --tail=200 api notifications-worker \
+            > deploy-diagnostics/compose-logs.txt 2>&1 || true
+          cat deploy-diagnostics/compose-ps.txt || true
+
+      - name: Upload deployment diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deploy-diagnostics
+          path: deploy-diagnostics
