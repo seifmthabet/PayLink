@@ -103,18 +103,20 @@ describe('Payment lookup (e2e)', () => {
         ('${billerWalletId}', NULL, 'biller:${inactiveBillerId}', 'BILLER_CLEARING', 'EGP');
 
       INSERT INTO payments.payment (
-        id, reference, customer_id, biller_id, agent_id, agent_wallet_id,
-        bill_account_ref, biller_reference, amount, fee, commission, total,
-        status, failure_reason, version, created_at, updated_at
+        id, reference, customer_id, paying_account_id, biller_id, agent_id,
+        agent_wallet_id, bill_account_ref, biller_reference, amount, fee,
+        commission, total, status, failure_reason, version, created_at,
+        updated_at
       ) VALUES (
-        '${paymentId}', '${reference}', '${customerAccountId}', '${inactiveBillerId}',
+        '${paymentId}', '${reference}', '${customerAccountId}',
+        '${customerAccountId}', '${inactiveBillerId}',
         '${agentAccountId}', '${agentWalletId}', '01123456789', 'ELC-1',
         100.00, 2.50, 1.00, 102.50, 'COMPLETED', NULL, 3,
         '2026-12-07T09:00:00Z', '2026-12-07T09:10:00Z'
       ), (
         '${otherPaymentId}', '${otherReference}', '${otherCustomerAccountId}',
-        '${unknownBillerId}', NULL, NULL, NULL, NULL,
-        50.00, 0.00, 0.00, 50.00, 'INITIATED', NULL, 0,
+        '${otherCustomerAccountId}', '${unknownBillerId}', NULL, NULL, NULL,
+        NULL, 50.00, 0.00, 0.00, 50.00, 'INITIATED', NULL, 0,
         '2026-12-07T09:20:00Z', '2026-12-07T09:20:00Z'
       );
 

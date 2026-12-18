@@ -175,6 +175,10 @@ function createHarness(payResult: BillerPaymentResult = PAID) {
       idempotencyCalls.push(input);
       return input.handler();
     }),
+    runTracked: vi.fn(async (input: RunIdempotentInput) => {
+      idempotencyCalls.push(input);
+      return { response: await input.handler(), replayed: false };
+    }),
   } as unknown as IdempotencyService;
 
   const fraudEligibility = {
@@ -265,6 +269,7 @@ describe('CreatePaymentService', () => {
 
     expect(result).toEqual({
       status: 200,
+      replayed: false,
       body: {
         id: expect.any(String),
         reference: expect.any(String),
@@ -395,6 +400,7 @@ describe('CreatePaymentService', () => {
     });
     expect(result).toEqual({
       status: 422,
+      replayed: false,
       body: {
         code: 'BILLER_ACCOUNT_SUSPENDED',
         message: 'That account is suspended at the biller.',
@@ -486,6 +492,7 @@ describe('CreatePaymentService', () => {
 
     expect(result).toEqual({
       status: 202,
+      replayed: false,
       body: {
         id: expect.any(String),
         reference: expect.any(String),

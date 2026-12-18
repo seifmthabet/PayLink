@@ -1,6 +1,6 @@
 # API Gap Report — `apps/api` vs supplied OpenAPI 1.1.0
 
-**Date:** 2026-12-14 (baseline) · **Status update:** 2026-12-17  
+**Date:** 2026-12-14 (baseline) · **Status update:** 2026-12-18  
 **Target contract:** supplied PayLink OpenAPI `3.1.0`, info version **1.1.0**
 (47 paths, **52 operations**, 65 schemas).  
 **Codebase:** `apps/api` (NestJS 12, ESM, Drizzle/PostgreSQL).  
@@ -8,20 +8,22 @@
 [refactor and bug-fix plan](./refactor-plan.md) ·
 [web gap report](./web-gap-report.md)
 
-> **Contract source of truth.** The repository's `docs/openapi.yaml` and
-> `apps/web/openapi/openapi.json` are still **1.0.0** (35 paths / 36
-> operations). They omit 16 operations the supplied 1.1.0 adds and contain
-> older schema shapes. Neither file is authoritative. Replacing them with the
-> 1.1.0 export is Phase 0 work.
+> **Contract source of truth.** The supplied **1.1.0** spec lives in
+> `apps/web/openapi/openapi.json` (47 paths / 52 operations, `x-required-roles`).
+> `docs/openapi.yaml` is still **1.0.0** (35 paths / 36 operations), and
+> `apps/api` is not yet tested against the 1.1.0 spec. Wiring the contract
+> tests to 1.1.0 is Phase 0 work.
 
 ---
 
-## Status update — 2026-12-17 (`main` at `e7f4d19`)
+## Status update — 2026-12-18 (`main` at `12c663b`)
 
-This section records what changed in `apps/api` since the 2026-12-14 review.
-The rest of this report below is kept as the original baseline.
+This section records what changed since the 2026-12-14 review. The previous
+update was at `e7f4d19`; this update adds the #61 biller-refusal outcome and
+the #72 notifications worker. The rest of this report below is kept as the
+original baseline.
 
-### Verified gates on this checkout
+### Gates (last recorded at `e7f4d19`; not re-run for this status update)
 
 | Gate | Result |
 | --- | --- |
@@ -30,6 +32,9 @@ The rest of this report below is kept as the original baseline.
 | `pnpm --filter api test` | **97 files, 837 passed** |
 | `pnpm --filter api lint` | **0 errors, 69 warnings** |
 | `pnpm --filter api test:e2e` | not run (needs Docker testcontainers) |
+
+This status update changed documentation only. The #61 and #72 changes added
+API and `apps/notifications-worker` tests, but those tests were not run here.
 
 Contract artifacts: the supplied **1.1.0** spec lives in
 `apps/web/openapi/openapi.json` (47 paths / 52 operations, `x-required-roles`).
@@ -56,18 +61,20 @@ the `BillerSecret` name to `x-topupnet-signature`.
 
 | Area | What is implemented | Evidence |
 | --- | --- | --- |
-| Phase 0.4 build hygiene | `check-types` script; `pretest`, `pretest:e2e`, `prelint`, `precheck-types` build `@repo/contracts` + `@repo/shared-kernel`; README replaced; CORS reads `CORS_ORIGINS` with a localhost list that includes 8080; `openapi:generate` / `openapi:check` scripts and committed generated `docs/openapi.json`. | `apps/api/package.json`, `src/main.ts`, `test/openapi-contract.spec.ts` |
+| Phase 0.4 build hygiene | `check-types` script; `pretest`, `pretest:e2e`, `prelint`, `precheck-types` build `@repo/contracts`, `@repo/shared-kernel`, `@repo/database`, `@repo/messaging` and `@repo/notifications`; README replaced; CORS reads `CORS_ORIGINS` with a localhost list that includes 8080; `openapi:generate` / `openapi:check` scripts and committed generated `docs/openapi.json`. | `apps/api/package.json`, `src/main.ts`, `test/openapi-contract.spec.ts` |
 | Phase 1.1 callback placement | TopUpNet callback moved to `biller-integration/api/topupnet-callback.controller.ts` (route unchanged). Provider-token boundary rule added to `test/architecture-boundaries.spec.ts`. | `biller-integration/api`, `test/architecture-boundaries.spec.ts` |
 | Phase 1.2 settlement sources | Per-biller settlement sources moved to `biller-integration/infrastructure/*/*-settlement.source.ts`; `reconciliation` consumes the normalized `settlement-file.port`. | `biller-integration/infrastructure`, `reconciliation/application/settlement-file.port.ts` |
 | Phase 2.1 inquiry | `POST /v1/payments/inquiries` validates catalog inputs, rate-limits, calls adapter `inquire()`, applies fees, returns 200; maps NOT_FOUND/NOT_SUPPORTED/UNAVAILABLE to errors; writes audit. **Not persisted:** `inquiryId` is a random UUID, there is no inquiry table, and payment creation accepts `inquiryId` without ownership/expiry/one-time-use checks. | `bill-inquiry/api/bill-inquiry.controller.ts`, `bill-inquiry/application/bill-inquiry.service.ts` |
-| Phase 2.2 payment schema | `service_id`, `paying_account_id`, `paying_wallet_id` columns and paying-account index added; `agent_customer_associations` table added. `currency` and `failure_code` columns are still absent. | `drizzle/20261217114141_*`, `*_agent_customer_associations`, `*_payment_paying_account_and_wallet`, `payment.schema.ts` |
-| Phase 2.3 payment creation | `POST /v1/payments`: required `Idempotency-Key`, fraud/limits checks, hold funds, adapter `pay()`, `BillerOutcomeHandler`, 200/202, 422 `PaymentError`; response has `billerCode`, `serviceCode`, `currency`, `status`. | `payment-orchestration/api/payment-creation.controller.ts`, `application/payment-workflow.ts` |
+| Phase 2.2 payment schema | `service_id`, `paying_account_id`, `paying_wallet_id` columns and paying-account index added; `failure_code` and `biller_failure_code` added; `agent_customer_associations` table added. `currency` is still derived from ledger entries and has no payment column. | `drizzle/20261217114141_*`, `drizzle/20261217205404_payment_failure_code`, `*_agent_customer_associations`, `*_payment_paying_account_and_wallet`, `payment.schema.ts` |
+| Phase 2.3 payment creation | `POST /v1/payments`: required `Idempotency-Key`, fraud/limits checks, hold funds, adapter `pay()`, `BillerOutcomeHandler`, 200/202, 422 `PaymentError`; response has `billerCode`, `serviceCode`, `currency`, `status`. #61 now returns `failureCode` and `failureReason` in the 422 refusal body. | `payment-orchestration/api/payment-creation.controller.ts`, `application/payment-workflow.ts` |
 | Phase 2.4 timeout + re-query | `TIMEOUT` applies `BILLER_TIMEOUT` → `UNKNOWN`, leaves hold in place, and schedules re-query; re-query service calls adapter `queryStatus()` and converges through `BillerOutcomeHandler`; scheduler + RabbitMQ consumer wired. | `payment-orchestration/application/payment-requery.*`, `infrastructure/payment-requery.consumer.ts`, `payment-workflow.ts` |
+| #61 biller-refusal outcome | A refused biller payment now moves `FAILED → REFUNDED` through `HOLD_RELEASED` in the same transaction, releases the hold, persists `failure_code`/`biller_failure_code`, audits the outcome and emits `payment.failed`. This is automatic outcome convergence, not the refund-request workflow. | `payments/application/biller-outcome.handler.ts`, `payments/domain/payment-transition-table.ts`, `drizzle/20261217205404_payment_failure_code`, `test/aquaco-refusal.e2e-spec.ts` |
 | Phase 2.6 agent payment | `POST /v1/agent/payments`: required `Idempotency-Key`, pre-associated active customer check, limits, debits the **agent** wallet (paying account = agent), credits agent commission on completion, 200/202/422/404. Customer lookup route is still missing. | `payment-orchestration/api/agent-payment-creation.controller.ts`, `create-agent-payment.service.ts` |
 | Phase 4.5 settings (partial) | Settings table + `GET /v1/admin/settings`, `PUT /v1/admin/settings/{key}` for **fraud keys only**; audit on update; typed normalization. `LIMITS_PORT` is still `TemporaryConfigLimitsProvider` (config-backed), so `/auth/me` limits do not reflect edited settings. | `settings/api/settings.controller.ts`, `settings/application/settings.service.ts`, `settings.module.ts` |
 | Phase 5.1 reconciliation (partial) | Diversion: differences table + `settlement-matcher` + nightly worker; `GET /v1/support/reconciliation/items` (filters + pagination) and `PATCH /v1/support/reconciliation/items/{id}` (reviewed/resolved, notes, reviewer). No job model/status/counters and no admin routes. | `reconciliation/api/support-reconciliation.controller.ts`, `*_reconciliation_differences`, `reconciliation-report.service.ts` |
 | Catalog service code | `biller_services.code` added with unique `(biller_id, code)` and backfill. | `drizzle/20261216195951_biller_service_code`, `drizzle-catalog-query.ts` |
-| Missing payments read ports | Adapter `queryStatus()` exists on all four adapters; `queryStatus` and payment list ports are partly wired (no list query yet). | `biller-integration/application/ports/biller-adapter.port.ts` |
+| Missing payments read ports | Adapter `queryStatus()` exists on all four adapters; `queryStatus` and payment list ports are partly wired (no list query yet). `failureCode` is now exposed on payment detail rows. | `biller-integration/application/ports/biller-adapter.port.ts`, `payments/api/payment-query.mapper.ts` |
+| Phase 3.2 notifications worker (partial) | `apps/notifications-worker` is the sole consumer of `notification.payment`; the API no longer registers `PaymentNotificationConsumer`. The worker uses shared `@repo/notifications`, persists notification rows and attempts, sends SMS/push stubs, and retries retryable failures through per-stage TTL wait queues (1 initial + 3 retries by default); permanent failures and exhausted retries become `undelivered`. Compose, Dockerfile, health endpoint and retry/payment-isolation tests were added. Missing: `GET /v1/notifications`, recipient list query, and payment detail reads of persisted notifications. | `apps/notifications-worker/src/**`, `packages/notifications/src/**`, `apps/api/src/modules/notifications/notifications.module.ts`, `docker-compose.yaml`, `README.md` |
 
 #### Still missing or drifted after this update
 
@@ -78,10 +85,10 @@ the `BillerSecret` name to `x-topupnet-signature`.
 | 10 | `GET /v1/admin/billers` | No controller. |
 | 12 | `GET /v1/admin/billers/{id}` | No controller. |
 | 19 | `GET /v1/payments` | `PaymentQueryPort` still has no list/filter/pagination. |
-| 23 | `POST /v1/payments/{reference}/refund-requests` | No refund model/table/route anywhere. |
-| 24 | `POST /v1/support/refund-requests/{id}/approve` | No refund model. |
+| 23 | `POST /v1/payments/{reference}/refund-requests` | No refund-request model/table/route anywhere. Automatic biller-refusal `REFUNDED` does not provide this API. |
+| 24 | `POST /v1/support/refund-requests/{id}/approve` | No refund-request model. |
 | 28 | `GET /v1/admin/promotions` | No list route. |
-| 33 | `GET /v1/notifications` | No recipient list query or controller; no outbox dispatch loop either. |
+| 33 | `GET /v1/notifications` | The worker now persists notifications, but there is no recipient list query, pagination or controller. |
 | 34 | `POST /v1/admin/reconciliation/run` | No admin reconciliation controller; nightly worker exists internally only. |
 | 37 | `GET /v1/admin/audit-log` | Audit write side only; no read port/query/controller. |
 | 38 | `GET /v1/admin/reports/daily-totals` | Not implemented. |
@@ -90,9 +97,9 @@ the `BillerSecret` name to `x-topupnet-signature`.
 | 41 | `POST /v1/admin/users` | Only customer self-registration exists. |
 | 42 | `GET /v1/support/users` | Not implemented. |
 | 43 | `GET /v1/support/payments` | Only `GET /v1/support/payments/{reference}` exists. |
-| 44 | `GET /v1/refund-requests` | No refund model. |
-| 45 | `GET /v1/support/refund-requests` | No refund model. |
-| 46 | `POST /v1/support/refund-requests/{id}/reject` | No refund model. |
+| 44 | `GET /v1/refund-requests` | No refund-request model. |
+| 45 | `GET /v1/support/refund-requests` | No refund-request model. |
+| 46 | `POST /v1/support/refund-requests/{id}/reject` | No refund-request model. |
 | 47 | `POST /v1/admin/billers/{id}/enable` | No route (only `PATCH {isActive:true}`). |
 | 48 | `PATCH /v1/admin/promotions/{id}` | No update use case/route. |
 | 50 | `GET /v1/admin/reconciliation/jobs` | No job model/list. |
@@ -108,8 +115,9 @@ the `BillerSecret` name to `x-topupnet-signature`.
 | 11, 13, 14 | Admin billers create/update/disable | Still require `protocol`; still reject `description`; responses are internal snapshots (`protocol`, timestamps). |
 | 15, 16 | Admin service create/update | Body still requires `category` and internal input-field shape; response still leaks `billerId`, `category`, timestamps; `amountMode` absent. |
 | 17 | `POST /v1/payments/inquiries` | Works, but inquiry is not stored, not TTL-enforced, not owned, and not consumed by payment creation. |
-| 18, 21 | Payment creation routes | Implemented end-to-end, but `failureCode` is missing from payment views, and the agent flow uses a pre-associated agent-customer model that debits the agent wallet (commission credited to agent on completion); support list and customer lookup are missing. |
-| 20 | `GET /v1/payments/{reference}` | Owner payload still returns `ledgerEntries`, `eventPublications` and (for agents) `agentWalletId`; no `failureCode`. |
+| 18, 21 | Payment creation routes | Implemented end-to-end, and `failureCode` is now present on refusal responses and payment detail. The agent flow still uses a pre-associated agent-customer model that debits the agent wallet (commission credited to agent on completion); support list and customer lookup are missing. |
+| 20 | `GET /v1/payments/{reference}` | Owner payload still returns `ledgerEntries`, `eventPublications` and (for agents) `agentWalletId`; `failureCode` is now present. `service` is still always `null`, and `notifications` is still always `[]`. |
+| 22 | `GET /v1/support/payments/{reference}` | Returns the support detail shape, but `notifications` is still always `[]` even though the worker now persists notification rows; the API read path does not join them. |
 | 25 | `POST /v1/callbacks/topupnet` | Moved to `biller-integration` (placement fixed), but wire contract is unchanged: `x-topupnet-signature` HMAC instead of `X-Biller-Secret`, old body/response `{applied,duplicate,reason}` instead of `{received}`, dedup still keyed by biller + `topup_id` + status. |
 | 26, 27 | Fee rules list/update | Still returns bare array of internal `FeePolicyView` (`billerId`, `category`, uppercase `type`, nested `config`); `percentage` still converted from JS number; no `{data: FeeRule[]}` mapping. |
 | 29 | `POST /v1/admin/promotions` | Accepts spec-like body (`billerCode`, `startsAt`, `endsAt`) but returns internal `PromotionSnapshot`. |
@@ -131,8 +139,8 @@ the `BillerSecret` name to `x-topupnet-signature`.
 ### Recommended next work (in order)
 
 1. **Finish Phase 0 contract lock**: point the API contract test at the 1.1.0 spec, export `x-required-roles`, set Swagger to 1.1.0, add `BillerSecret` as `X-Biller-Secret`; add request-ID middleware and rewrite the error envelope to `{code, message, details?, timestamp, requestId}`; map validation to 422; add shared pagination + `Idempotency-Replayed` header.
-2. **Close payment read/gaps**: add `GET /v1/payments` list (scope by customer/agent, status filter, page/limit), owner projection cleanup (`PaymentDetail` without ledger/outbox internals), `failureCode`; persist inquiries with TTL/ownership/one-time-use, or validate `inquiryId` on creation.
-3. **Agent lookup + refunds**: `GET /v1/agent/customers/lookup` with masked phone; full refund model/routes/ledger convergence; `GET /v1/notifications` plus outbox dispatch/recipient list.
+2. **Close payment read/gaps**: add `GET /v1/payments` list (scope by customer/agent, status filter, page/limit), owner projection cleanup (`PaymentDetail` without ledger/outbox internals), and `service`/`notifications` reads; persist inquiries with TTL/ownership/one-time-use, or validate `inquiryId` on creation.
+3. **Agent lookup + refunds + notifications**: `GET /v1/agent/customers/lookup` with masked phone; full refund-request model/routes/ledger convergence; `GET /v1/notifications` with a paginated recipient list, and wire persisted notifications into payment detail.
 4. **Admin/support surface**: admin billers list/get/enable and response mapping; admin/support users list + staff create; support payments list; settings typed registry + DB-backed limits; fees/promotions mapping + promotions GET/PATCH.
 5. **Reconciliation/reporting**: admin run/list/detail with job model; audit-log read endpoint; daily totals report; align TopUpNet callback wire contract and dedup.
 6. **Phase 6**: 52-operation contract suite against 1.1.0, full e2e run, clean-checkout gate, fix lint warnings.

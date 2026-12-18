@@ -21,6 +21,7 @@ import type {
 } from '../../wallets/index.js';
 import type {
   AgentPaymentCreationHttpResponse,
+  AgentPaymentCreationOutcome,
   CreateAgentPaymentInput,
   PaymentOutcomeApplier,
 } from './payment-creation.types.js';
@@ -71,7 +72,7 @@ export class CreateAgentPaymentService {
     actorId: string,
     input: CreateAgentPaymentInput,
     idempotencyKey: string,
-  ): Promise<AgentPaymentCreationHttpResponse> {
+  ): Promise<AgentPaymentCreationOutcome> {
     const requestHash = computeRequestHash({
       method: 'POST',
       path: AGENT_PAYMENT_CREATE_PATH,
@@ -83,7 +84,7 @@ export class CreateAgentPaymentService {
       },
     });
 
-    const stored = await this.idempotency.run({
+    const { response, replayed } = await this.idempotency.runTracked({
       userId: actorId,
       key: idempotencyKey,
       requestHash,
@@ -179,7 +180,10 @@ export class CreateAgentPaymentService {
       },
     });
 
-    return stored as AgentPaymentCreationHttpResponse;
+    return {
+      ...(response as AgentPaymentCreationHttpResponse),
+      replayed,
+    };
   }
 
   private async resolveAgentWallet(agentId: string): Promise<WalletView> {

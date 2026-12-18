@@ -163,6 +163,9 @@ export class PaymentCreationController {
       key,
     );
     response.status(result.status);
+    if (result.replayed) {
+      response.setHeader('Idempotency-Replayed', 'true');
+    }
     return result.body;
   }
 }

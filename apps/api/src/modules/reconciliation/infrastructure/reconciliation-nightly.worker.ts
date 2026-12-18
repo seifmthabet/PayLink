@@ -5,7 +5,7 @@ import {
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
 } from '@nestjs/common';
-import { ReconciliationReportService } from '../application/reconciliation-report.service.js';
+import { ReconciliationRunPublisher } from '../application/reconciliation-run.publisher.js';
 import {
   SETTLEMENT_INGESTION_OPTIONS,
   type SettlementIngestionOptions,
@@ -20,8 +20,8 @@ export class ReconciliationNightlyWorker implements OnApplicationBootstrap, OnAp
   private lastRunBusinessDate: string | null = null;
 
   constructor(
-    @Inject(ReconciliationReportService)
-    private readonly reports: ReconciliationReportService,
+    @Inject(ReconciliationRunPublisher)
+    private readonly publisher: ReconciliationRunPublisher,
     @Inject(SETTLEMENT_INGESTION_OPTIONS)
     private readonly options: SettlementIngestionOptions,
   ) {}
@@ -75,13 +75,13 @@ export class ReconciliationNightlyWorker implements OnApplicationBootstrap, OnAp
 
   async runForDate(businessDate: string): Promise<void> {
     if (this.stopped) return;
-    this.logger.log(`Starting nightly reconciliation for ${businessDate}`);
-    const report = await this.reports.reconcileDate(businessDate, {
-      actorId: 'system:reconciliation-nightly',
-      actorType: 'SYSTEM',
-    });
+    this.logger.log(`Requesting nightly reconciliation for ${businessDate}`);
+    await this.publisher.publish(
+      businessDate,
+      'system:reconciliation-nightly',
+    );
     this.logger.log(
-      `Nightly reconciliation completed for ${businessDate}: matched=${report.summary.matched}, differences=${report.summary.differences}, flagged=${report.summary.supportFlagged}`,
+      `Nightly reconciliation request published for ${businessDate}`,
     );
   }
 }

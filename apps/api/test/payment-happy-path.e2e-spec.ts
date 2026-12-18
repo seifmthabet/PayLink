@@ -20,6 +20,7 @@ import {
 
 const MOCK_DELAY_MS = 5_000;
 const METER_NUMBER = '10000001';
+const SECOND_METER_NUMBER = '10000098';
 
 async function createMockElectroCo(): Promise<MockBillersInstance> {
   const config = loadConfig({
@@ -225,7 +226,7 @@ describe('ElectroCo payment happy path (e2e)', () => {
     const service = await testDb.pool.query<{ id: string }>(
       `INSERT INTO catalog.biller_services
          (biller_id, code, name, category, min_amount, max_amount, is_active)
-       VALUES ($1, 'postpaid', 'Postpaid electricity', 'ELECTRICITY', 5.00, 500.00, true)
+       VALUES ($1, 'postpaid', 'Postpaid electricity', 'ELECTRICITY', 5.00, 5000.00, true)
        RETURNING id`,
       [billerId],
     );
@@ -531,6 +532,7 @@ describe('ElectroCo payment happy path (e2e)', () => {
 
     const response = await paymentResponsePromise;
     expect(response.status).toBe(200);
+    expect(response.headers['idempotency-replayed']).toBeUndefined();
 
     const finalPaymentRows = await rows<{
       status: string;
@@ -795,6 +797,7 @@ describe('ElectroCo payment happy path (e2e)', () => {
     const replay = await postPayment(requestBody, idempotencyKey);
     expect(replay.status).toBe(200);
     expect(replay.body).toEqual(response.body);
+    expect(replay.headers['idempotency-replayed']).toBe('true');
 
     const tableCountsAfterReplay = await rows<{ table: string; count: string }>(
       observer,
@@ -819,5 +822,162 @@ describe('ElectroCo payment happy path (e2e)', () => {
         )
         .get(),
     ).toEqual({ count: 1 });
+  });
+
+  it('creates one payment and calls the biller once for concurrent duplicate requests with the same key (hard case 1)', async () => {
+    const requestBody = {
+      billerCode: 'ELECTROCO',
+      serviceCode: 'postpaid',
+      customerInputs: { meterNumber: SECOND_METER_NUMBER },
+      inquiryId: randomUUID(),
+    };
+    const idempotencyKey = `pay-concurrent-${randomUUID()}`;
+
+    const responses = await Promise.all([
+      postPayment(requestBody, idempotencyKey),
+      postPayment(requestBody, idempotencyKey),
+    ]);
+
+    // The duplicate either sees the completion (200 replay) or the provisional
+    // in-flight response (202) while the first request is at the biller. It
+    // must never create a second payment, a second biller call, or a 500.
+    const statuses = responses.map((response) => response.status).sort();
+    expect(statuses).toContain(200);
+    expect(statuses.every((status) => status === 200 || status === 202)).toBe(
+      true,
+    );
+    const completed = responses.find((response) => response.status === 200)!;
+    expect(completed.body).toMatchObject({
+      billerCode: 'ELECTROCO',
+      serviceCode: 'postpaid',
+      amount: '100.00',
+      fee: '2.50',
+      total: '102.50',
+      currency: 'EGP',
+      status: 'COMPLETED',
+    });
+    for (const response of responses) {
+      expect(response.body.id).toBe(completed.body.id);
+      expect(response.body.reference).toBe(completed.body.reference);
+      if (response.status === 202) {
+        expect(response.body).toMatchObject({
+          status: 'UNKNOWN',
+          billerReference: null,
+        });
+      } else {
+        expect(response.body).toEqual(completed.body);
+      }
+    }
+
+    const replayedFlags = responses.map(
+      (response) => response.headers['idempotency-replayed'],
+    );
+    expect(replayedFlags.filter((flag) => flag === 'true')).toHaveLength(1);
+    expect(replayedFlags.filter((flag) => flag === undefined)).toHaveLength(1);
+
+    const paymentId = responses[0]!.body.id as string;
+    const paymentRows = await rows<{ status: string; reference: string }>(
+      observer,
+      `SELECT status, reference FROM payments.payment WHERE customer_id = $1 AND id = $2`,
+      [accountId, paymentId],
+    );
+    expect(paymentRows).toEqual([
+      { status: 'COMPLETED', reference: completed.body.reference },
+    ]);
+
+    const holdRows = await rows(
+      observer,
+      `SELECT id FROM wallet.holds WHERE payment_id = $1 AND status = 'CAPTURED'`,
+      [paymentId],
+    );
+    expect(holdRows).toHaveLength(1);
+
+    for (const reference of [`hold:${paymentId}`, `capture:${paymentId}`]) {
+      expect(
+        await rows(
+          observer,
+          `SELECT id FROM wallet.ledger_transactions WHERE reference = $1`,
+          [reference],
+        ),
+      ).toHaveLength(1);
+    }
+
+    expect(
+      await rows(
+        observer,
+        `SELECT id FROM messaging.outbox_messages WHERE message_id = $1`,
+        [`payment-completed:${paymentId}`],
+      ),
+    ).toHaveLength(1);
+
+    const mockPaymentCount = mock.db
+      .prepare(
+        `SELECT count(*) AS count FROM payments WHERE biller = 'ELECTROCO' AND account_ref = ?`,
+      )
+      .get(SECOND_METER_NUMBER) as { count: number };
+    expect(mockPaymentCount).toEqual({ count: 1 });
+  });
+
+  it('rejects reusing an idempotency key with a different request payload without a second payment or biller call (hard case 1 / T3)', async () => {
+    await walletLedger.topUpWithCard({
+      accountId,
+      amount: '1000.00',
+      actorId: accountId,
+      idempotencyKey: `conflict-topup-${randomUUID()}`,
+    });
+
+    const firstBody = {
+      billerCode: 'ELECTROCO',
+      serviceCode: 'postpaid',
+      customerInputs: { meterNumber: '10000002' },
+      inquiryId: randomUUID(),
+    };
+    const idempotencyKey = `pay-conflict-${randomUUID()}`;
+
+    const first = await postPayment(firstBody, idempotencyKey);
+    expect(first.status).toBe(200);
+    expect(first.body.status).toBe('COMPLETED');
+    expect(first.headers['idempotency-replayed']).toBeUndefined();
+
+    const counts = async () => {
+      const [paymentCount] = await rows<{ count: string }>(
+        observer,
+        `SELECT count(*)::text AS count FROM payments.payment WHERE customer_id = $1`,
+        [accountId],
+      );
+      const [ledgerCount] = await rows<{ count: string }>(
+        observer,
+        `SELECT count(*)::text AS count FROM wallet.ledger_transactions`,
+      );
+      const mockPayCount = mock.db
+        .prepare(
+          `SELECT count(*) AS count FROM request_log
+           WHERE biller = 'ELECTROCO' AND path = '/v1/payments'`,
+        )
+        .get() as { count: number };
+      return {
+        payments: paymentCount?.count,
+        ledgerTransactions: ledgerCount?.count,
+        billerPayCalls: mockPayCount.count,
+      };
+    };
+
+    const before = await counts();
+
+    const conflict = await postPayment(
+      {
+        ...firstBody,
+        customerInputs: { meterNumber: '10000003' },
+      },
+      idempotencyKey,
+    );
+    expect(conflict.status).toBe(409);
+    expect(conflict.body).toMatchObject({
+      statusCode: 409,
+      code: 'IDEMPOTENCY_KEY_REUSED',
+    });
+    expect(conflict.headers['idempotency-replayed']).toBeUndefined();
+
+    expect(await counts()).toEqual(before);
   });
 });

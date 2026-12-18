@@ -73,6 +73,11 @@ describe('Reconciliation matcher & difference report (PostgreSQL, Hard Case 7)',
     ).accessToken;
 
     await testDb.pool.query(
+      `INSERT INTO accounts.account (id, role)
+       VALUES ('cust-1', 'customer')`,
+    );
+
+    await testDb.pool.query(
       `INSERT INTO catalog.billers (id, code, name, protocol)
        VALUES ($1, $2, 'ElectroCo', 'REST_JSON')`,
       [billerId, billerCode],
@@ -80,14 +85,14 @@ describe('Reconciliation matcher & difference report (PostgreSQL, Hard Case 7)',
 
     await testDb.pool.query(
       `INSERT INTO payments.payment (
-         id, reference, customer_id, biller_id, amount, fee, commission, total,
-         status, created_at, updated_at
+         id, reference, customer_id, paying_account_id, biller_id, amount, fee,
+         commission, total, status, created_at, updated_at
        ) VALUES
-         ($1, 'PL-REC-MATCHED', 'cust-1', $6, '100.00', '0.00', '0.00', '100.00', 'COMPLETED', $7, $7),
-         ($2, 'PL-REC-FAILED-LISTED', 'cust-1', $6, '250.00', '0.00', '0.00', '250.00', 'FAILED', $7, $7),
-         ($3, 'PL-REC-REFUNDED-LISTED', 'cust-1', $6, '300.00', '0.00', '0.00', '300.00', 'REFUNDED', $7, $7),
-         ($4, 'PL-REC-AMT-MISMATCH', 'cust-1', $6, '150.00', '0.00', '0.00', '150.00', 'COMPLETED', $7, $7),
-         ($5, 'PL-REC-MISSING-AT-BILLER', 'cust-1', $6, '75.00', '0.00', '0.00', '75.00', 'COMPLETED', $7, $7)`,
+         ($1, 'PL-REC-MATCHED', 'cust-1', 'cust-1', $6, '100.00', '0.00', '0.00', '100.00', 'COMPLETED', $7, $7),
+         ($2, 'PL-REC-FAILED-LISTED', 'cust-1', 'cust-1', $6, '250.00', '0.00', '0.00', '250.00', 'FAILED', $7, $7),
+         ($3, 'PL-REC-REFUNDED-LISTED', 'cust-1', 'cust-1', $6, '300.00', '0.00', '0.00', '300.00', 'REFUNDED', $7, $7),
+         ($4, 'PL-REC-AMT-MISMATCH', 'cust-1', 'cust-1', $6, '150.00', '0.00', '0.00', '150.00', 'COMPLETED', $7, $7),
+         ($5, 'PL-REC-MISSING-AT-BILLER', 'cust-1', 'cust-1', $6, '75.00', '0.00', '0.00', '75.00', 'COMPLETED', $7, $7)`,
       [
         matchedPaymentId,
         failedPaymentId,

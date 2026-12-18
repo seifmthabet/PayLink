@@ -1,0 +1,11 @@
+services:
+  api:
+    image: paylink-api:${RELEASE_TAG:-local}
+  migrate:
+    image: paylink-api:${RELEASE_TAG:-local}
+  notifications-worker:
+    image: paylink-notifications-worker:${RELEASE_TAG:-local}
+  mock-billers:
+    image: paylink-mock-billers:${RELEASE_TAG:-local}
+  web:
+    image: paylink-web:${RELEASE_TAG:-local}

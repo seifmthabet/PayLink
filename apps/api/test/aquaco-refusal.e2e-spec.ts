@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
+import type { Envelope, PaymentFailed } from '@repo/contracts';
+import { renderNotificationFromEnvelope } from '@repo/notifications';
 import { Money } from '@repo/shared-kernel';
 import { TokenService } from '@nestjs/authentication';
 import { Test, type TestingModule } from '@nestjs/testing';
@@ -561,9 +563,10 @@ describe('AquaCo refusal path with real PostgreSQL (e2e)', () => {
       message_id: string;
       type: string;
       payload: Record<string, unknown>;
+      occurred_at: Date;
     }>(
       observer,
-      `SELECT message_id, type, payload
+      `SELECT message_id, type, payload, occurred_at
        FROM messaging.outbox_messages WHERE payload->>'paymentId' = $1`,
       [paymentId],
     );
@@ -579,8 +582,34 @@ describe('AquaCo refusal path with real PostgreSQL (e2e)', () => {
           reason: 'That account is suspended at the biller.',
           failureCode: 'BILLER_ACCOUNT_SUSPENDED',
         },
+        occurred_at: expect.any(Date),
       },
     ]);
+
+    // Hard case 3 / FR-22: the persisted outbox event renders the SMS that
+    // tells the customer the refusal reason.
+    const failedEnvelope: Envelope<PaymentFailed> = {
+      messageId: outbox[0]!.message_id,
+      type: 'payment.failed',
+      version: 1,
+      occurredAt: outbox[0]!.occurred_at.toISOString(),
+      payload: outbox[0]!.payload as unknown as PaymentFailed,
+    };
+    const renderedSms = renderNotificationFromEnvelope(failedEnvelope, 'sms');
+    expect(renderedSms).toMatchObject({
+      templateCode: 'PAYMENT_FAILED_SMS',
+      eventType: 'payment.failed',
+      channel: 'sms',
+    });
+    expect(renderedSms.message).toContain(
+      `PayLink: Payment ${mockPayment.reference} of 62.50 EGP failed.`,
+    );
+    expect(renderedSms.message).toContain(
+      'Reason: That account is suspended at the biller.',
+    );
+    expect(renderedSms.message).toContain(
+      'Any held funds have been released.',
+    );
 
     const mockPaymentRow = mock.db
       .prepare(

@@ -33,6 +33,12 @@ export interface RunIdempotentInput {
   readonly handler: () => Promise<StoredResponse>;
 }
 
+export interface IdempotentRunResult {
+  readonly response: StoredResponse;
+  /** True when the response came from a stored or in-progress owner, not this call. */
+  readonly replayed: boolean;
+}
+
 /**
  * Coordinates idempotent request execution.
  *
@@ -55,6 +61,15 @@ export class IdempotencyService {
   }
 
   async run(input: RunIdempotentInput): Promise<StoredResponse> {
+    const result = await this.runTracked(input);
+    return result.response;
+  }
+
+  /**
+   * Same semantics as `run`, plus whether the response was replayed from an
+   * earlier or in-progress execution (used by transports to mark replays).
+   */
+  async runTracked(input: RunIdempotentInput): Promise<IdempotentRunResult> {
     const now = this.clock.now();
     const claim = await this.store.claim({
       userId: input.userId,
@@ -66,25 +81,25 @@ export class IdempotencyService {
     });
 
     if (claim.acquired) {
-      return this.execute(input);
+      return { response: await this.execute(input), replayed: false };
     }
 
     const existing = claim.record;
     this.assertSameRequest(existing, input.requestHash);
 
     if (existing.state === 'COMPLETED') {
-      return this.requireStoredResponse(existing);
+      return { response: this.requireStoredResponse(existing), replayed: true };
     }
 
     // A payment that already exists has published a provisional processing
     // response in the creation transaction. Never reclaim or rerun it: return
     // that response while the original request converges the outcome.
     if (existing.response !== null) {
-      return existing.response;
+      return { response: existing.response, replayed: true };
     }
 
     if (this.isLeaseExpired(existing, now) && (await this.reclaim(input))) {
-      return this.execute(input);
+      return { response: await this.execute(input), replayed: false };
     }
 
     const deadline = now.getTime() + this.options.waitMs;
@@ -94,24 +109,24 @@ export class IdempotencyService {
       const record = await this.store.find(input.userId, input.key);
       if (!record) {
         // The owner released the key (for example after a failure); try again.
-        return this.run(input);
+        return this.runTracked(input);
       }
 
       this.assertSameRequest(record, input.requestHash);
 
       if (record.state === 'COMPLETED') {
-        return this.requireStoredResponse(record);
+        return { response: this.requireStoredResponse(record), replayed: true };
       }
 
       if (record.response !== null) {
-        return record.response;
+        return { response: record.response, replayed: true };
       }
 
       if (
         this.isLeaseExpired(record, this.clock.now()) &&
         (await this.reclaim(input))
       ) {
-        return this.execute(input);
+        return { response: await this.execute(input), replayed: false };
       }
     }
 

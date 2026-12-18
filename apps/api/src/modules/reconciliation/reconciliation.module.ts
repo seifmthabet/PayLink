@@ -1,4 +1,7 @@
 import { Module } from '@nestjs/common';
+import type { JobScheduler } from '@repo/contracts';
+import { SystemClock } from '@repo/shared-kernel';
+import { JOB_SCHEDULER, MESSAGE_CONSUMER, type MessageConsumer } from '../../messaging/index.js';
 import { AuditModule } from '../audit/index.js';
 import {
   BillerCatalogModule,
@@ -16,12 +19,18 @@ import {
   type ReconciliationPaymentPort,
 } from '../payments/index.js';
 import { DatabaseModule } from '../../database/index.js';
+import {
+  OutboxModule,
+  PROCESSED_MESSAGE_STORE,
+  type ProcessedMessageStore,
+} from '../outbox/index.js';
 import { SupportReconciliationController } from './api/support-reconciliation.controller.js';
 import {
   RECONCILIATION_DIFFERENCE_STORE,
   type ReconciliationDifferenceStore,
 } from './application/reconciliation-difference.port.js';
 import { ReconciliationReportService } from './application/reconciliation-report.service.js';
+import { ReconciliationRunPublisher } from './application/reconciliation-run.publisher.js';
 import {
   SETTLEMENT_FILE_INGESTOR,
   SETTLEMENT_FILE_STORE,
@@ -38,6 +47,7 @@ import {
   type SettlementIngestionConfig,
 } from './infrastructure/settlement-ingestion.config.js';
 import { ReconciliationNightlyWorker } from './infrastructure/reconciliation-nightly.worker.js';
+import { ReconciliationRunConsumer } from './infrastructure/reconciliation-run.consumer.js';
 import { SettlementIngestionWorker } from './infrastructure/settlement-ingestion.worker.js';
 
 @Module({
@@ -47,6 +57,7 @@ import { SettlementIngestionWorker } from './infrastructure/settlement-ingestion
     BillerCatalogModule,
     BillerIntegrationModule,
     PaymentsModule,
+    OutboxModule,
   ],
   controllers: [SupportReconciliationController],
   providers: [
@@ -105,9 +116,33 @@ import { SettlementIngestionWorker } from './infrastructure/settlement-ingestion
         SETTLEMENT_INGESTION_OPTIONS,
       ],
     },
+    {
+      provide: ReconciliationRunPublisher,
+      useFactory: (scheduler: JobScheduler) =>
+        new ReconciliationRunPublisher(scheduler, new SystemClock()),
+      inject: [JOB_SCHEDULER],
+    },
+    {
+      provide: ReconciliationRunConsumer,
+      useFactory: (
+        consumer: MessageConsumer,
+        processedMessages: ProcessedMessageStore,
+        reports: ReconciliationReportService,
+      ) =>
+        new ReconciliationRunConsumer(consumer, processedMessages, reports),
+      inject: [
+        MESSAGE_CONSUMER,
+        PROCESSED_MESSAGE_STORE,
+        ReconciliationReportService,
+      ],
+    },
     SettlementIngestionWorker,
     ReconciliationNightlyWorker,
   ],
-  exports: [ReconciliationReportService, RECONCILIATION_DIFFERENCE_STORE],
+  exports: [
+    ReconciliationReportService,
+    ReconciliationRunPublisher,
+    RECONCILIATION_DIFFERENCE_STORE,
+  ],
 })
 export class ReconciliationModule {}
