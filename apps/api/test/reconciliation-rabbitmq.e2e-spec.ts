@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
+import { TokenService } from '@nestjs/authentication';
 import { Test, type TestingModule } from '@nestjs/testing';
+import request from 'supertest';
 import {
   EXCHANGES,
   QUEUES,
@@ -14,6 +16,7 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { AppModule } from '../src/app.module.js';
+import { Role } from '../src/common/auth/roles.enum.js';
 import { JOB_SCHEDULER } from '../src/messaging/index.js';
 import { DrizzleAuditTransactionFactory } from '../src/modules/audit/infrastructure/drizzle-audit-transaction.factory.js';
 import {
@@ -316,6 +319,65 @@ describe('Broker-driven reconciliation over real RabbitMQ and PostgreSQL (e2e)',
       statusMismatch: 1,
       supportFlagged: 1,
       failedButListed: 1,
+    });
+  });
+
+  it('triggers a reconciliation run from the admin HTTP endpoint and publishes it to RabbitMQ', async () => {
+    const tokens = app.get(TokenService);
+    const adminToken = (
+      await tokens.issue('admin-reconciliation-e2e', {
+        claims: { role: Role.Admin },
+      })
+    ).accessToken;
+    const supportToken = (
+      await tokens.issue('support-reconciliation-e2e', {
+        claims: { role: Role.Support },
+      })
+    ).accessToken;
+    const businessDate = '2026-12-14';
+
+    await request(app.getHttpServer())
+      .post('/v1/admin/reconciliation/run')
+      .set('Authorization', `Bearer ${supportToken}`)
+      .send({ businessDate })
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .post('/v1/admin/reconciliation/run')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ businessDate: '2026-02-29' })
+      .expect(422);
+
+    const response = await request(app.getHttpServer())
+      .post('/v1/admin/reconciliation/run')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ businessDate })
+      .expect(202);
+    expect(response.body).toMatchObject({
+      businessDate,
+      status: 'queued',
+      itemsFound: 0,
+      itemsFlagged: 0,
+      completedAt: null,
+      errorMessage: null,
+    });
+    expect(typeof response.body.id).toBe('string');
+
+    const envelope = await readEnvelope(
+      VERIFIER_QUEUE,
+      (candidate) =>
+        candidate.type === 'reconciliation.run' &&
+        (candidate as Envelope<ReconciliationRunJob>).payload.businessDate ===
+          businessDate,
+      'admin-triggered reconciliation.run envelope',
+    );
+    expect(envelope).toMatchObject({
+      type: 'reconciliation.run',
+      version: 1,
+      payload: {
+        businessDate,
+        actorId: 'admin-reconciliation-e2e',
+      },
     });
   });
 

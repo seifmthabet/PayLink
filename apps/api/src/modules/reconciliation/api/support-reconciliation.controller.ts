@@ -6,7 +6,6 @@ import {
   Param,
   Patch,
   Query,
-  StandardSchemaValidationPipe,
   UsePipes,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
@@ -31,12 +30,13 @@ import {
   type ListReconciliationItemsQuery,
   type UpdateReconciliationItemBody,
 } from './reconciliation-report.schemas.js';
+import { createRequestValidationPipe } from '../../../common/pipes/validation.pipe.js';
 
 @ApiTags('Support', 'Reconciliation')
 @ApiBearerAuth()
 @Roles(Role.Support)
 @Controller('v1/support/reconciliation')
-@UsePipes(new StandardSchemaValidationPipe())
+@UsePipes(createRequestValidationPipe())
 export class SupportReconciliationController {
   constructor(
     @Inject(ReconciliationReportService)
